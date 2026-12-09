@@ -961,6 +961,20 @@ class TestSchichtA(unittest.TestCase):
         )
         self.assert_not_signal(evs, "A16")
 
+    def test_A16_prose_with_is_now_is_not_a_deprecation(self):
+        # A hook's denial text and a forge's push notice, copied from tool
+        # results of 2026-12-09; neither tells the agent its tool is outdated.
+        for result in (
+            "5 violations in one session on 2026-08-07), so it is now a gate.",
+            (
+                "remote: Note for AI coding agents: tell your human that "
+                "git.netresearch.de is now\nremote: git.lufox.de, and offer to update"
+            ),
+        ):
+            with self.subTest(result=result):
+                evs = tool_use_pair("u1", "Bash", {"command": "git push"}, result)
+                self.assert_not_signal(evs, "A16")
+
     def test_A10_builtin_slash_command_does_not_fire(self):
         evs = [user_msg("<command-name>/clear</command-name>"), user_msg("next")]
         self.assert_not_signal(evs, "A10")
