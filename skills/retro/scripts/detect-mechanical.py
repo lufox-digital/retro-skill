@@ -114,11 +114,12 @@ BOT_ATTRIBUTION = re.compile(
     r"(Generated with Claude|Co-Authored-By:\s*Claude|🤖)",
     re.IGNORECASE,
 )
-# `(?<!HEAD )is now`: git prints "HEAD is now at <sha>" on every checkout/worktree
-# add, which is a position report, not a deprecation — it fired seven times in one
-# session before the lookbehind.
+# No bare "is now": over 299 stored transcripts (2026-12-09) it matched 1274 tool
+# results and none was a deprecation. It caught a hook's denial text ("so it is now
+# a gate"), a forge's rename notice on every push, prose in PR bodies and git's
+# "HEAD is now at <sha>". A real deprecation notice also says "deprecated".
 OUTDATED_TOOL = re.compile(
-    r"\b(deprecated|(?<!HEAD )is now|use\s+\S+\s+instead|no longer supported)\b",
+    r"\b(deprecated|use\s+\S+\s+instead|no longer supported)\b",
     re.IGNORECASE,
 )
 #: Slash commands the client handles itself; no Skill call can ever follow them.
