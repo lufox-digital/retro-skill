@@ -62,7 +62,7 @@ An LLM reading the *actual* transcript classifies friction more accurately and f
 
 | Tool | Used for |
 |---|---|
-| Claude Code | The host that runs the plugin and the `/retro` command |
+| Claude Code, Codex, T3 Code, Antigravity, OpenCode, Pi or Muse | Any host that can load a skill runs the `retro` skill; Claude Code also runs the `/retro` plugin command. Under T3 Code the thread id and child links come from the session, and `t3code-transcript.py` reads T3's own activity store |
 | `uv` | Runs every Python script on the Python 3.11 or later its header declares (PEP 723), downloading that interpreter when the host has none; `python3` alone is not enough, macOS ships 3.9. For mechanical polling detection, session scope and review feedback (`detect-mechanical.py`, `derive-session-scope.py`, `collect-review-findings.py`) it also installs the shell parser tree-sitter-bash the scripts declare, for `check-decision-records.py` the Markdown parser markdown-it-py with its frontmatter plugin and the YAML parser PyYAML, and for `scan-cross-session.py` markdown-it-py; the first run downloads them |
 | `jq` | Skill discovery, manifest parsing, and the optional hook |
 | `gh` and/or `glab` | Creating pull/merge requests for skill updates |

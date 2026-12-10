@@ -10,6 +10,7 @@ LLM-driven session retrospection skill. Detects friction in agent sessions and m
 - `skills/retro/SKILL.md` — Main skill definition (sweep, spotlight, outcome, audit, promote, done, auto modes)
 - `skills/retro/checkpoints.yaml` — Skill quality gates
 - `commands/retro.md` — `/retro` slash command definition
+- `commands/retro-review.md` — `/retro-review` read-only review of one session, host-neutral (full procedure in `skills/retro/references/review-command.md`)
 - `hooks/session-end.json` — Optional SessionEnd hook: prints a reminder to run `/retro`, does not invoke it (off by default)
 - `skills/retro/references/` — Friction catalog, destination taxonomy, classification heuristic, skill discovery, documentation lookup, patch workflow, eval integration, workflow modes
 - `skills/retro/scripts/detect-mechanical.py` — Schicht-A pre-pass (mechanical friction detection)
@@ -17,6 +18,7 @@ LLM-driven session retrospection skill. Detects friction in agent sessions and m
 - `skills/retro/scripts/transcript-results.py` — Puts the output of a Code Mode call, which Claude Code stores in `toolUseResult`, into its result block for the transcript readers (not a command)
 - `skills/retro/scripts/opencode-transcript.py` — Renders an opencode session (SQLite) as the JSONL Schicht A reads
 - `skills/retro/scripts/codex-transcript.py` — Renders a Codex CLI rollout as the JSONL Schicht A reads; real excerpts in `tests/fixtures/codex/`
+- `skills/retro/scripts/t3code-transcript.py` — Renders T3 Code thread activity (JSONL export or the read-only state database) as the JSONL Schicht A reads; the transcript source for Pi and Muse, which have no native reader here; real excerpts in `tests/fixtures/t3/`, live check in `docs/t3code-live-test.md`
 - `skills/retro/scripts/collect-session-metrics.py` — Normalizes recorded usage, observed time and provenance; unknown costs and parent/child counter overlap remain explicit
 - `skills/retro/scripts/find-org-skills.py` — Skill discovery: every marketplace skill, installed or not
 - `skills/retro/scripts/find-installed-skills.sh` — Installed-only detail (paths, git remotes)
