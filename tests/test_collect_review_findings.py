@@ -515,6 +515,21 @@ class ReviewFixesArtefactTest(unittest.TestCase):
         quoted = 'gh api -X POST repos/"o/r"/issues/9/comments -f body=x'
         urls, data = self.urls([({"command": quoted}, "")])
         self.assertEqual(urls, {"https://github.com/o/r/issues/9": "acted"})
+        # A path or a --hostname written inside a field value is text, also
+        # when the field comes before the endpoint (CodeRabbit on #318).
+        body = "gh api -X POST -f 'body=see repos/\"x/y\"/issues/99' repos/o/r/issues/9/comments"
+        urls, _ = self.urls([({"command": body}, "")])
+        self.assertEqual(urls, {"https://github.com/o/r/issues/9": "acted"})
+        host = (
+            "glab api -X POST -f 'body=run --hostname \"wrong.example.org\"' "
+            "--hostname git.lufox.de projects/a%2Fb/issues/3/notes"
+        )
+        urls, _ = self.urls([({"command": host}, "")])
+        self.assertEqual(urls, {"https://git.lufox.de/a/b/-/issues/3": "acted"})
+        create = "gh api -X POST -f 'title=see repos/\"x/y\"/issues' repos/o/r/issues"
+        made = '{\n  "html_url": "https://github.com/o/r/issues/12"\n}'
+        urls, _ = self.urls([({"command": create}, made)])
+        self.assertEqual(urls, {"https://github.com/o/r/issues/12": "created"})
 
     def test_jira_key_inside_the_comment_text_is_not_the_ticket(self):
         self.assertEqual(

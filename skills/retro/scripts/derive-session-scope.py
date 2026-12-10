@@ -1680,11 +1680,31 @@ def _took_the_failure_branch(command: str, result: str) -> bool:
     return False
 
 
+# Options whose value is request data or output formatting, never the
+# endpoint or the host: a path or `--hostname` written inside it is text.
+API_VALUE_OPTIONS = frozenset(
+    {"-f", "-F", "--field", "--raw-field", "--input", "-H", "--header"}
+    | {"-q", "--jq", "-t", "--template"}
+)
+
+
 def _unquoted(segment: str) -> str:
-    """The call with its quote characters removed, so that a path quoted in
-    parts (`projects/'group%2Fapp'/merge_requests/4`) reads as the shell
-    passes it."""
-    return segment.replace("'", "").replace('"', "")
+    """The call's words as the shell passes them, so that a path quoted in
+    parts (`projects/'group%2Fapp'/merge_requests/4`) reads whole, without
+    the values of the options in `API_VALUE_OPTIONS`."""
+    words: list[str] = []
+    skip = False
+    for word in _tokens(segment):
+        if skip:
+            skip = False
+        elif word in API_VALUE_OPTIONS:
+            skip = True
+        elif not (
+            word.split("=", 1)[0] in API_VALUE_OPTIONS
+            or (word[:2] in ("-f", "-F") and len(word) > 2)
+        ):
+            words.append(word)
+    return " ".join(words)
 
 
 def _joined(command: str) -> str:
