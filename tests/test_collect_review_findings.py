@@ -494,6 +494,28 @@ class ReviewFixesArtefactTest(unittest.TestCase):
             },
         )
 
+    def test_glab_api_path_with_a_quoted_project_segment(self):
+        # Copied from session a342f855 (2026-12-10): only the project segment
+        # is quoted, so the path regex saw `projects/'coding-ai%2Fui-agent'/…`
+        # and the call stayed unresolved although it names its MR.
+        cmd = (
+            "glab api --hostname git.lufox.de -X POST "
+            "projects/'coding-ai%2Fui-agent'/merge_requests/4/notes "
+            "-f body='Own review of 88e2459: read the full diff against main.'"
+        )
+        urls, data = self.urls([({"command": cmd}, "")])
+        self.assertEqual(
+            urls,
+            {"https://git.lufox.de/coding-ai/ui-agent/-/merge_requests/4": "acted"},
+        )
+        self.assertEqual(data["unresolved_forge_commands"], [])
+        host = "glab api --hostname 'git.lufox.de' -X POST projects/a%2Fb/issues/3/notes -f body=x"
+        urls, _ = self.urls([({"command": host}, "")])
+        self.assertEqual(urls, {"https://git.lufox.de/a/b/-/issues/3": "acted"})
+        quoted = 'gh api -X POST repos/"o/r"/issues/9/comments -f body=x'
+        urls, data = self.urls([({"command": quoted}, "")])
+        self.assertEqual(urls, {"https://github.com/o/r/issues/9": "acted"})
+
     def test_jira_key_inside_the_comment_text_is_not_the_ticket(self):
         self.assertEqual(
             dss.command_reference_candidates(

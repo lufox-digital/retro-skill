@@ -1562,12 +1562,13 @@ class _Call:
         return None
 
     def _endpoint_target(self, cli: str, segment: str) -> list[dict[str, Any]] | None:
-        path = (GH_API_PATH_RE if cli == "gh" else GLAB_API_PATH_RE).search(segment)
+        plain = _unquoted(segment)
+        path = (GH_API_PATH_RE if cli == "gh" else GLAB_API_PATH_RE).search(plain)
         if not path:
             return None
         project = path["project"] if cli == "gh" else unquote_url(path["project"])
         kind = {"pulls": "pull", "issues": "issue"}.get(path["kind"], path["kind"])
-        named = HOSTNAME_RE.search(segment)
+        named = HOSTNAME_RE.search(plain)
         host = named["host"] if named and cli == "glab" else self.host(cli)
         return [
             dict(artefact(host, project, kind, int(path["number"])), origin="acted")
@@ -1577,7 +1578,7 @@ class _Call:
         self, cli: str, segment: str, loop: bool = False
     ) -> list[dict[str, Any]] | None:
         create = (GH_API_CREATE_RE if cli == "gh" else GLAB_API_CREATE_RE).search(
-            segment
+            _unquoted(segment)
         )
         if not create:
             return None
@@ -1677,6 +1678,13 @@ def _took_the_failure_branch(command: str, result: str) -> bool:
         if fail and "$" not in fail and fail in lines and ok not in lines:
             return True
     return False
+
+
+def _unquoted(segment: str) -> str:
+    """The call with its quote characters removed, so that a path quoted in
+    parts (`projects/'group%2Fapp'/merge_requests/4`) reads as the shell
+    passes it."""
+    return segment.replace("'", "").replace('"', "")
 
 
 def _joined(command: str) -> str:
