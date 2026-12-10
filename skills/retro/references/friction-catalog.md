@@ -64,6 +64,25 @@ Fast, deterministic, regex/count-based, with Bash syntax parsing for A20 polling
 | A20 | Wait-loop inefficiency | Bash `until`/`while` syntax containing a literal `sleep` command; quoted search text, comments and heredoc prose are excluded. The stronger terminal-condition candidate also requires backlog/zero comparison text inside that loop | A syntactic polling candidate to inspect, not execution or reachability proof; waiting for every check may delay an actionable failure |
 | A21 | Auto-memory write | `Write`/`Edit`/`MultiEdit`/`NotebookEdit` on a path under `~/.claude/projects/<slug>/memory/` (any slug; `.promoted/` tombstones excluded), one finding per file with every turn. A write through Bash is not covered | Knowledge parked in a cwd-scoped silo instead of the project docs or the owning skill — the normal run sees it, not only `/retro promote` |
 
+### Source-host coverage
+
+The pre-pass reads the message envelope of any host, but some signals assume
+what Claude Code records. On a transcript from another host (Codex, opencode,
+Antigravity, T3 Code activity, Pi, Muse) the review runs this set by default:
+
+```
+A1,A2,A3,A4,A6,A7,A8,A9,A12,A13,A14,A16,A17,A19,A20
+```
+
+Excluded unless the source is Claude Code: **A5** (Claude tool names in
+`A5_PARALLELIZABLE_TOOLS`), **A10** (`<command-name>` reminder expansions),
+**A11** (the Read/Bash split and `bypassPermissions`), **A18** (Bash-only
+permission prefixes), **A21** (Claude's memory store) and **C6** (reads
+`~/.claude/CLAUDE.md` and counts Claude hook denials). Pass `--signals` to widen
+or narrow it; the report always names the signals that ran and those skipped
+for lack of host evidence, because a clean result on a skipped signal is not a
+clean result.
+
 ## Schicht B — LLM Inference
 
 Requires conversational context understanding. The LLM reads pre-pass output + relevant transcript excerpts.
