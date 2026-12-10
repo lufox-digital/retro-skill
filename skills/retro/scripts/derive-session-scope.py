@@ -1562,12 +1562,13 @@ class _Call:
         return None
 
     def _endpoint_target(self, cli: str, segment: str) -> list[dict[str, Any]] | None:
-        path = (GH_API_PATH_RE if cli == "gh" else GLAB_API_PATH_RE).search(segment)
+        plain = _unquoted(segment)
+        path = (GH_API_PATH_RE if cli == "gh" else GLAB_API_PATH_RE).search(plain)
         if not path:
             return None
         project = path["project"] if cli == "gh" else unquote_url(path["project"])
         kind = {"pulls": "pull", "issues": "issue"}.get(path["kind"], path["kind"])
-        named = HOSTNAME_RE.search(segment)
+        named = HOSTNAME_RE.search(plain)
         host = named["host"] if named and cli == "glab" else self.host(cli)
         return [
             dict(artefact(host, project, kind, int(path["number"])), origin="acted")
@@ -1577,7 +1578,7 @@ class _Call:
         self, cli: str, segment: str, loop: bool = False
     ) -> list[dict[str, Any]] | None:
         create = (GH_API_CREATE_RE if cli == "gh" else GLAB_API_CREATE_RE).search(
-            segment
+            _unquoted(segment)
         )
         if not create:
             return None
@@ -1677,6 +1678,33 @@ def _took_the_failure_branch(command: str, result: str) -> bool:
         if fail and "$" not in fail and fail in lines and ok not in lines:
             return True
     return False
+
+
+# Options whose value is request data or output formatting, never the
+# endpoint or the host: a path or `--hostname` written inside it is text.
+API_VALUE_OPTIONS = frozenset(
+    {"-f", "-F", "--field", "--raw-field", "--input", "-H", "--header"}
+    | {"-q", "--jq", "-t", "--template"}
+)
+
+
+def _unquoted(segment: str) -> str:
+    """The call's words as the shell passes them, so that a path quoted in
+    parts (`projects/'group%2Fapp'/merge_requests/4`) reads whole, without
+    the values of the options in `API_VALUE_OPTIONS`."""
+    words: list[str] = []
+    skip = False
+    for word in _tokens(segment):
+        if skip:
+            skip = False
+        elif word in API_VALUE_OPTIONS:
+            skip = True
+        elif not (
+            word.split("=", 1)[0] in API_VALUE_OPTIONS
+            or (word[:2] in ("-f", "-F") and len(word) > 2)
+        ):
+            words.append(word)
+    return " ".join(words)
 
 
 def _joined(command: str) -> str:
