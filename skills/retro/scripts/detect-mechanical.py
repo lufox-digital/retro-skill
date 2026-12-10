@@ -371,6 +371,11 @@ def load_jsonl(path: Path) -> list[dict[str, Any]]:
             if _is_request_log(ev):
                 ev = {}
             events.append(fill_nested_result(ev))
+    if _t3code_adapter().is_t3_rows(events):
+        return [
+            fill_nested_result(ev)
+            for ev in _t3code_adapter().normalize_events(events, source_path=path)
+        ]
     return events
 
 
@@ -714,6 +719,12 @@ CURSOR_FILE_TOOLS = ("Read", "Edit", "Write")
 def _opencode_adapter():
     """opencode-transcript.py, loaded once and only for a Cursor patch."""
     return _load_sibling("opencode-transcript.py")
+
+
+@functools.cache
+def _t3code_adapter():
+    """t3code-transcript.py, loaded once for T3 Code activity rows."""
+    return _load_sibling("t3code-transcript.py")
 
 
 def _cursor_patch_files(text: str) -> list[str]:
@@ -2862,6 +2873,13 @@ def main() -> int:
         "issued before it is not analysed, even when its result came after. "
         "Exits 2 when no event is that late.",
     )
+    parser.add_argument(
+        "--global-rules-file",
+        type=Path,
+        metavar="PATH",
+        help="CLAUDE.md-equivalent rules file C6 reads (default: ~/.claude/CLAUDE.md). "
+        "Give another host's file, e.g. ~/.agents/AGENTS.md for T3 Code.",
+    )
     args = parser.parse_args()
 
     if not args.transcript_file.exists():
@@ -2984,11 +3002,11 @@ def main() -> int:
                 dep_findings.extend(fn(tool_uses))
         findings_for_c6 = dep_findings
         rules = ""
-        for cand in (Path.home() / ".claude" / "CLAUDE.md",):
-            try:
-                rules = cand.read_text(encoding="utf-8")
-            except OSError:
-                pass  # no readable global rules: C6 then has nothing to match against
+        rules_file = args.global_rules_file or Path.home() / ".claude" / "CLAUDE.md"
+        try:
+            rules = rules_file.read_text(encoding="utf-8")
+        except OSError:
+            pass  # no readable global rules: C6 then has nothing to match against
         findings.extend(
             signal_rule_exists_but_violated(
                 findings_for_c6, rules, extract_hook_denials(tool_uses)
