@@ -442,7 +442,9 @@ def iter_events(path: Path):
     # following it. The file itself is deliberately unbounded - the opencode
     # adapter writes its transcript to stdout, so a legitimate one lives
     # wherever the operator redirected it.
-    with path.resolve().open(encoding="utf-8", errors="replace") as fh:
+    resolved = path.resolve()
+    raw_events: list[dict[str, Any]] = []
+    with resolved.open(encoding="utf-8", errors="replace") as fh:
         for line in fh:
             try:
                 event = json.loads(line)
@@ -456,7 +458,14 @@ def iter_events(path: Path):
             # calls included; read as conversation they repeat every call.
             if _is_request_log(event):
                 continue
+            raw_events.append(event)
+    t3code = _load_sibling("t3code-transcript.py")
+    if t3code.is_t3_rows(raw_events):
+        for event in t3code.normalize_events(raw_events, source_path=resolved):
             yield fill_nested_result(event)
+        return
+    for event in raw_events:
+        yield fill_nested_result(event)
 
 
 #: Event types that log what the harness sent to the API, not the conversation.

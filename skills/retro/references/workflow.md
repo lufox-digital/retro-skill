@@ -59,7 +59,8 @@ hold, read from both scripts' `--output-format json`:
   exactly one entry in `transcripts` (no subagent transcript);
 - `user_messages` is at most 3 and `tool_uses` at most 10;
 - the transcript is a Claude Code transcript, located and confirmed by its
-  token; never a Codex or opencode rollout, whose adapters hide subagent work
+  token; never a converted rollout (Codex, opencode, Antigravity, T3 Code
+  activity), whose adapters hide subagent work
   and incomplete coverage from these fields.
 
 The counts and findings are those of the whole transcript, also on a repeat
@@ -414,6 +415,30 @@ result. For such a session, treat missing tool-error and review signals as
 incomplete coverage, read the original rollout for context, and pass created
 PRs/MRs with `--pr-list` when the review collector cannot recover them. A
 rollout whose tool calls all fail to render is refused with exit 2.
+
+### T3 Code activity
+
+T3 Code keeps every thread in `~/.t3/userdata/statev2.sqlite` (turn items,
+messages, provider-session bindings, subagents). It is the transcript source
+for a provider with no native reader retro can use (Pi, Muse today), and the
+fallback everywhere. Select the thread by an id, or by `T3CODE_THREAD_ID` in a
+T3 session, and confirm it by a phrase the human typed:
+
+```bash
+uv run "${CLAUDE_SKILL_DIR}/scripts/t3code-transcript.py" \
+  --db ~/.t3/userdata/statev2.sqlite --thread "$T3CODE_THREAD_ID" --match "$TOKEN" \
+  > /tmp/retro-t3-session.jsonl
+uv run "${CLAUDE_SKILL_DIR}/scripts/detect-mechanical.py" \
+  --transcript-file /tmp/retro-t3-session.jsonl --signals "$SIGNALS" --output-format json
+```
+
+The database is opened `mode=ro`. `SIGNALS` is the non-Claude set of
+`friction-catalog.md` § Source-host coverage, since T3 records no Claude tool
+vocabulary; a Claude Code thread inside T3 has its native JSONL, which the
+first source above reads instead. `--transcript-file` also accepts a JSONL
+export of turn items. Running items carry no result and are not counted as
+calls, and a provider that computes an argument inside a script may record no
+input for it.
 
 On a repeat `/retro` within one session, filter findings to turns after the
 previous retro — earlier signals were already proposed and must not be

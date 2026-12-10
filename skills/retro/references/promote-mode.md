@@ -10,6 +10,11 @@ cwd-scoped memory files Claude Code's default memory behaviour writes to
 destination and drains the source — turning the "never project-local memory"
 rule from a *going-forward* policy into an action you can run on the backlog.
 
+**Host scope:** Promote is Claude-only by default, because it reads Claude
+Code's memory store. On another host (T3 Code, Codex, Antigravity, Pi, Muse)
+pass `--memory-root` with that agent's memory directory to scan it instead;
+without one, the run reads `~/.claude/projects` and says so in its report.
+
 It is a new **front-end** for the existing pipeline, not a new pipeline: it
 replaces Phases 1–3 (transcript detection) with a filesystem inventory and
 reuses Phases 4–10 (classify → check mandate → materialize → report), except

@@ -109,7 +109,8 @@ scripts (`--output-format json`):
 - `user_messages` ≤ 3 and `tool_uses` ≤ 10 in the Phase 1 output (the calls
   this run made to locate the transcript count too);
 - the transcript is a Claude Code transcript, located and confirmed by its
-  token; never a Codex or opencode rollout.
+  token; never a converted rollout (Codex, opencode, Antigravity, T3 Code
+  activity).
 
 Then skip Phases 2–9, run Phase 11, and report only:
 
