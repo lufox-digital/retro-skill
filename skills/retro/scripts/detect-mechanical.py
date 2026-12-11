@@ -446,17 +446,40 @@ def blank_before(
     return out, older, newer
 
 
+def _codex_skill_link(text: str, prefix: re.Pattern[str]) -> bool:
+    """Stop at the matching link delimiter, even with parentheses in folder names."""
+    match = prefix.match(text)
+    if not match:
+        return False
+    depth = 1
+    for i in range(match.end(), len(text)):
+        char = text[i]
+        if char in "\r\n":
+            return False
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return text.endswith(("/SKILL.md", "\\SKILL.md"), 0, i) and (
+                    i + 1 == len(text) or text[i + 1].isspace()
+                )
+    return False
+
+
 def last_command_event(events: list[dict[str, Any]], name: str) -> int | None:
     """Index of the last event that invoked the slash command /NAME, or None.
 
-    Three shapes count. Two only at the very start of a user message, so a
+    Four shapes count. Three only at the very start of a user message, so a
     message that quotes or mentions the command does not:
       - Claude Code's expansion, `<command-message>…</command-message>` then
         `<command-name>/NAME</command-name>`; a plugin command carries its
         namespace (`/retro:retro`);
       - the typed command as plain text, `/NAME` followed by whitespace or the
-        end, which is what codex-transcript.py renders a Codex invocation as.
-    The third is the agent's own call of the skill, a `Skill` tool_use whose
+        end;
+      - a Codex skill link, such as `[$plugin:NAME](/path/to/SKILL.md)`, with
+        a local absolute path and the same trailing boundary.
+    The fourth is the agent's own call of the skill, a `Skill` tool_use whose
     `skill` is NAME or a namespaced NAME (`retro:retro`). A trigger phrase
     such as "alles erledigt?" starts /retro done this way, with no command tags
     anywhere in the transcript.
@@ -469,6 +492,10 @@ def last_command_event(events: list[dict[str, Any]], name: str) -> int | None:
     )
     typed = re.compile(r"\A\s*" + ns + r"(?:\s|\Z)")
     skill = re.compile(r"(?:[\w.-]+:)?" + re.escape(name))
+    codex_prefix = re.compile(
+        r"\A\s*\[\$" + skill.pattern + r"\]\("
+        r"(?:[A-Za-z]:[\\/]|/(?!/))"
+    )
     last = None
     for k, ev in enumerate(events):
         if ev.get("type") == "assistant":
@@ -485,7 +512,9 @@ def last_command_event(events: list[dict[str, Any]], name: str) -> int | None:
                 if isinstance(b, dict) and isinstance(b.get("text"), str)
             )
         if isinstance(content, str) and (
-            expansion.match(content) or typed.match(content)
+            expansion.match(content)
+            or typed.match(content)
+            or _codex_skill_link(content, codex_prefix)
         ):
             last = k
     return last
@@ -2848,7 +2877,7 @@ def main() -> int:
     parser.add_argument(
         "--since-command",
         metavar="NAME",
-        help="Analyse only the events from the last /NAME slash command on "
+        help="Analyse only the events from the last invocation of NAME on "
         "(e.g. 'retro' for Phase 11, the self-check of a retro run). Earlier "
         "events are blanked, not removed, so turn numbers stay those of the "
         "whole transcript. Exits 2 when /NAME never ran.",
