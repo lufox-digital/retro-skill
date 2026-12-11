@@ -60,7 +60,7 @@ import sys
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 try:
@@ -449,7 +449,7 @@ def blank_before(
 def last_command_event(events: list[dict[str, Any]], name: str) -> int | None:
     """Index of the last event that invoked the slash command /NAME, or None.
 
-    Three shapes count. Two only at the very start of a user message, so a
+    Two forms count at the very start of a user message, so a
     message that quotes or mentions the command does not:
       - Claude Code's expansion, `<command-message>…</command-message>` then
         `<command-name>/NAME</command-name>`; a plugin command carries its
@@ -460,6 +460,9 @@ def last_command_event(events: list[dict[str, Any]], name: str) -> int | None:
     `skill` is NAME or a namespaced NAME (`retro:retro`). A trigger phrase
     such as "alles erledigt?" starts /retro done this way, with no command tags
     anywhere in the transcript.
+    Codex desktop records a standalone skill link in a human event, then a
+    meta user event with the loaded skill's name and path. Match both and
+    return the index of the human event.
     NAME must match COMMAND_NAME; the caller checks that.
     """
     ns = r"/(?:[\w.-]+:)?" + re.escape(name)
@@ -469,6 +472,9 @@ def last_command_event(events: list[dict[str, Any]], name: str) -> int | None:
     )
     typed = re.compile(r"\A\s*" + ns + r"(?:\s|\Z)")
     skill = re.compile(r"(?:[\w.-]+:)?" + re.escape(name))
+    desktop_header = re.compile(
+        rf"<skill>\r?\n<name>({skill.pattern})</name>\r?\n<path>([^\r\n]*[/\\]SKILL\.md)</path>"
+    )
     last = None
     for k, ev in enumerate(events):
         if ev.get("type") == "assistant":
@@ -477,18 +483,44 @@ def last_command_event(events: list[dict[str, Any]], name: str) -> int | None:
             continue
         if ev.get("type") != "user":
             continue
-        content = _message(ev).get("content")
-        if isinstance(content, list):
-            content = " ".join(
-                b["text"]
-                for b in content
-                if isinstance(b, dict) and isinstance(b.get("text"), str)
-            )
-        if isinstance(content, str) and (
-            expansion.match(content) or typed.match(content)
-        ):
+        content = _command_text(ev)
+        if expansion.match(content) or typed.match(content):
             last = k
+        elif (
+            k and ev.get("isMeta") is True and (header := desktop_header.match(content))
+        ):
+            previous = events[k - 1]
+            if (
+                previous.get("type") == "user"
+                and previous.get("isMeta") is False
+                and _desktop_skill_link(_command_text(previous), header[1], header[2])
+            ):
+                last = k - 1
     return last
+
+
+def _desktop_skill_link(text: str, skill_name: str, path: str) -> bool:
+    """Match the standalone link. Desktop can repeat a Windows path separator."""
+    prefix = f"[${skill_name}]("
+    link = text.rstrip()
+    if not link.startswith(prefix) or not link.endswith(")"):
+        return False
+    target = link[len(prefix) : -1]
+    return target == path or (
+        PureWindowsPath(path).is_absolute()
+        and PureWindowsPath(target) == PureWindowsPath(path)
+    )
+
+
+def _command_text(ev: dict) -> str:
+    content = _message(ev).get("content")
+    if isinstance(content, list):
+        return " ".join(
+            b["text"]
+            for b in content
+            if isinstance(b, dict) and isinstance(b.get("text"), str)
+        )
+    return content if isinstance(content, str) else ""
 
 
 def _calls_skill(ev: dict, skill: re.Pattern[str]) -> bool:

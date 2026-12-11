@@ -67,6 +67,16 @@ def _user(text: str) -> dict:
     }
 
 
+DESKTOP_PATH = r"C:\Users\example\skills\retro\SKILL.md"
+# Desktop recorded an extra Windows separator in the link it rendered.
+DESKTOP_LINK = r"[$retro:retro](C:\Users\example\\skills\retro\SKILL.md)"
+
+
+def _desktop_skill(name="retro:retro", path=DESKTOP_PATH):
+    header = f"<skill>\r\n<name>{name}</name>\r\n<path>{path}</path>"
+    return {**_user(f"{header}\nExample instructions.\n</skill>"), "isMeta": True}
+
+
 def _call(tool_id: str, command: str, result: str, is_error: bool) -> list[dict]:
     return [
         {
@@ -189,6 +199,47 @@ class SinceCommand(unittest.TestCase):
             with self.subTest(text=text):
                 events = [_user(text)] + _call("w1", "make", "ok", False)
                 self.assertEqual(_run(events, "--since-command", "retro").returncode, 2)
+
+    def test_confirmed_desktop_skill_starts_at_the_human_event(self):
+        events = (
+            EVENTS
+            + [{**_user(DESKTOP_LINK + " \n"), "isMeta": False}, _desktop_skill()]
+            + _call("d1", "make", "Error: desktop run", True)
+        )
+        out = _run(events, "--since-command", "retro")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        report = json.loads(out.stdout)
+        self.assertEqual(report["since_event"], len(EVENTS))
+        self.assertEqual(report["findings_total"], 1)
+        self.assertEqual(report["findings"][0]["turn"], len(EVENTS) + 2)
+
+    def test_desktop_link_requires_a_matching_adjacent_injection(self):
+        def human_text(text):
+            return {**_user(text), "isMeta": False}
+
+        human = human_text(DESKTOP_LINK)
+        meta = _desktop_skill()
+        for tail in (
+            [human],
+            [meta],
+            [human, _user("another turn"), meta],
+            [human, {**meta, "isMeta": False}],
+            [{**human, "isMeta": True}, meta],
+            [human, _desktop_skill("other:retro")],
+            [human, _desktop_skill(path="/another/retro/SKILL.md")],
+            [human_text("> " + DESKTOP_LINK), meta],
+            [human_text("See " + DESKTOP_LINK), meta],
+            [human_text(f"`{DESKTOP_LINK}`"), meta],
+            [human_text(DESKTOP_LINK + " is the example"), meta],
+            [
+                human_text(DESKTOP_LINK.replace("$retro:retro", "$other:other")),
+                _desktop_skill("other:other"),
+            ],
+        ):
+            with self.subTest(tail=tail):
+                out = _run(EVENTS + tail, "--since-command", "retro")
+                self.assertEqual(out.returncode, 0, out.stderr)
+                self.assertEqual(json.loads(out.stdout)["since_event"], 5)
 
     def test_a_skill_tool_call_counts_as_an_invocation(self):
         events = (
