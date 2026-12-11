@@ -627,10 +627,12 @@ transcript of this session can be found, Phase 11 is skipped and says so in one
 deviation line, like any other skipped phase.
 
 `--since-command retro` blanks every event before the last `/retro`
-invocation and keeps the turn numbers. Claude Code's expansion (including
-`/retro:retro`) and a typed `/retro` count at the start of a user message.
-A standalone Codex desktop skill link counts at its user turn when the next
-event injects the matching skill name and path as metadata. The
+invocation and keeps the turn numbers. An invocation counts only at the start
+of a user message: Claude Code's expansion (plugin namespaces such as
+`/retro:retro` included), a typed `/retro`, or a Codex skill link such as
+`[$retro:retro](/path/to/SKILL.md)` with an absolute local path. If the next
+event injects a skill, its name and path must match the human link.
+Quoted links and indented code examples do not move the start. The
 agent's own `Skill` call of `retro` or `retro:retro` counts too: a trigger
 phrase starts Done mode that way, without command tags. Exit 2
 means no list to read — no `/retro` ran, the name was refused, or the

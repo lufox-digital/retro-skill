@@ -72,8 +72,8 @@ DESKTOP_PATH = r"C:\Users\example\skills\retro\SKILL.md"
 DESKTOP_LINK = r"[$retro:retro](C:\Users\example\\skills\retro\SKILL.md)"
 
 
-def _desktop_skill(name="retro:retro", path=DESKTOP_PATH):
-    header = f"<skill>\r\n<name>{name}</name>\r\n<path>{path}</path>"
+def _desktop_skill(name="retro:retro", path=DESKTOP_PATH, prefix=""):
+    header = f"{prefix}<skill>\r\n<name>{name}</name>\r\n<path>{path}</path>"
     return {**_user(f"{header}\nExample instructions.\n</skill>"), "isMeta": True}
 
 
@@ -194,6 +194,39 @@ class SinceCommand(unittest.TestCase):
         self.assertEqual(report["since_event"], 2)
         self.assertEqual(report["findings_total"], 1)
 
+    def test_codex_skill_link_starts_the_last_run(self):
+        for text in (
+            r"[$retro:retro](C:\Users\Example User (Work)\.codex\skills\retro\SKILL.md) done",
+            "[$retro](/home/me/Work (Client (EU))/retro/SKILL.md)",
+            "[$retro](/home/me/.codex/skills/retro/SKILL.md)",
+            "   [$retro](/retro/SKILL.md) investigate CI",
+        ):
+            with self.subTest(text=text):
+                events = EVENTS + [_user(text)] + _call("new", "make", "Error", True)
+                report = json.loads(_run(events, "--since-command", "retro").stdout)
+                self.assertEqual(report["since_event"], len(EVENTS))
+                self.assertEqual(report["findings_total"], 1)
+
+    def test_codex_link_mentions_do_not_move_the_boundary(self):
+        for text in (
+            "see [$retro:retro](/retro/SKILL.md)",
+            "    [$retro:retro](/retro/SKILL.md)",
+            "\t[$retro:retro](/retro/SKILL.md)",
+            "[$retro:retro-x](/retro-x/SKILL.md)",
+            "[$retro:retro](//example.org/retro/SKILL.md)",
+            "[$retro:retro](https://example.org/retro/SKILL.md)",
+            "[$retro:retro](/retro/README.md)",
+            "[$retro](/wrong) [docs](/retro/SKILL.md)",
+            "[$retro](/work (nested/retro/SKILL.md)",
+            "[$retro](/work\n/retro/SKILL.md)",
+            "[$retro:retro](/retro/SKILL.md)more",
+        ):
+            with self.subTest(text=text):
+                report = json.loads(
+                    _run(EVENTS + [_user(text)], "--since-command", "retro").stdout
+                )
+                self.assertEqual(report["since_event"], 5)
+
     def test_a_typed_mention_or_a_longer_command_is_not_an_invocation(self):
         for text in ("please run /retro later", "/retrospective now", "/retro-x"):
             with self.subTest(text=text):
@@ -203,7 +236,13 @@ class SinceCommand(unittest.TestCase):
     def test_confirmed_desktop_skill_starts_at_the_human_event(self):
         events = (
             EVENTS
-            + [{**_user(DESKTOP_LINK + " \n"), "isMeta": False}, _desktop_skill()]
+            + [
+                {
+                    **_user(DESKTOP_LINK + " investigate the flaky build"),
+                    "isMeta": False,
+                },
+                _desktop_skill(),
+            ]
             + _call("d1", "make", "Error: desktop run", True)
         )
         out = _run(events, "--since-command", "retro")
@@ -213,24 +252,24 @@ class SinceCommand(unittest.TestCase):
         self.assertEqual(report["findings_total"], 1)
         self.assertEqual(report["findings"][0]["turn"], len(EVENTS) + 2)
 
-    def test_desktop_link_requires_a_matching_adjacent_injection(self):
+    def test_desktop_skill_metadata_cannot_move_the_boundary_to_a_false_link(self):
         def human_text(text):
             return {**_user(text), "isMeta": False}
 
         human = human_text(DESKTOP_LINK)
         meta = _desktop_skill()
         for tail in (
-            [human],
             [meta],
-            [human, _user("another turn"), meta],
-            [human, {**meta, "isMeta": False}],
+            [{**human, "isMeta": True}],
             [{**human, "isMeta": True}, meta],
+            [_user(DESKTOP_LINK), meta],
             [human, _desktop_skill("other:retro")],
+            [human, _desktop_skill("other:retro", prefix="\n  ")],
             [human, _desktop_skill(path="/another/retro/SKILL.md")],
+            [human, {**_user("<skill>\nno path here\n</skill>"), "isMeta": True}],
             [human_text("> " + DESKTOP_LINK), meta],
             [human_text("See " + DESKTOP_LINK), meta],
             [human_text(f"`{DESKTOP_LINK}`"), meta],
-            [human_text(DESKTOP_LINK + " is the example"), meta],
             [
                 human_text(DESKTOP_LINK.replace("$retro:retro", "$other:other")),
                 _desktop_skill("other:other"),
@@ -240,6 +279,15 @@ class SinceCommand(unittest.TestCase):
                 out = _run(EVENTS + tail, "--since-command", "retro")
                 self.assertEqual(out.returncode, 0, out.stderr)
                 self.assertEqual(json.loads(out.stdout)["since_event"], 5)
+
+    def test_confirmed_posix_path_may_contain_a_less_than_sign(self):
+        path = "/home/a<b/SKILL.md"
+        link = {**_user(f"[$retro:retro]({path})"), "isMeta": False}
+        out = _run(
+            EVENTS + [link, _desktop_skill(path=path)], "--since-command", "retro"
+        )
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(json.loads(out.stdout)["since_event"], len(EVENTS))
 
     def test_a_skill_tool_call_counts_as_an_invocation(self):
         events = (

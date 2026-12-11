@@ -446,23 +446,80 @@ def blank_before(
     return out, older, newer
 
 
+def _codex_skill_link(text: str, prefix: re.Pattern[str]) -> tuple[str, str] | None:
+    """Stop at the matching link delimiter, even with parentheses in folder names."""
+    match = prefix.match(text)
+    if not match:
+        return None
+    depth = 1
+    for i in range(match.end(), len(text)):
+        char = text[i]
+        if char in "\r\n":
+            return None
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                if text.endswith(("/SKILL.md", "\\SKILL.md"), 0, i) and (
+                    i + 1 == len(text) or text[i + 1].isspace()
+                ):
+                    return match["name"], text[match.start("root") : i]
+                break
+    return None
+
+
+def _command_text(ev: dict) -> str:
+    content = _message(ev).get("content")
+    if isinstance(content, list):
+        return " ".join(
+            b["text"]
+            for b in content
+            if isinstance(b, dict) and isinstance(b.get("text"), str)
+        )
+    return content if isinstance(content, str) else ""
+
+
+def _matches_codex_skill_record(
+    link: tuple[str, str], human: dict, following: dict
+) -> bool:
+    """A plain link stands on its own. An adjacent skill injection must agree."""
+    if following.get("type") != "user" or following.get("isMeta") is not True:
+        return True
+    record = _command_text(following).lstrip()
+    if not record.startswith("<skill>"):
+        return True
+    header = re.match(
+        r"<skill>\r?\n<name>([^<\r\n]+)</name>\r?\n<path>([^\r\n]+)</path>(?=\r?\n|\Z)",
+        record,
+    )
+    name, path = link
+    if human.get("isMeta") is not False or not header or header[1] != name:
+        return False
+    # Desktop sometimes doubles a Windows separator in the link target.
+    return path == header[2] or (
+        PureWindowsPath(path).is_absolute()
+        and PureWindowsPath(path) == PureWindowsPath(header[2])
+    )
+
+
 def last_command_event(events: list[dict[str, Any]], name: str) -> int | None:
     """Index of the last event that invoked the slash command /NAME, or None.
 
-    Two forms count at the very start of a user message, so a
+    Four shapes count. Three only at the very start of a user message, so a
     message that quotes or mentions the command does not:
       - Claude Code's expansion, `<command-message>…</command-message>` then
         `<command-name>/NAME</command-name>`; a plugin command carries its
         namespace (`/retro:retro`);
       - the typed command as plain text, `/NAME` followed by whitespace or the
-        end, which is what codex-transcript.py renders a Codex invocation as.
-    The third is the agent's own call of the skill, a `Skill` tool_use whose
+        end;
+      - a Codex skill link, such as `[$plugin:NAME](/path/to/SKILL.md)`, with
+        a local absolute path and the same trailing boundary. If the next
+        event injects a skill, its name and path must match the human link.
+    The fourth is the agent's own call of the skill, a `Skill` tool_use whose
     `skill` is NAME or a namespaced NAME (`retro:retro`). A trigger phrase
     such as "alles erledigt?" starts /retro done this way, with no command tags
     anywhere in the transcript.
-    Codex desktop records a standalone skill link in a human event, then a
-    meta user event with the loaded skill's name and path. Match both and
-    return the index of the human event.
     NAME must match COMMAND_NAME; the caller checks that.
     """
     ns = r"/(?:[\w.-]+:)?" + re.escape(name)
@@ -472,8 +529,9 @@ def last_command_event(events: list[dict[str, Any]], name: str) -> int | None:
     )
     typed = re.compile(r"\A\s*" + ns + r"(?:\s|\Z)")
     skill = re.compile(r"(?:[\w.-]+:)?" + re.escape(name))
-    desktop_header = re.compile(
-        rf"<skill>\r?\n<name>({skill.pattern})</name>\r?\n<path>([^\r\n]*[/\\]SKILL\.md)</path>"
+    codex_prefix = re.compile(
+        r"\A(?:[ \t]*\r?\n)* {0,3}\[\$(?P<name>" + skill.pattern + r")\]\("
+        r"(?P<root>[A-Za-z]:[\\/]|/(?!/))"
     )
     last = None
     for k, ev in enumerate(events):
@@ -486,41 +544,13 @@ def last_command_event(events: list[dict[str, Any]], name: str) -> int | None:
         content = _command_text(ev)
         if expansion.match(content) or typed.match(content):
             last = k
-        elif (
-            k and ev.get("isMeta") is True and (header := desktop_header.match(content))
+        elif ev.get("isMeta") is not True and (
+            link := _codex_skill_link(content, codex_prefix)
         ):
-            previous = events[k - 1]
-            if (
-                previous.get("type") == "user"
-                and previous.get("isMeta") is False
-                and _desktop_skill_link(_command_text(previous), header[1], header[2])
-            ):
-                last = k - 1
+            following = events[k + 1] if k + 1 < len(events) else {}
+            if _matches_codex_skill_record(link, ev, following):
+                last = k
     return last
-
-
-def _desktop_skill_link(text: str, skill_name: str, path: str) -> bool:
-    """Match the standalone link. Desktop can repeat a Windows path separator."""
-    prefix = f"[${skill_name}]("
-    link = text.rstrip()
-    if not link.startswith(prefix) or not link.endswith(")"):
-        return False
-    target = link[len(prefix) : -1]
-    return target == path or (
-        PureWindowsPath(path).is_absolute()
-        and PureWindowsPath(target) == PureWindowsPath(path)
-    )
-
-
-def _command_text(ev: dict) -> str:
-    content = _message(ev).get("content")
-    if isinstance(content, list):
-        return " ".join(
-            b["text"]
-            for b in content
-            if isinstance(b, dict) and isinstance(b.get("text"), str)
-        )
-    return content if isinstance(content, str) else ""
 
 
 def _calls_skill(ev: dict, skill: re.Pattern[str]) -> bool:
@@ -2880,7 +2910,7 @@ def main() -> int:
     parser.add_argument(
         "--since-command",
         metavar="NAME",
-        help="Analyse only the events from the last /NAME slash command on "
+        help="Analyse only the events from the last invocation of NAME on "
         "(e.g. 'retro' for Phase 11, the self-check of a retro run). Earlier "
         "events are blanked, not removed, so turn numbers stay those of the "
         "whole transcript. Exits 2 when /NAME never ran.",

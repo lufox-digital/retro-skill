@@ -46,5 +46,6 @@ against a normalized Windows desktop session. The user event contained a
 standalone `[$retro:retro](…)` link. The next event carried `isMeta: true`
 and a `<skill>` header with the same name and Windows path. The link repeated
 one path separator. The detector returned the original index of the user
-event. A link mentioned in prose or a skill header alone does not set the
-boundary.
+event. Transcripts without an adjacent skill record still use the link and
+its optional arguments. Regression tests exercise contradictory records,
+links in metadata and indented code examples.
