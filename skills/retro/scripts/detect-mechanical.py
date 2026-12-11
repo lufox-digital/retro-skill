@@ -469,10 +469,10 @@ def _codex_skill_link(text: str, prefix: re.Pattern[str]) -> tuple[str, str] | N
     return None
 
 
-def _command_text(ev: dict) -> str:
+def _command_text(ev: dict, *, separator: str = " ") -> str:
     content = _message(ev).get("content")
     if isinstance(content, list):
-        return " ".join(
+        return separator.join(
             b["text"]
             for b in content
             if isinstance(b, dict) and isinstance(b.get("text"), str)
@@ -486,7 +486,8 @@ def _matches_codex_skill_record(
     """A plain link stands on its own. An adjacent skill injection must agree."""
     if following.get("type") != "user" or following.get("isMeta") is not True:
         return True
-    record = _command_text(following).lstrip()
+    # codex-transcript.py reads message blocks as separate lines.
+    record = _command_text(following, separator="\n").lstrip()
     if not record.startswith("<skill>"):
         return True
     header = re.match(
