@@ -184,6 +184,32 @@ class SinceCommand(unittest.TestCase):
         self.assertEqual(report["since_event"], 2)
         self.assertEqual(report["findings_total"], 1)
 
+    def test_codex_skill_link_starts_the_last_run(self):
+        for text in (
+            r"[$retro:retro](C:\Users\Example User (Work)\.codex\skills\retro\SKILL.md) done",
+            "[$retro](/home/me/.codex/skills/retro/SKILL.md)",
+        ):
+            with self.subTest(text=text):
+                events = EVENTS + [_user(text)] + _call("new", "make", "Error", True)
+                report = json.loads(_run(events, "--since-command", "retro").stdout)
+                self.assertEqual(report["since_event"], len(EVENTS))
+                self.assertEqual(report["findings_total"], 1)
+
+    def test_codex_link_mentions_do_not_move_the_boundary(self):
+        for text in (
+            "see [$retro:retro](/retro/SKILL.md)",
+            "[$retro:retro-x](/retro-x/SKILL.md)",
+            "[$retro:retro](//example.org/retro/SKILL.md)",
+            "[$retro:retro](https://example.org/retro/SKILL.md)",
+            "[$retro:retro](/retro/README.md)",
+            "[$retro:retro](/retro/SKILL.md)more",
+        ):
+            with self.subTest(text=text):
+                report = json.loads(
+                    _run(EVENTS + [_user(text)], "--since-command", "retro").stdout
+                )
+                self.assertEqual(report["since_event"], 5)
+
     def test_a_typed_mention_or_a_longer_command_is_not_an_invocation(self):
         for text in ("please run /retro later", "/retrospective now", "/retro-x"):
             with self.subTest(text=text):
