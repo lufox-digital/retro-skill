@@ -446,6 +446,27 @@ def blank_before(
     return out, older, newer
 
 
+def _codex_skill_link(text: str, prefix: re.Pattern[str]) -> bool:
+    """Stop at the matching link delimiter, even with parentheses in folder names."""
+    match = prefix.match(text)
+    if not match:
+        return False
+    depth = 1
+    for i in range(match.end(), len(text)):
+        char = text[i]
+        if char in "\r\n":
+            return False
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return text.endswith(("/SKILL.md", "\\SKILL.md"), 0, i) and (
+                    i + 1 == len(text) or text[i + 1].isspace()
+                )
+    return False
+
+
 def last_command_event(events: list[dict[str, Any]], name: str) -> int | None:
     """Index of the last event that invoked the slash command /NAME, or None.
 
@@ -471,10 +492,9 @@ def last_command_event(events: list[dict[str, Any]], name: str) -> int | None:
     )
     typed = re.compile(r"\A\s*" + ns + r"(?:\s|\Z)")
     skill = re.compile(r"(?:[\w.-]+:)?" + re.escape(name))
-    codex_link = re.compile(
+    codex_prefix = re.compile(
         r"\A\s*\[\$" + skill.pattern + r"\]\("
         r"(?:[A-Za-z]:[\\/]|/(?!/))"
-        r"(?:[^()\r\n]|\([^()\r\n]*\))*[\\/]SKILL\.md\)(?:\s|\Z)"
     )
     last = None
     for k, ev in enumerate(events):
@@ -494,7 +514,7 @@ def last_command_event(events: list[dict[str, Any]], name: str) -> int | None:
         if isinstance(content, str) and (
             expansion.match(content)
             or typed.match(content)
-            or codex_link.match(content)
+            or _codex_skill_link(content, codex_prefix)
         ):
             last = k
     return last

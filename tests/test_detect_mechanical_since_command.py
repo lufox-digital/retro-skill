@@ -187,6 +187,7 @@ class SinceCommand(unittest.TestCase):
     def test_codex_skill_link_starts_the_last_run(self):
         for text in (
             r"[$retro:retro](C:\Users\Example User (Work)\.codex\skills\retro\SKILL.md) done",
+            "[$retro](/home/me/Work (Client (EU))/retro/SKILL.md)",
             "[$retro](/home/me/.codex/skills/retro/SKILL.md)",
         ):
             with self.subTest(text=text):
@@ -202,6 +203,9 @@ class SinceCommand(unittest.TestCase):
             "[$retro:retro](//example.org/retro/SKILL.md)",
             "[$retro:retro](https://example.org/retro/SKILL.md)",
             "[$retro:retro](/retro/README.md)",
+            "[$retro](/wrong) [docs](/retro/SKILL.md)",
+            "[$retro](/work (nested/retro/SKILL.md)",
+            "[$retro](/work\n/retro/SKILL.md)",
             "[$retro:retro](/retro/SKILL.md)more",
         ):
             with self.subTest(text=text):
