@@ -60,7 +60,7 @@ import sys
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 try:
@@ -446,25 +446,62 @@ def blank_before(
     return out, older, newer
 
 
-def _codex_skill_link(text: str, prefix: re.Pattern[str]) -> bool:
+def _codex_skill_link(text: str, prefix: re.Pattern[str]) -> tuple[str, str] | None:
     """Stop at the matching link delimiter, even with parentheses in folder names."""
     match = prefix.match(text)
     if not match:
-        return False
+        return None
     depth = 1
     for i in range(match.end(), len(text)):
         char = text[i]
         if char in "\r\n":
-            return False
+            return None
         if char == "(":
             depth += 1
         elif char == ")":
             depth -= 1
             if depth == 0:
-                return text.endswith(("/SKILL.md", "\\SKILL.md"), 0, i) and (
+                if text.endswith(("/SKILL.md", "\\SKILL.md"), 0, i) and (
                     i + 1 == len(text) or text[i + 1].isspace()
-                )
-    return False
+                ):
+                    return match["name"], text[match.start("root") : i]
+                break
+    return None
+
+
+def _command_text(ev: dict, *, separator: str = " ") -> str:
+    content = _message(ev).get("content")
+    if isinstance(content, list):
+        return separator.join(
+            b["text"]
+            for b in content
+            if isinstance(b, dict) and isinstance(b.get("text"), str)
+        )
+    return content if isinstance(content, str) else ""
+
+
+def _matches_codex_skill_record(
+    link: tuple[str, str], human: dict, following: dict
+) -> bool:
+    """A plain link stands on its own. An adjacent skill injection must agree."""
+    if following.get("type") != "user" or following.get("isMeta") is not True:
+        return True
+    # codex-transcript.py reads message blocks as separate lines.
+    record = _command_text(following, separator="\n").lstrip()
+    if not record.startswith("<skill>"):
+        return True
+    header = re.match(
+        r"<skill>\r?\n<name>([^<\r\n]+)</name>\r?\n<path>([^\r\n]+)</path>(?=\r?\n|\Z)",
+        record,
+    )
+    name, path = link
+    if human.get("isMeta") is not False or not header or header[1] != name:
+        return False
+    # Desktop sometimes doubles a Windows separator in the link target.
+    return path == header[2] or (
+        PureWindowsPath(path).is_absolute()
+        and PureWindowsPath(path) == PureWindowsPath(header[2])
+    )
 
 
 def last_command_event(events: list[dict[str, Any]], name: str) -> int | None:
@@ -478,7 +515,8 @@ def last_command_event(events: list[dict[str, Any]], name: str) -> int | None:
       - the typed command as plain text, `/NAME` followed by whitespace or the
         end;
       - a Codex skill link, such as `[$plugin:NAME](/path/to/SKILL.md)`, with
-        a local absolute path and the same trailing boundary.
+        a local absolute path and the same trailing boundary. If the next
+        event injects a skill, its name and path must match the human link.
     The fourth is the agent's own call of the skill, a `Skill` tool_use whose
     `skill` is NAME or a namespaced NAME (`retro:retro`). A trigger phrase
     such as "alles erledigt?" starts /retro done this way, with no command tags
@@ -493,8 +531,8 @@ def last_command_event(events: list[dict[str, Any]], name: str) -> int | None:
     typed = re.compile(r"\A\s*" + ns + r"(?:\s|\Z)")
     skill = re.compile(r"(?:[\w.-]+:)?" + re.escape(name))
     codex_prefix = re.compile(
-        r"\A\s*\[\$" + skill.pattern + r"\]\("
-        r"(?:[A-Za-z]:[\\/]|/(?!/))"
+        r"\A(?:[ \t]*\r?\n)* {0,3}\[\$(?P<name>" + skill.pattern + r")\]\("
+        r"(?P<root>[A-Za-z]:[\\/]|/(?!/))"
     )
     last = None
     for k, ev in enumerate(events):
@@ -504,19 +542,15 @@ def last_command_event(events: list[dict[str, Any]], name: str) -> int | None:
             continue
         if ev.get("type") != "user":
             continue
-        content = _message(ev).get("content")
-        if isinstance(content, list):
-            content = " ".join(
-                b["text"]
-                for b in content
-                if isinstance(b, dict) and isinstance(b.get("text"), str)
-            )
-        if isinstance(content, str) and (
-            expansion.match(content)
-            or typed.match(content)
-            or _codex_skill_link(content, codex_prefix)
-        ):
+        content = _command_text(ev)
+        if expansion.match(content) or typed.match(content):
             last = k
+        elif ev.get("isMeta") is not True and (
+            link := _codex_skill_link(content, codex_prefix)
+        ):
+            following = events[k + 1] if k + 1 < len(events) else {}
+            if _matches_codex_skill_record(link, ev, following):
+                last = k
     return last
 
 

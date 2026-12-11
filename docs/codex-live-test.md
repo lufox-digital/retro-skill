@@ -38,3 +38,14 @@ dropped against the earlier reader was `my-skill-name`, a template at
 `~/.agents/skills/automated-assessment/assets/skill-template/SKILL.md`. The 13
 plugin directories in the Codex cache all carry `.codex-plugin/plugin.json`; the ones with
 skills declare `"skills": "./skills/"`.
+
+## Desktop skill invocation
+
+On 2026-12-11, `detect-mechanical.py --since-command retro` was checked
+against a normalized Windows desktop session. The user event contained a
+standalone `[$retro:retro](…)` link. The next event carried `isMeta: true`
+and a `<skill>` header with the same name and Windows path. The link repeated
+one path separator. The detector returned the original index of the user
+event. Transcripts without an adjacent skill record still use the link and
+its optional arguments. Regression tests exercise contradictory records,
+links in metadata and indented code examples.

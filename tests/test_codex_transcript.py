@@ -68,7 +68,7 @@ def blocks(lines: list[str], kind: str) -> list[dict]:
     ]
 
 
-def detect(lines: list[str]) -> dict:
+def detect(lines: list[str], *extra: str) -> dict:
     with tempfile.TemporaryDirectory() as directory:
         session = Path(directory) / "session.jsonl"
         session.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -80,6 +80,7 @@ def detect(lines: list[str]) -> dict:
                 str(session),
                 "--output-format",
                 "json",
+                *extra,
             ],
             capture_output=True,
             check=True,
@@ -161,6 +162,32 @@ class RealRolloutTest(unittest.TestCase):
 
 
 class HumanTurnTest(unittest.TestCase):
+    def test_since_command_reads_injected_skill_lines_across_blocks(self) -> None:
+        path = "/skills/retro/SKILL.md"
+        header = ["<skill>", "<name>retro:retro</name>", f"<path>{path}</path>"]
+        body = "Instructions.\n</skill>"
+        for parts, expected in (
+            (["\n".join(header), body], 1),
+            ([*header, body], 1),
+            ([*header[:2], "<path>/other/SKILL.md</path>", body], 0),
+        ):
+            with self.subTest(parts=parts):
+                injected = message("user", parts[0])
+                injected["payload"]["content"].extend(
+                    {"type": "input_text", "text": part} for part in parts[1:]
+                )
+                lines = adapter.render(
+                    [
+                        message("user", "/retro"),
+                        message("user", f"[$retro:retro]({path})"),
+                        injected,
+                    ]
+                )
+                self.assertTrue(json.loads(lines[-1])["isMeta"])
+                self.assertEqual(
+                    detect(lines, "--since-command", "retro")["since_event"], expected
+                )
+
     def test_content_item_kinds_decide_on_0_163(self) -> None:
         def kinds_message(text: str, kinds: list[str]) -> dict:
             item = message("user", text)
