@@ -762,22 +762,35 @@ class DeclaredSourceTest(unittest.TestCase):
     def test_wrapped_revocation_stops_before_fields(self):
         self.repo.write("AGENTS.md", "ADRs: yes — adr/")
         self.repo.write("adr/AGENTS.md")
-        for field in (
-            "Status: Accepted —",
-            "**Status** Accepted —",
-            "## Status\nAccepted —",
-        ):
-            with self.subTest(field=field):
-                self.repo.write(
-                    "adr/ADR-1.md",
-                    f"# ADR-1\n{field}\nsuperseded by ADR 2\nTouches: src\n",
-                )
-                report = self.repo.report(["src"])
-                self.assertEqual(report["findings"], [])
-                self.assertEqual(
-                    report["records"][0]["status"], "Accepted — superseded by ADR 2"
-                )
-                self.assertEqual(report["records"][0]["touches"], ["src"])
+        for field in ("Status:", "**Status**", "## Status\n"):
+            for status in (
+                "Accepted —\nsuperseded by ADR 2",
+                "Accepted\n— superseded by ADR 2",
+                "Accepted\n(superseded by ADR 2)",
+            ):
+                with self.subTest(field=field, status=status):
+                    self.repo.write(
+                        "adr/ADR-1.md",
+                        f"# ADR-1\n{field} {status}\nTouches: src\n",
+                    )
+                    report = self.repo.report(["src"])
+                    self.assertEqual(report["findings"], [])
+                    self.assertEqual(
+                        report["records"][0]["status"], status.replace("\n", " ")
+                    )
+                    self.assertEqual(report["records"][0]["touches"], ["src"])
+
+    def test_unrelated_prose_after_status_does_not_revoke(self):
+        self.repo.write("AGENTS.md", "ADRs: yes — adr/")
+        self.repo.write("adr/AGENTS.md")
+        self.repo.write(
+            "adr/ADR-1.md",
+            "# ADR-1\nStatus: Accepted\n"
+            "An earlier approach was superseded by this one.\nTouches: src\n",
+        )
+        report = self.repo.report(["src"])
+        self.assertEqual(report["records"][0]["status"], "Accepted")
+        self.assertEqual(signals(report), ["E8", "E1"])
 
     def test_decision_heading_does_not_inherit_experiment_anchors(self):
         self.repo.write("AGENTS.md", "ADRs: no — [choice](guide.md#decision)")

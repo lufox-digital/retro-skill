@@ -121,6 +121,7 @@ _FIELD = re.compile(rf"^{_BOLD}(status|touches){_BOLD}\s*:{_BOLD}(.*)$", re.IGNO
 _BARE_STATUS = re.compile(r"^(?:\*\*Status\*\*|__Status__)\s+(.+)$", re.IGNORECASE)
 _ANY_FIELD = re.compile(r"^(?:\*\*|__)?[\w-]+(?: [\w-]+)*(?:\*\*|__)?:")
 _SEPARATORS = " \t—–:-"
+_STATUS_SEPARATORS = tuple("—–-,(·:/")
 NON_BINDING_STATUSES = ("proposed", "draft", "vorgeschlagen", "entwurf")
 _MD = MarkdownIt("commonmark").use(front_matter_plugin)
 
@@ -438,7 +439,8 @@ class _RecordReader:
                 and not _ANY_FIELD.match(text)
                 and not _BARE_STATUS.match(text)
                 and (
-                    self.status.endswith(("—", "–", "-", ",", "("))
+                    self.status.endswith(_STATUS_SEPARATORS)
+                    or text.startswith(_STATUS_SEPARATORS)
                     or _REVOKED.match(text)
                 )
             ):
