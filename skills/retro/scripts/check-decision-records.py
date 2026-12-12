@@ -198,9 +198,12 @@ def _declarations(text: str) -> list[_Declaration]:
                 for continuation, _, more, _ in lines[i + 1 :]:
                     if _DECL.match(continuation) or _ANY_FIELD.match(continuation):
                         break
-                    if parts[-1].endswith((".", "!", "?")) and not re.search(
-                        r"\b(?:ADRs?|decisions?|directory|Entscheidungen)\b",
-                        parts[-1],
+                    # A directory disclaimer may introduce the actual
+                    # alternative on the next line. A complete answer ends
+                    # the declaration, even if it mentions decisions.
+                    if parts[-1].endswith((".", "!", "?")) and not re.fullmatch(
+                        r"(?:separate|dedicated) directory\.",
+                        " ".join(parts).strip(),
                         re.IGNORECASE,
                     ):
                         break
@@ -421,6 +424,7 @@ class _RecordReader:
 
     def _text(self, inline: Token) -> None:
         lines = _lines(inline)
+        after_status = self.status_next
         if self.status_next:
             self.status_next = False
             self._field("status", lines[0][0], [])
@@ -428,6 +432,19 @@ class _RecordReader:
         wrap = False
         for text, codes, _, indented in lines:
             self.await_list = False
+            if (
+                after_status
+                and self.status
+                and not _ANY_FIELD.match(text)
+                and not _BARE_STATUS.match(text)
+                and (
+                    self.status.endswith(("—", "–", "-", ",", "("))
+                    or _REVOKED.match(text)
+                )
+            ):
+                self.status += " " + text
+                continue
+            after_status = False
             continued = indented or text.startswith("`")
             if wrap and continued and not _ANY_FIELD.match(text):
                 self.touches += _split_paths(text, codes)
@@ -435,10 +452,12 @@ class _RecordReader:
                 continue
             wrap = False
             if bare := _BARE_STATUS.match(text):
+                after_status = True
                 self._field("status", bare[1], [])
                 continue
             m = _FIELD.match(text)
             if m:
+                after_status = m[1].lower() == "status"
                 wrap = self._field(m.group(1).lower(), m.group(2).strip(), codes)
 
     def _field(self, key: str, val: str, codes: list[str]) -> bool:
@@ -661,7 +680,11 @@ _BINDING = re.compile(
     r"(?=$|[.,:(·—–]|\s+(?:in\b|on\b|by\b|[(*·—–-]|\d))",
     re.IGNORECASE,
 )
-_REVOKED = re.compile(r"\b(?:" + "|".join(INACTIVE_STATUSES) + r")\b", re.IGNORECASE)
+_REVOKED = re.compile(
+    r"\b(?:" + "|".join(INACTIVE_STATUSES) + r")\b"
+    r"|(?:^|[(.,·—–:/-])\s*(?:" + "|".join(NON_BINDING_STATUSES) + r")\b",
+    re.IGNORECASE,
+)
 _CUE = re.compile(r"\b(?:revisit|reopen|reconsider)\b", re.IGNORECASE)
 
 
@@ -745,10 +768,19 @@ def _linked_records(
         problems.append(f"the declared ADR section {rel}#{missing} does not exist")
     selected_until = len(tokens) if "" in fragments else 0
     candidates = []
+    skip_until = 0
     for j, (start, slug) in enumerate(headings):
+        if start < skip_until:
+            continue
+        title = tokens[start + 1].content.strip()
+        if title.lower() in ("example", "examples", "template"):
+            # Keep the boundary so an enclosing decision also skips the
+            # example's prose, even when it contains no status field.
+            skip_until = ends[start]
+            candidates.append((start, "", False, None))
+            continue
         if slug and slug in fragments:
             selected_until = max(selected_until, ends[start])
-        title = tokens[start + 1].content.strip()
         if start >= selected_until or title.lower() == "status":
             continue
         begin = 0 if j == 0 and tokens[start].tag == "h1" else start
@@ -770,7 +802,7 @@ def _linked_records(
 
     records = []
     for j, (start, title, numbered, rec) in enumerate(candidates):
-        if title.lower() in ("example", "examples", "template"):
+        if rec is None:
             continue
         # Omit each nested decision but resume at its next sibling.
         blocks = []

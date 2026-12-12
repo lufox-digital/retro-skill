@@ -711,11 +711,22 @@ class DeclaredSourceTest(unittest.TestCase):
         self.assertEqual(child["touches"], ["child"])
 
     def test_alternative_does_not_consume_unrelated_sentence(self):
-        self.repo.write(
-            "AGENTS.md",
-            "ADRs: no, use PRs.\nFor installation read [setup](install.md).",
-        )
-        self.assertEqual(self.repo.report()["findings"], [])
+        self.repo.write("guide.md", REAL_FORMAT_ADR)
+        for declaration, links in (
+            ("no, use PRs.", []),
+            ("no — decisions are recorded in the PR description.", []),
+            ("no separate directory. See [decisions](guide.md).", ["guide.md"]),
+            ("no separate directory.\nSee [decisions](guide.md).", ["guide.md"]),
+        ):
+            with self.subTest(declaration=declaration):
+                self.repo.write(
+                    "AGENTS.md",
+                    f"ADRs: {declaration}\nFor installation read [setup](install.md).",
+                )
+                report = self.repo.report()
+                self.assertEqual(report["policy"].get("links", []), links)
+                self.assertEqual(report["findings"], [])
+                self.assertEqual([r["path"] for r in report["records"]], links)
 
     def test_example_does_not_bind_or_supply_parent_fields(self):
         self.repo.write("AGENTS.md", "ADRs: no — [choices](guide.md#choices)")
@@ -730,6 +741,43 @@ class DeclaredSourceTest(unittest.TestCase):
             [r["title"] for r in report["records"]], ["ADR 1", "Keep IDs separate"]
         )
         self.assertFalse(any(r["active"] for r in report["records"]))
+
+    def test_example_subtrees_do_not_become_records_or_supply_cues(self):
+        self.repo.write("AGENTS.md", "ADRs: no — [choices](guide.md#choices)")
+        for heading in ("Example", "Examples", "Template"):
+            with self.subTest(heading=heading):
+                self.repo.write(
+                    "guide.md",
+                    "## Choices\n### ADR 1\nStatus: Accepted\n"
+                    f"#### {heading}\nRevisit if ignored.\n##### ADR 2\nStatus: Accepted\nTouches: missing\n"
+                    "#### Consequences\nRevisit when needed.\n### ADR 3\nStatus: Proposed",
+                )
+                report = self.repo.report(["missing"])
+                self.assertEqual(report["findings"], [])
+                self.assertEqual(
+                    [(r["title"], r["revisit"]) for r in report["records"]],
+                    [("ADR 1", "Revisit when needed."), ("ADR 3", None)],
+                )
+
+    def test_wrapped_revocation_stops_before_fields(self):
+        self.repo.write("AGENTS.md", "ADRs: yes — adr/")
+        self.repo.write("adr/AGENTS.md")
+        for field in (
+            "Status: Accepted —",
+            "**Status** Accepted —",
+            "## Status\nAccepted —",
+        ):
+            with self.subTest(field=field):
+                self.repo.write(
+                    "adr/ADR-1.md",
+                    f"# ADR-1\n{field}\nsuperseded by ADR 2\nTouches: src\n",
+                )
+                report = self.repo.report(["src"])
+                self.assertEqual(report["findings"], [])
+                self.assertEqual(
+                    report["records"][0]["status"], "Accepted — superseded by ADR 2"
+                )
+                self.assertEqual(report["records"][0]["touches"], ["src"])
 
     def test_decision_heading_does_not_inherit_experiment_anchors(self):
         self.repo.write("AGENTS.md", "ADRs: no — [choice](guide.md#decision)")
@@ -821,6 +869,8 @@ class DeclaredSourceTest(unittest.TestCase):
                 "Status: Accepted?",
                 "Status: Accepted — superseded by ADR 2",
                 "Status: Accepted | Draft",
+                "Status: Accepted (Draft)",
+                "Status: Accepted, Proposed",
                 "Status: Accepted\nStatus: Superseded",
                 "---\nstatus: [accepted]\n---\nStatus: Accepted",
                 "---\nstatus: accepted\n---\nStatus: Proposed",
@@ -829,7 +879,7 @@ class DeclaredSourceTest(unittest.TestCase):
         ):
             self.repo.write(f"adr/ADR-{index}.md", content + "\nTouches: missing\n")
         report = self.repo.report(["missing"])
-        self.assertEqual(report["summary"]["adr_records"], 9)
+        self.assertEqual(report["summary"]["adr_records"], 11)
         self.assertFalse(any(r["active"] for r in report["records"]))
         self.assertEqual(report["findings"], [])
 
