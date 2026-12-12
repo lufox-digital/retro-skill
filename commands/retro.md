@@ -482,6 +482,9 @@ For uncovered decisions, present concrete grouped proposals. Per item:
 
 Per destination, follow `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/patch-workflow.md` and the destination-specific convention. **Patches go to source repos, never to cache.**
 
+For ADRs, check status against the decisions being adopted during review and
+before delivery (see **ADR status** in `references/destination-taxonomy.md`).
+
 For each created PR / file:
 - Use Conventional Commits format
 - No harness-invented attribution ("Generated with Claude Code", `Co-Authored-By: Claude`); a disclosure the user's own rules prescribe is required, not banned

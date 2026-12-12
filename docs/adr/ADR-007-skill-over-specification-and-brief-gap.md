@@ -3,7 +3,7 @@
 
 # ADR-007: Skill over-specification and brief gap as B-signals
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-11-23
 **Touches:** `skills/retro/references/friction-catalog.md`, `skills/retro/references/classification-heuristic.md`, `commands/retro.md`
 

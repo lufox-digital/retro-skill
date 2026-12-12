@@ -79,13 +79,22 @@ why — is a `project-rule` too. Its place is the one the root `AGENTS.md`
   `**ADRs:** no — <where decisions are recorded instead>`. An instruction
   such as “read the relevant ADRs in `docs/adr/`” also declares the directory.
 
-- With `yes`, write a new record in that directory and follow the directory's
-  own `AGENTS.md`. Never change an accepted decision in place: a new record
-  supersedes it and names it. A `**Touches:**` path that only moved with its
-  code is a reference fix and may be corrected in place.
+- With `yes`, write a new record in that directory and follow its `AGENTS.md`.
 - With `no`, write the decision where the declaration says.
 - When the declaration is missing or inconsistent (E7), choose no place.
   Report E7 and name the project owner, who decides yes or no.
+
+**ADR status.** Follow the project's status conventions and decision authority,
+including for inline ADRs. Keep an open choice `Proposed` even if the proposal
+itself merges. During review and before delivery, check which decisions the
+PR adopts. Include `Accepted` for those records in that PR so it takes effect
+on merge. An explicit decision to keep existing behaviour counts. If adoption
+is unclear, flag it for the decision owner and leave the status unchanged.
+
+When replacing a decision, name the original and explain why in a new record.
+In the adopting PR, mark the original `Superseded by ADR-NNN` and preserve
+its decision and rationale. A `**Touches:**` path that only moved with its
+code is a reference fix and may be corrected in place.
 
 A rule or record about specific code names those paths in a `**Touches:**`
 field (files, directories or globs), so that E8 notices when they are gone and

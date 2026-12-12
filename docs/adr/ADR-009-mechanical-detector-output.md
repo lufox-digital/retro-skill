@@ -3,7 +3,7 @@
 
 # ADR-009: Keep measured values in mechanical detector findings
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-02
 **Touches:** `skills/retro/scripts/detect-mechanical.py`
 

@@ -233,6 +233,9 @@ compares the unchanged and the revised skill text on them.
 uses inline evidence even with no findings and reopens only the comparison
 whose conditions changed.
 
+[Decision record adoption](decision-record-adoption.md) tests which status
+edits belong in a PR that adopts only some of the choices under review.
+
 Two described cases cover the Sweep's fast exit (ADR-004): a short session
 with no finding that stops after Phase 1b
 ([sweep-fast-exit-short-clean-session](sweep-fast-exit-short-clean-session.md))

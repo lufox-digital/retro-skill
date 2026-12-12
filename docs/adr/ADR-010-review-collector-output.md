@@ -3,7 +3,7 @@
 
 # ADR-010: Keep review feedback available in the collector JSON
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-02
 **Touches:** `skills/retro/scripts/collect-review-findings.py`
 

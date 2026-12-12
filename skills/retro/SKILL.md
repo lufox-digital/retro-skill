@@ -113,7 +113,8 @@ decisions. Process critique grants no new authority.
    when no proposal is open. A decision that belongs to another authority (a
    team norm, a product decision) is named with its owner. Do not request the
    same permission again.
-9. Materialize per destination; for Promote, drain the source last (verified).
+9. Materialize per destination. Check ADR status against the decisions being
+   adopted (destination-taxonomy.md). For Promote, drain the source last (verified).
 10. Report — with one deviation line per phase of the mode table that did not
     run as prescribed (the fast exit's single line covers Phases 2–9) (`references/workflow.md` § Report deviations). When
     proposals remain open, end with one closing question that the user answers
