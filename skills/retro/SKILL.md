@@ -9,7 +9,7 @@ metadata:
   author: Lufox Digital GmbH
   version: "3.9.1"
   repository: https://github.com/lufox-digital/retro-skill
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*) Bash(${CLAUDE_SKILL_DIR}/scripts/*) Bash(uv run ${CLAUDE_SKILL_DIR}/scripts/*) Bash(gh:*) Bash(glab:*) Bash(git:*) Bash(find:*) Bash(grep:*) Bash(jq:*) Read Write Edit Glob Grep Task
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/*) Bash(${CLAUDE_SKILL_DIR}/scripts/*) Bash(gh:*) Bash(glab:*) Bash(git:*) Bash(find:*) Bash(grep:*) Bash(jq:*) Read Write Edit Glob Grep Task
 ---
 
 # Retro — LLM-driven Session Retrospection
@@ -59,10 +59,11 @@ decisions. Process critique grants no new authority.
 
 ## Pipeline (all modes)
 
-1. Mechanical pre-pass — `uv run ${CLAUDE_SKILL_DIR}/scripts/detect-mechanical.py` (Promote:
-   `uv run ${CLAUDE_SKILL_DIR}/scripts/scan-memory-inventory.py`). Every Python
-   script runs through `uv run`: its header declares Python 3.11 or later, and
-   `python3` can be an older interpreter (macOS ships 3.9). It requires `--transcript-file`, and the
+1. Mechanical pre-pass — `PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_SKILL_DIR}/scripts/detect-mechanical.py` (Promote:
+   `PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_SKILL_DIR}/scripts/scan-memory-inventory.py`). Every Python
+   script starts in this two-step form: its header declares Python 3.11 or later,
+   `python3` can be an older interpreter (macOS ships 3.9), and a plain `uv run`
+   in the session's directory executes a `.venv` interpreter it finds there. It requires `--transcript-file`, and the
    transcript is located **by content** — a token from this session — never by
    mtime: several sessions share one project slug, so the newest JSONL is
    regularly somebody else's. Codex rollout JSONL must first be converted with
@@ -71,7 +72,7 @@ decisions. Process critique grants no new authority.
    Its JSON holds `coverage.status`, `findings_total` and `findings[]`, each
    with `signal` and `name` and further fields per signal (field list:
    `references/workflow.md` § Shared pipeline).
-   Then `uv run ${CLAUDE_SKILL_DIR}/scripts/collect-review-findings.py` on the
+   Then `PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_SKILL_DIR}/scripts/collect-review-findings.py` on the
    same transcript (its header also declares the tree-sitter parser; plain
    `python3` stops with a message): review threads, bot reviews,
    and comments on the session's PRs/MRs, their linked issues, plus normalized tracker feedback supplied via
@@ -95,7 +96,7 @@ decisions. Process critique grants no new authority.
    leads at the original and use the evidence to keep, revise or retire the
    earlier approach. Follow `references/prior-attempts.md`. Other cross-session
    enrichment is optional (`scripts/scan-cross-session.py`).
-4. Discover skills — always run `${CLAUDE_SKILL_DIR}/scripts/find-org-skills.py` (not after a fast exit), also when the owning skill seems obvious (opening it by path is a skip that needs a deviation line) — and the repo's harness (`project-harness-inspection.md`). When the session changed files in a repository or a decision will be written there, run `uv run ${CLAUDE_SKILL_DIR}/scripts/check-decision-records.py --repo <repo>` with each changed path, relative to the repository root, as `--changed-file` (E1, E7, E8 in `friction-catalog.md`). For each B21 candidate, search the team's records and state what was searched (`documentation-lookup.md`): not searched is unknown, never absent.
+4. Discover skills — always run `PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_SKILL_DIR}/scripts/find-org-skills.py` (not after a fast exit), also when the owning skill seems obvious (opening it by path is a skip that needs a deviation line) — and the repo's harness (`project-harness-inspection.md`). When the session changed files in a repository or a decision will be written there, run `PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_SKILL_DIR}/scripts/check-decision-records.py --repo <repo>` with each changed path, relative to the repository root, as `--changed-file` (E1, E7, E8 in `friction-catalog.md`). For each B21 candidate, search the team's records and state what was searched (`documentation-lookup.md`): not searched is unknown, never absent.
 5. Classify (`classification-heuristic.md`) — authority and rule purpose before
    enforcement and reach; consider simplification, tools or environment changes;
    never project-local memory. A rule, document or gate that existed does not

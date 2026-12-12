@@ -40,7 +40,7 @@ a reasoned no-op needs no invented rule. Missing evidence remains unknown.
 Run the deterministic friction detector against the session transcript:
 
 ```bash
-uv run ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/detect-mechanical.py \
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_PLUGIN_ROOT}/skills/retro" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/detect-mechanical.py \
   --transcript-file ~/.claude/projects/<slug>/<session-id>.jsonl \
   --output-format json
 ```
@@ -73,7 +73,7 @@ Read what reviewers, bots and ticket owners wrote about the session's work —
 most of it never entered the transcript:
 
 ```bash
-uv run ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/collect-review-findings.py \
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_PLUGIN_ROOT}/skills/retro" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/collect-review-findings.py \
   --transcript-file <the transcript confirmed in Phase 1> --output-format json
 ```
 
@@ -235,7 +235,7 @@ cross-session enrichment is optional.
 For Claude user-turn evidence within the authorized project:
 
 ```bash
-uv run ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/scan-cross-session.py --pattern="<fingerprint>" --project="<project-slug>"
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_PLUGIN_ROOT}/skills/retro" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/scan-cross-session.py --pattern="<fingerprint>" --project="<project-slug>"
 ```
 
 `--pattern` searches **user turns only** — mostly text the user typed, plus
@@ -310,7 +310,7 @@ catalogue. Opening the skills you expect by path is not this phase; if you do
 that instead, say so in a deviation line (Phase 10):
 
 ```bash
-uv run ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/find-org-skills.py
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_PLUGIN_ROOT}/skills/retro" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/find-org-skills.py
 ```
 
 Returns every skill in every configured marketplace — installed or not —
@@ -358,7 +358,7 @@ file, or a rule removed. Read three surfaces:
   file, or a repository with no entry file that points to the procedure the
   session needed. Their size costs context in every turn of every session:
   state each file's lines and bytes from
-  `uv run ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/steering-size.py --repo <repo>`.
+  `PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_PLUGIN_ROOT}/skills/retro" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/steering-size.py --repo <repo>`.
 - **Tool output and errors.** A tool printed the same notice on every call,
   returned markup that the agent stripped by hand, or failed with a message
   that named no cause, so the agent drew a wrong conclusion.
@@ -454,7 +454,7 @@ For an edit to a steering file that loads in every turn (the repository's root
 `AGENTS.md` or `CLAUDE.md`, `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`),
 write the whole proposed file to a scratch path and state the current size and
 the delta from
-`uv run ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/steering-size.py --repo <repo> --proposed <file>=<scratch file>`.
+`PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_PLUGIN_ROOT}/skills/retro" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/steering-size.py --repo <repo> --proposed <file>=<scratch file>`.
 A proposal that adds lines says why the content cannot live in a linked
 document or a skill
 (`${CLAUDE_PLUGIN_ROOT}/skills/retro/references/project-harness-inspection.md`
@@ -525,7 +525,7 @@ transcript (Promote and Done locate it here; none found → skip with a
 deviation line):
 
 ```bash
-uv run ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/detect-mechanical.py \
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_PLUGIN_ROOT}/skills/retro" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/detect-mechanical.py \
   --transcript-file <this session's transcript> --signals A1,A2 --since-command retro
 ```
 
@@ -629,7 +629,7 @@ is confirmed. Full detail in `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/prom
   (each with its `section_chars`), not a transcript:
 
   ```bash
-  uv run ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/scan-memory-inventory.py \
+  PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_PLUGIN_ROOT}/skills/retro" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/scan-memory-inventory.py \
     --output-format json [--project=<slug>]
   ```
 

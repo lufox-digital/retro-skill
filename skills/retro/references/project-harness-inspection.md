@@ -63,7 +63,7 @@ and `~/.codex/AGENTS.md`. State their size
 in this phase, and whenever a proposal edits one of them:
 
 ```bash
-uv run ${CLAUDE_SKILL_DIR}/scripts/steering-size.py --repo <repo> [--proposed <file>=<whole proposed file>]
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_SKILL_DIR}/scripts/steering-size.py --repo <repo> [--proposed <file>=<whole proposed file>]
 ```
 
 It prints lines, bytes, `approx_tokens` (bytes / 4, approximate, no

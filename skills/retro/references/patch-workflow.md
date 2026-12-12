@@ -215,7 +215,7 @@ diff and check:
   with no `samples.passing` / `samples.failing` is never executed by anything —
   see `eval-integration.md`. Run the check before committing:
   ```bash
-  uv run ${CLAUDE_SKILL_DIR}/scripts/check-eval-samples.py --repo . <path>/evals.json
+  PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_SKILL_DIR}/scripts/check-eval-samples.py --repo . <path>/evals.json
   ```
   It compares each eval against the base revision and reports the ones that are
   new or whose assertions changed without samples. `materialize-pr.sh finish`

@@ -62,7 +62,7 @@ the wrong repository returns clean: a ✅ that measured nothing. The list comes
 from the transcript, which recorded every path verbatim:
 
 ```bash
-uv run "${CLAUDE_SKILL_DIR}/scripts/derive-session-scope.py" \
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/derive-session-scope.py" \
   --transcript-file "$TF"        # $TF located as in workflow.md § Shared pipeline
 ```
 
