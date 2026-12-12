@@ -127,7 +127,7 @@ decisions. Process critique grants no new authority.
 
 When a material outcome or cost claim needs host data, use
 `scripts/collect-session-metrics.py`; for evidence-backed later opportunities,
-use `scripts/scan-cross-session.py --learning-observations <file>`. Read
+use `PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/scan-cross-session.py" --learning-observations <file>`. Read
 `references/session-metrics.md` for counter scope, unknowns and provenance.
 
 ## Boundaries

@@ -525,7 +525,7 @@ Measure comparable tasks and total effort; a missing measurement is unknown.
 ### Evidence for cost and later effects
 
 Read `references/session-metrics.md` when making a material time, cost or
-effectiveness claim. `scripts/collect-session-metrics.py --transcript-file <raw
+effectiveness claim. `PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/collect-session-metrics.py" --transcript-file <raw
 or normalized JSONL>` preserves recorded usage, observed time and available
 configuration provenance. Costs, active time, human waiting, unmeasured stages
 and unsupported counters stay unknown. A timestamp span is not time to an
@@ -534,7 +534,7 @@ are unioned rather than summed. Include human repair and all stages when
 comparing required quality and economic feasibility.
 
 For C4, supply checked later observations via
-`scripts/scan-cross-session.py --learning-observations <observations.json>`.
+`PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/scan-cross-session.py" --learning-observations <observations.json>`.
 The existing Learning-Id links accepted/delivered/loaded state, applicability,
 actual application and the previously stated acceptance outcome. The scanner
 deduplicates opportunity ids and reports unknown states and applicable
