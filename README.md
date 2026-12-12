@@ -63,7 +63,7 @@ An LLM reading the *actual* transcript classifies friction more accurately and f
 | Tool | Used for |
 |---|---|
 | Claude Code | The host that runs the plugin and the `/retro` command |
-| `uv` | Runs every Python script on the Python 3.11 or later its header declares (PEP 723), downloading that interpreter when the host has none; `python3` alone is not enough, macOS ships 3.9. For mechanical polling detection, session scope and review feedback (`detect-mechanical.py`, `derive-session-scope.py`, `collect-review-findings.py`) it also installs the shell parser tree-sitter-bash the scripts declare, for `check-decision-records.py` the Markdown parser markdown-it-py with its frontmatter plugin and the YAML parser PyYAML, and for `scan-cross-session.py` markdown-it-py; the first run downloads them |
+| `uv` | Runs every Python script on a Python 3.11 or later that `uv python find --system` finds; the skill does not let uv download an interpreter, so install one first if none is present (`uv python install 3.13`). `python3` alone is not enough, macOS ships 3.9. For mechanical polling detection, session scope and review feedback (`detect-mechanical.py`, `derive-session-scope.py`, `collect-review-findings.py`) it also installs the shell parser tree-sitter-bash the scripts declare, for `check-decision-records.py` the Markdown parser markdown-it-py with its frontmatter plugin and the YAML parser PyYAML, and for `scan-cross-session.py` markdown-it-py; the first run downloads them |
 | `jq` | Skill discovery, manifest parsing, and the optional hook |
 | `gh` and/or `glab` | Creating pull/merge requests for skill updates |
 | `git` | Cloning source repos and materializing changes |
