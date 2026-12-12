@@ -98,10 +98,13 @@ E1 when a later change crosses them:
 **Touches:** `src/retry.py`, `config/`
 ```
 
-`check-decision-records.py` reads anchored rules in every `AGENTS.md` of the
-repository and records in the declared directory; a rule kept in another
-linked document keeps its anchors unchecked, so anchored rules belong in an
-`AGENTS.md`.
+`check-decision-records.py` reads anchored rules in each `AGENTS.md` and ADRs
+in the declared directory. A project can also declare
+`**ADRs:** no separate directory. See [decisions](docs/design.md#decisions).`
+The reader checks ADRs in directly linked local Markdown files or sections,
+including decisions under a linked heading. It skips `AGENTS.md`, `CLAUDE.md`,
+`README.md`, `index.md` and templates as ADR sources. Incidental links, remote
+URLs and links inside an index do not expand that scope.
 
 `agent-rules-skill` defines the `AGENTS.md` conventions;
 `scripts/check-decision-records.py` documents the forms it reads.

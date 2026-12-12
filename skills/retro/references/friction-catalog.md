@@ -560,7 +560,7 @@ Cross-session architectural patterns. Detectable only with longer horizon (weeks
 | E4 | Skill-inventory drift | Skill count growing without corresponding scope; redundant skills present | Bloat / fragmentation |
 | E5 | Dependency staleness trend | Outdated-tool warnings (A16) recurring across sessions | Library maintenance gap |
 | E6 | Convention divergence | Style/naming patterns diverging across recent commits | Onboarding or review gap |
-| E7 | Decision-record policy undefined | The root `AGENTS.md` does not say whether the project keeps ADRs, or says it inconsistently: the declared directory is missing or has no `AGENTS.md` of its own, `no` names no other place for decisions, or two lines disagree (`check-decision-records.py`) | Decisions land in no agreed place, so a later session cannot find them |
+| E7 | Decision-record policy undefined | The root `AGENTS.md` lacks a consistent ADR policy. Check `policy.problems` for conflicting declarations, a missing directory or directory guide, a `no` without an alternative, or a missing declared Markdown file or section (`check-decision-records.py`) | Decisions land in no agreed place, so a later session cannot find them |
 | E8 | Decision anchor gone | A binding record names a path in its `**Touches:**` field that no longer exists (`check-decision-records.py`) | The decision may describe code that moved or went; a missing path does not prove the decision wrong |
 
 E mode is best for **monthly or quarterly reviews**, with tech-lead-level actor and ADR-style output (not per-developer per-session).
@@ -574,12 +574,15 @@ base plus the working tree) and `git -C <repo> ls-files --others
 --exclude-standard` (new files). Each run reports E7 when the declaration is
 undefined or inconsistent; the project owner decides yes or no, never retro. A record
 without a `**Touches:**` field is reported as unanchored, not as a finding.
-A record binds unless its status starts with superseded, deprecated, rejected,
-withdrawn, retired, proposed or draft, or their German forms (abgelöst,
-ersetzt, verworfen, zurückgezogen, vorgeschlagen, Entwurf); E1 and E8 consider
-binding records only. The script reads the records in the declared directory
-and the rules with a `**Touches:**` field in every `AGENTS.md` of the
-repository; anchors in other linked documents are not checked.
+E1 and E8 consider only records with `active: true`. An ADR needs a recognized
+binding status such as Accepted. Proposed, superseded, missing and unknown
+statuses leave the ADR available as evidence. Anchored rules in any
+`AGENTS.md` bind by default. E1 and E8 skip a rule if its status starts with
+`Proposed`, `Draft`, `Superseded`,
+`Deprecated`, `Rejected`, `Withdrawn`, `Retired`, `Vorgeschlagen`, `Entwurf`,
+`Abgelöst`, `Ersetzt`, `Verworfen` or `Zurückgezogen`, regardless of case.
+See [decision sources](destination-taxonomy.md) and
+[how to reuse a comparison](prior-attempts.md).
 The script compares paths only. Names in a record's prose are not matched
 against the code, because that approach flagged 9 false hits in 10 when
 Trail-Code measured it (trailhq/Trail-Code, learning `l-3cfeb3b1`).

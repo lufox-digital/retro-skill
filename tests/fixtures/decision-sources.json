@@ -1,0 +1,232 @@
+{
+  "jira": {
+    "source": "https://github.com/lufox-digital/jira-skill/tree/6571859dc57bf182f5b63f03487820c30a8c445a",
+    "files": {
+      "AGENTS.md": {
+        "excerpts": {
+          "5": "# AGENTS.md (root)",
+          "9": "## Project",
+          "13": "**ADRs:** no separate directory. See the [output format ADRs](docs/ARCHITECTURE.md#output-format-decision-records) and [key design decisions](docs/ARCHITECTURE.md#key-design-decisions)."
+        }
+      },
+      "docs/ARCHITECTURE.md": {
+        "excerpts": {
+          "4": "# Architecture",
+          "42": "## Key Design Decisions\n\n- **Zero MCP overhead**: Scripts invoked via Bash, no tool descriptions loaded into context.",
+          "48": "## Output format decision records",
+          "52": "### ADR 1. Preserve existing search and export formats\n\n**Status:** Proposed.",
+          "62": "**Revisit when** a recurring direct-read job needs complete lists and pagination together. Repeat the test against both the existing display and the local export on unseen pages. Check ordered rows, complete list fields and page bounds, and compare total tokens per exact answer.",
+          "64": "### ADR 2. Keep full comment bodies available on the first read\n\n**Status:** Proposed.\n\n**Decision.** Keep the existing comment-list response for issue discussion. Defer replacing bodies with an ID, timestamp and short preview followed by a detail lookup.\n\n**Evidence.** The native task required the latest visible comment verbatim. Eight of eight answers were exact in each arm. The preview cut captured tool output from 7,537 to 2,756 tokens. Model tool calls rose from nine to 16, and task totals rose from 63,119 to 76,175 (+20.7%). Archive-shaped cases cost 4.0% more and small controls 44.2% more with previews. A short preview can identify a comment while leaving its correction or decision in the omitted text.\n\n**Revisit when** observed long discussions can usually be resolved from metadata or a preview. Test that workload alongside cases with a late correction and partial pages. Count every detail read and require the exact requested body and correct page interpretation at a lower cost per correct answer.",
+          "74": "### ADR 3. Keep full worklog entries for totals and detail questions\n\n**Status:** Proposed.",
+          "82": "**Revisit when** actual requests establish a repeatable totals-only workload or reliably identify the entry needing detail. Compare it with the existing listing on small and large cases, including the cost of discovering an ID. Check exact seconds, per-issue totals where requested, and verbatim details.",
+          "84": "### ADR 4. Retain the existing syntax validation output\n\n**Status:** Proposed.",
+          "92": "**Revisit when** a concrete alternative removes repeated content from a real validator result. Test valid and invalid markup against the existing result and compare exact draft, diagnostics, actual exit code and total tokens per successful task.",
+          "94": "### ADR 5. Keep QA text self-contained\n\n**Status:** Proposed.",
+          "104": "**Revisit when** observed file selections contain substantial repeated text. Compare the same offsets and filters, including reads that omit the first occurrence. Require cheaper exact answers covering the verdict, signal names, reason, handover, links and independent verification state.",
+          "106": "### ADR 6. Preserve the peer QA JSON field contract\n\n**Status:** Proposed.",
+          "114": "**Revisit when** a recurring consumer actually reads duplicate JSON fields. Exercise its existing field lookups on complete, partial, reordered and empty values, check full round-trip equality and include decoding, follow-up reads and answer quality in the task comparison."
+        },
+        "conditions": {
+          "52": [
+            "complete lists and pagination together"
+          ],
+          "64": [
+            "long discussions can usually be resolved from metadata or a preview"
+          ],
+          "74": [
+            "repeatable totals-only workload"
+          ],
+          "84": [
+            "removes repeated content from a real validator result"
+          ],
+          "94": [
+            "file selections contain substantial repeated text"
+          ],
+          "106": [
+            "consumer actually reads duplicate JSON fields"
+          ]
+        }
+      }
+    }
+  },
+  "peer-qa-review": {
+    "source": "https://github.com/lufox-digital/peer-qa-review-skill/tree/feac5c5d478a8478ee0e4b13ff7c7579d581283b",
+    "files": {
+      "AGENTS.md": {
+        "excerpts": {
+          "4": "# peer-qa-review-skill",
+          "8": "**ADRs:** no separate directory. The architecture guide includes [ADR 1 on preserving the producer’s Stage 0 evidence format](docs/ARCHITECTURE.md#adr-1-pass-stage-0-evidence-through-in-the-producers-format)."
+        }
+      },
+      "docs/ARCHITECTURE.md": {
+        "excerpts": {
+          "4": "# Architecture",
+          "46": "## ADR 1. Pass Stage 0 evidence through in the producer's format\n\n**Status:** Proposed, 2026-12-02.\n\n**Decision.** Keep the [Stage 0 wrapper](../skills/peer-qa-review/scripts/qa-gather.sh) as a discovery and invocation step. Leave repeated text lines and equivalent JSON fields in the form supplied by Jira. Replacing them here with line references or JSON paths would give readers of the same bundle two different formats depending on how they invoked the gatherer.",
+          "54": "**Revisit when** a recurring peer-review consumer reads duplicate evidence in its actual file selection or requests JSON and can resolve references. Compare the whole Stage 0 gather-and-read task on previously unused tickets. Count follow-up reads and check the exact verdict, reason, signal names, handover, links and independent verification state before comparing tokens per correct answer.\n\n## Release flow"
+        },
+        "conditions": {
+          "46": [
+            "peer-review consumer reads duplicate evidence"
+          ]
+        }
+      }
+    }
+  },
+  "automated-assessment": {
+    "source": "https://github.com/lufox-digital/automated-assessment-skill/tree/8a3300921e5fe78132bd91f8e320551758331c5e",
+    "files": {
+      "AGENTS.md": {
+        "excerpts": {
+          "4": "# AGENTS.md\n\n## Overview",
+          "10": "**ADRs:** no separate directory. The architecture guide records [key design decisions](docs/ARCHITECTURE.md#key-design-decisions), including [why the compact report lists one passing ID per line](docs/ARCHITECTURE.md#why-the-compact-view-emits-one-passing-id-per-line)."
+        }
+      },
+      "docs/ARCHITECTURE.md": {
+        "excerpts": {
+          "4": "# Architecture",
+          "39": "## Key Design Decisions\n\n- **Two-tier verification**: Mechanical checks catch deterministic issues; LLM reviews handle subjective quality assessments.",
+          "50": "### Why the compact view emits one passing ID per line\n\n**Status** Accepted in [PR #161](https://github.com/lufox-digital/automated-assessment-skill/pull/161).",
+          "71": "Revisit if a report consumer needs all passing IDs in a single line, or if a\nchange in how a model tool displays long lines affects a documented report\ntask. Compare the candidate directly with the shipped layout on held-out\nlarge reports and retain each delivered tool result and final answer. Adopt\nthe candidate for that use case if it reproduces every passing ID in order\nand every complete exception at lower total cost including follow-up reads."
+        },
+        "conditions": {
+          "50": [
+            "all passing IDs in a single line",
+            "tool displays long lines"
+          ]
+        }
+      }
+    }
+  },
+  "matrix": {
+    "source": "https://github.com/lufox-digital/matrix-skill/tree/28ae6685274caf1fe99c6eb2d0145b07ab4e548a",
+    "files": {
+      "AGENTS.md": {
+        "excerpts": {
+          "5": "# Matrix Skill",
+          "9": "**ADRs:** no dedicated directory. The [design index](docs/specs/index.md#design) lists [ADR-001 on room-read selection](docs/specs/2026-12-02-room-read-selection.md) and [ADR-002 on individual bot events](docs/specs/2026-12-02-bot-event-grouping.md) alongside other specifications."
+        }
+      },
+      "docs/specs/index.md": {
+        "excerpts": {
+          "4": "# Specs",
+          "9": "## Design\n\n- [ADR-001 — Keep room-read selection explicit](2026-12-02-room-read-selection.md) covers time, thread and sender restrictions.\n- [ADR-002 — Retain individual bot events in room reads](2026-12-02-bot-event-grouping.md) covers reversible grouping and the cost of retrieving event IDs.\n\n- [Live room awareness for coding agents](2026-08-13-live-room-awareness.md) — A daemon that owns the E2EE store, streams decrypted room events to a JSONL log, and accepts send/react commands over a socket, so an agent can follow a room while it works."
+        }
+      },
+      "docs/specs/2026-08-13-live-room-awareness.md": {
+        "excerpts": {
+          "1": "---\n# SPDX-License-Identifier: CC-BY-SA-4.0\n# SPDX-FileCopyrightText: Lufox Digital GmbH\ntype: design\ntitle: Live room awareness for coding agents\ndescription: A daemon that owns the E2EE store, streams decrypted room events to a JSONL log, and accepts send/react commands over a socket, so an agent can follow a room while it works.\nresource: https://github.com/netresearch/matrix-skill/tree/main/docs/specs/2026-08-13-live-room-awareness.md\ntags: [matrix, e2ee, daemon, agent-integration, design]\ntimestamp: 2026-08-13T00:00:00+02:00\n---\n\n# Live room awareness for coding agents\n\n## Problem"
+        }
+      },
+      "docs/specs/2026-12-02-room-read-selection.md": {
+        "excerpts": {
+          "1": "---\n# SPDX-License-Identifier: CC-BY-SA-4.0\n# SPDX-FileCopyrightText: Lufox Digital GmbH\ntype: design\ntitle: ADR-001 — Keep room-read selection explicit\ndescription: Evidence and reconsideration criteria for time, thread and sender selection.\nresource: https://github.com/netresearch/matrix-skill/tree/main/docs/specs/2026-12-02-room-read-selection.md\ntags: [matrix, e2ee, design, decision]\ntimestamp: 2026-12-02T00:00:00+01:00\n---\n\n# ADR-001 — Keep room-read selection explicit\n\n**Status:** Proposed\n\n**Date:** 2026-12-02",
+          "25": "## Decision\n\nKeep selection tied to the requested search. Defer automatic restrictions\nby time, thread or sender.",
+          "51": "## Consequences and reconsideration\n\nA caller can still narrow a query when its scope is known. Reopen the time\nor sender comparison when recorded tasks routinely specify a time range or\nset of authors. Reopen the thread comparison when the reader exposes thread\nrelations on replies and their roots. Use held-out searches with independently\nknown target IDs, including older hits and cross-sender replies.\nCompare recall and all model input, output and\nfollow-up reads against the existing locally filtered search. A candidate\nshould retain every required event and reduce tokens per correct answer."
+        },
+        "conditions": {
+          "12": [
+            "routinely specify a time range",
+            "reader exposes thread relations"
+          ]
+        }
+      },
+      "docs/specs/2026-12-02-bot-event-grouping.md": {
+        "excerpts": {
+          "1": "---\n# SPDX-License-Identifier: CC-BY-SA-4.0\n# SPDX-FileCopyrightText: Lufox Digital GmbH\ntype: design\ntitle: ADR-002 — Retain individual bot events in room reads\ndescription: Measured cost of reversible grouping of repeated bot events.\nresource: https://github.com/netresearch/matrix-skill/tree/main/docs/specs/2026-12-02-bot-event-grouping.md\ntags: [matrix, e2ee, design, decision]\ntimestamp: 2026-12-02T00:00:00+01:00\n---\n\n# ADR-002 — Retain individual bot events in room reads\n\n**Status:** Proposed\n\n**Date:** 2026-12-02",
+          "25": "## Decision\n\nKeep individual events in the reader output. Defer reversible bot groups.",
+          "62": "## Consequences and reconsideration\n\nA text filter can return the IDs of all matching messages directly.\nRevisit when real requested read limits regularly contain exact repeats and a\ncandidate lets the filter recover every required event ID in order. Compare\nagainst individual events on held-out searches, including human decisions,\nunreadable events and similar messages with different metadata. Include all\nreloads and require lower model tokens per correct answer."
+        },
+        "conditions": {
+          "12": [
+            "regularly contain exact repeats",
+            "recover every required event ID"
+          ]
+        }
+      }
+    }
+  },
+  "concourse-ci": {
+    "source": "https://github.com/lufox-digital/concourse-ci-skill/tree/fdee508b0408daac5c9194f13be4b80175b1506d",
+    "files": {
+      "AGENTS.md": {
+        "excerpts": {
+          "4": "# Concourse CI Skill — Agent Index\n\n**ADRs:** yes — [docs/decisions/](docs/decisions/)\n\n[Selecting evidence from failed Concourse builds](docs/decisions/concourse-failure-evidence.md)"
+        }
+      },
+      "docs/decisions/AGENTS.md": {
+        "excerpts": {
+          "4": "# Decision records\n\n[Selecting evidence from failed Concourse builds](concourse-failure-evidence.md) is proposed."
+        }
+      },
+      "docs/decisions/concourse-failure-evidence.md": {
+        "excerpts": {
+          "4": "# Selecting evidence from failed Concourse builds\n\n**Status:** Proposed · 2026-12-02\n\n## Decision\n\nKeep the existing `fly watch` troubleshooting path. Defer a default native log\nselector and a Headroom compression step, both on the available log and after\nselection. An operator can still inspect relevant lines for a specific build.",
+          "42": "## Consequences and review criteria\n\n- **Native selection.** On individual excerpts the initial stdout fell from\n  266 to 68 tokens and from 17 to 13. All four selected answers included the\n  required facts, but only three met the exact field contract. Revisit when\n  full logs are available for additional failures with different causes and\n  an ambiguous case. Compare against direct inspection on held-out builds.\n  Require equally accurate step, cause and supporting evidence, including\n  explicit unknowns, at lower total cost per exact diagnosis after rereads.\n- **Headroom.** Version 0.45.0 produced identical text to its input both\n  before and after selection. Variation in follow-up calls and task totals\n  cannot establish a compression benefit on these fragments. Revisit if a\n  representative full log produces a smaller first view at either insertion\n  point. Check each insertion point against its own input for preserved\n  status, step and cause, then repeat the end-to-end comparison."
+        },
+        "conditions": {
+          "4": [
+            "full logs are available for additional failures",
+            "representative full log produces a smaller first view"
+          ]
+        }
+      }
+    }
+  },
+  "typo3-testing": {
+    "source": "https://github.com/lufox-digital/typo3-testing-skill/tree/d2e88a5e3225c042883f3eec565b902ad0b09ea8",
+    "files": {
+      "AGENTS.md": {
+        "excerpts": {
+          "4": "# TYPO3 Testing Skill",
+          "8": "**ADRs:** yes — [docs/decisions/](docs/decisions/)\n\n[Selecting PHPUnit failure evidence](docs/decisions/phpunit-failure-evidence.md)"
+        }
+      },
+      "docs/decisions/AGENTS.md": {
+        "excerpts": {
+          "4": "# Decision records\n\n[Selecting PHPUnit failure evidence](phpunit-failure-evidence.md) is proposed."
+        }
+      },
+      "docs/decisions/phpunit-failure-evidence.md": {
+        "excerpts": {
+          "4": "# Selecting PHPUnit failure evidence\n\n**Status:** Proposed · 2026-12-02\n\n## Decision\n\nKeep ordinary test output available as the default. Defer an automatic\nfirst-failure selector, a JUnit-first helper with log fallback, and Headroom\ncompression of either the console log or its selected lines.",
+          "72": "## Consequences and review criteria\n\n- **Native selection and tail.** The selector matched numbered test names\n  containing `::` to avoid mistaking numbered runner warnings for failures.\n  A short prefix still lost the compared values. Revisit when a candidate\n  preserves complete multiline comparisons and the first failure outside the\n  tail. On held-out examples of both, compare exact answers and cost including\n  rereads against the full console path.\n- **JUnit.** Revisit when independent failures have paired XML and console\n  artifacts, including a complete multiline comparison. Include a missing-XML\n  case. Compare exact test identity, evidence and end-to-end cost against both\n  direct console and native selection before adopting another helper.\n- **Headroom.** Version 0.45.0 removed the status, test name and diagnosis\n  from the long console fixture. After selection the text was identical to\n  the selector's output, so differences between model answers on that input\n  do not measure a compression effect. Revisit either insertion point when it\n  actually reduces text while retaining those fields and the diff values.\n  Then measure total tokens per exact answer on the same held-out cases."
+        },
+        "conditions": {
+          "4": [
+            "preserves complete multiline comparisons",
+            "paired XML and console artifacts",
+            "actually reduces text while retaining those fields"
+          ]
+        }
+      }
+    }
+  },
+  "github-project": {
+    "source": "https://github.com/lufox-digital/github-project-skill/tree/5c44b1863687a233e12a39c14600279607e9108f",
+    "files": {
+      "AGENTS.md": {
+        "excerpts": {
+          "4": "# GitHub Project Skill",
+          "8": "**ADRs:** yes — [docs/adr/](docs/adr/)\n\n[ADR-001: Paginated GraphQL and jq for review-thread evidence](docs/adr/ADR-001-review-thread-output.md)"
+        }
+      },
+      "docs/adr/AGENTS.md": {
+        "excerpts": {
+          "4": "# Decision records\n\n[ADR-001: Paginated GraphQL and jq for review-thread evidence](ADR-001-review-thread-output.md) is proposed."
+        }
+      },
+      "docs/adr/ADR-001-review-thread-output.md": {
+        "excerpts": {
+          "4": "# ADR-001: Keep paginated GraphQL and jq for review-thread evidence\n\n**Status:** Proposed\n\n**Date:** 2026-12-02",
+          "20": "## Decision\n\nKeep the paginated GraphQL query and jq projection as the comparison point\nfor review work. Defer shipping the helper. For a conclusion that depends on\nlater replies, the reader still needs the full discussion.",
+          "52": "## Consequences and reconsideration\n\nA caller retains responsibility for pagination and retrieving replies.\nReopen the comparison if gh or a revised helper can return later replies\nalongside the paginated thread list in a single reader invocation. Test it\nagainst jq on fresh PRs with open threads on later pages, missing current line\nnumbers and a later reply that changes the answer. Adoption would require\nmatching first-attempt accuracy and fewer total tokens per correct review,\nincluding corrections. Record API pages separately."
+        },
+        "conditions": {
+          "4": [
+            "later replies alongside the paginated thread list"
+          ]
+        }
+      }
+    }
+  }
+}

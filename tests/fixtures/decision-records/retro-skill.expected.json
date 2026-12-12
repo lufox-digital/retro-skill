@@ -29,6 +29,8 @@
           "skills/retro/references/destination-taxonomy.md",
           "AGENTS.md"
         ],
+        "line": 4,
+        "revisit": null,
         "active": true,
         "missing": [
           "skills/retro/scripts/check-decision-records.py",
@@ -47,6 +49,7 @@
         "signal": "E8",
         "name": "decision_anchor_missing",
         "record": "docs/adr/ADR-001-decision-records.md",
+        "line": 4,
         "title": "ADR-001: Declare decision records in AGENTS.md and anchor them by path",
         "missing": [
           "skills/retro/scripts/check-decision-records.py",

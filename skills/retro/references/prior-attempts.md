@@ -31,6 +31,15 @@ learning contract without a history search.
    groups separately before computing any C4 rates. Retain old identifiers when
    consolidating references to the same attempt.
 
+Before repeating a study, run `uv run ${CLAUDE_SKILL_DIR}/scripts/check-decision-records.py --repo <repo>`
+or reuse its output. Check `records` even when there are no findings. Open
+the relevant `path` at `line` and cite the decision's status, result and
+limits. Check the original evidence and each alternative's conditions for
+a new trial. `revisit` gives a preview and `null` means
+no cue was extracted. If nothing relevant changed, reuse the evidence.
+Otherwise name the changed condition and the comparison it warrants.
+A proposal can supply evidence without binding the project.
+
 Use only sources and projects covered by the task. Consult memories through
 their existing read interface or scoped notes. For example, search a host
 memory tool for a previous decision in this project, or use
