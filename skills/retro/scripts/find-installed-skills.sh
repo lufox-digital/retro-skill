@@ -17,7 +17,7 @@ set -euo pipefail
 # A git hook exports these; they outrank `git -C`.
 unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE GIT_OBJECT_DIRECTORY
 
-# Hard dependencies: jq JSON-escapes every value (`jq -Rs .`), uv runs the
+# Hard dependencies: jq JSON-escapes every value (`jq -Rs .`), uv finds the
 # Python 3.11+ that reads the frontmatter. A missing tool exits 2 rather than
 # printing `[]`, which would read as "no skills installed".
 for tool in jq uv; do
@@ -178,4 +178,9 @@ rows = [json.dumps({k: s[k] for k in ("name", "path", "description", "repo_url")
 print("[" + ",".join("\n  " + r for r in rows) + "\n]")
 '
 
-emit_skills | uv run --no-project --python '>=3.11' python -c "$FILL_DESCRIPTIONS" "$SCRIPT_DIR/find-org-skills.py"
+# A system interpreter, found from this script's directory: `uv run` would
+# take the .venv of the working directory or a parent, or the one
+# VIRTUAL_ENV names, and run its interpreter (CWE-427). A bare assignment, so
+# `set -e` stops the script when no Python 3.11+ is found.
+py=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "$SCRIPT_DIR" ">=3.11")
+emit_skills | "$py" -I -c "$FILL_DESCRIPTIONS" "$SCRIPT_DIR/find-org-skills.py"

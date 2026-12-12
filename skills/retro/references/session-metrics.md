@@ -10,7 +10,7 @@ or full cost-accounting deployment is required for an ordinary retro.
 ## Observed host metrics
 
 ```bash
-uv run "${CLAUDE_SKILL_DIR}/scripts/collect-session-metrics.py" \
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/collect-session-metrics.py" \
   --transcript-file rollout.jsonl
 ```
 
@@ -38,7 +38,7 @@ the original time and usage context without inventing an extra user turn.
 For supplied child transcripts:
 
 ```bash
-uv run "${CLAUDE_SKILL_DIR}/scripts/collect-session-metrics.py" \
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/collect-session-metrics.py" \
   --transcript-file parent.jsonl --subagent-transcript child.jsonl \
   --subagent-usage unknown
 ```
@@ -67,7 +67,7 @@ by a better environment is a valid improvement without a new instruction.
 ## C4: evidence-backed later opportunities
 
 ```bash
-uv run "${CLAUDE_SKILL_DIR}/scripts/scan-cross-session.py" \
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/scan-cross-session.py" \
   --learning-observations observations.json
 ```
 

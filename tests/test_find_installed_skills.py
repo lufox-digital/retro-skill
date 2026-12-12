@@ -12,12 +12,14 @@ ones the old awk extraction returned wrongly: a block scalar came back as
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
+import fake_uv
 from git_env import clean_git_env
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -113,6 +115,54 @@ class FindInstalledSkillsTest(unittest.TestCase):
         hooked = self._run(GIT_DIR=str(self.home))
         skills = {s["name"]: s for s in json.loads(hooked.stdout)}
         self.assertEqual(skills["plain"]["repo_url"], url)
+
+    def test_uv_never_runs_an_interpreter_it_was_not_given(self):
+        """A .venv of the caller, or the one VIRTUAL_ENV names, must not pick
+        the interpreter (skill-repo-skill#518, CWE-427)."""
+        bin_dir = self.home / "fakebin"
+        extra = fake_uv.install(bin_dir)
+        result = self._run(path=f"{bin_dir}{os.pathsep}{os.environ['PATH']}", **extra)
+        self.assertEqual(fake_uv.unsafe(bin_dir), [])
+        finds = [a for _, a in fake_uv.calls(bin_dir) if a[:2] == ["python", "find"]]
+        self.assertEqual(len(finds), 1)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(json.loads(result.stdout)), len(SKILLS))
+
+    def test_the_interpreter_uv_found_fills_the_descriptions(self):
+        """The resolved path, not a python3 from PATH, runs the description
+        pass, isolated with -I."""
+        bin_dir = self.home / "fakebin"
+        extra = fake_uv.install(bin_dir, interpreter=True)
+        result = self._run(path=f"{bin_dir}{os.pathsep}{os.environ['PATH']}", **extra)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(json.loads(result.stdout)), len(SKILLS))
+        self.assertEqual(fake_uv.unsafe(bin_dir), [])
+        filled = [
+            a[:2]
+            for a in fake_uv.interpreter_calls(bin_dir)
+            if a and a[-1].endswith("/find-org-skills.py")
+        ]
+        self.assertEqual(filled, [["-I", "-c"]])
+
+    def test_a_module_in_the_working_directory_is_not_imported(self):
+        """python -c puts the working directory first on sys.path, so a json.py
+        there would replace the standard library module without -I."""
+        work = self.home / "work"
+        work.mkdir()
+        (work / "json.py").write_text(
+            'raise SystemExit("shadowed json imported")\n', encoding="utf-8"
+        )
+        result = subprocess.run(
+            ["bash", str(SCRIPT)],
+            capture_output=True,
+            text=True,
+            check=False,
+            env={**clean_git_env(), "CLAUDE_HOME": str(self.home)},
+            cwd=work,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("shadowed", result.stderr)
+        self.assertEqual(len(json.loads(result.stdout)), len(SKILLS))
 
     def test_missing_jq_is_an_error_not_an_empty_list(self):
         """`[]` with exit 0 would read as "no skills installed"."""

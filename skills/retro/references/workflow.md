@@ -147,7 +147,7 @@ Use case: quarterly or monthly system health check
 Different output class from per-session retro. Destinations typically include ADR creation/update (via project-rule).
 
 With `--scope project` or `--scope repo`, run the cross-session pre-pass
-first: `scripts/scan-cross-session.py --recurring-failures` (C1) and
+first: `PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/scan-cross-session.py" --recurring-failures` (C1) and
 `--follow-up-sessions` (C5), each with `--project=<slug>` to narrow it. Both
 read every transcript in the window, which is why they belong here and not in
 the per-session sweep. Read the sessions a hit names before calling it a
@@ -155,7 +155,7 @@ finding.
 
 For the rules of one always-loaded instruction file, or of a skill's
 `SKILL.md` or one reference file, run
-`scripts/scan-cross-session.py --rule-tally <file>` (C7) over a window of at
+`PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/scan-cross-session.py" --rule-tally <file>` (C7) over a window of at
 least `--min-sessions` scanned sessions; add `--project=<slug>` for a
 repository's `AGENTS.md`. Prose outside list items is not tallied. The output
 lists every rule, so write it to a temporary file, query it in the same
@@ -170,13 +170,13 @@ left. Each other
 `classification-heuristic.md`, never a removal.
 
 With `--scope project` or `--scope repo`, also run
-`scripts/check-decision-records.py --repo <repo>` for the declaration (E7) and
-the anchors that are gone (E8). Pipe the paths changed in the audit window into
+`PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/check-decision-records.py" --repo <repo>` for the declaration (E7) and
+the anchors that are gone (E8). Pass the paths changed in the audit window to
 it to list the records those changes crossed (E1 candidates):
-`git -C <repo> log --since=<date> --name-only --format= | uv run ${CLAUDE_SKILL_DIR}/scripts/check-decision-records.py --repo <repo> --changed-files-from -`.
+`PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_SKILL_DIR}/scripts/check-decision-records.py --repo <repo> --changed-files-from <(git -C <repo> log --since=<date> --name-only --format=)`.
 
 With `--scope skill`, run the mechanical drift pre-pass first:
-`scripts/check-upstream-sources.py --skill-dir <repo>` probes every
+`PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/check-upstream-sources.py" --skill-dir <repo>` probes every
 `[upstream]`-labelled link and every checkpoint `source:` URL (dead links →
 B14 candidates; a failed probe is transport, never "gone") and flags
 checkpoint `verified:` dates older than the max age for an LLM re-read. Only
@@ -285,7 +285,7 @@ if [ -z "$TF" ]; then
   done
 fi
 [ -n "$TF" ] || { echo "transcripts exist but none contain the token — pick another phrase"; exit 1; }
-uv run "${CLAUDE_SKILL_DIR}/scripts/detect-mechanical.py" \
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/detect-mechanical.py" \
   --transcript-file "$TF" --output-format json
 ```
 
@@ -367,14 +367,14 @@ rollout, whose user messages repeat the main session's:
 TOKEN='an exact phrase the user typed'
 TF=""
 for f in $(find ~/.codex/sessions -name 'rollout-*.jsonl' -printf '%T@ %p\n' | sort -rn | cut -d' ' -f2); do
-  if uv run "${CLAUDE_SKILL_DIR}/scripts/codex-transcript.py" --transcript-file "$f" --match "$TOKEN" > /tmp/retro-codex-session.jsonl 2>/dev/null; then
+  if PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/codex-transcript.py" --transcript-file "$f" --match "$TOKEN" > /tmp/retro-codex-session.jsonl 2>/dev/null; then
     TF=/tmp/retro-codex-session.jsonl
     break
   fi
 done
 [ -n "$TF" ] || echo "no Codex rollout carries the token as a human message"
-uv run "${CLAUDE_SKILL_DIR}/scripts/detect-mechanical.py" --transcript-file "$TF" --output-format json
-uv run "${CLAUDE_SKILL_DIR}/scripts/collect-review-findings.py" --transcript-file "$TF" --output-format json
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/detect-mechanical.py" --transcript-file "$TF" --output-format json
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/collect-review-findings.py" --transcript-file "$TF" --output-format json
 ```
 
 On Windows, with PowerShell 7:
@@ -385,15 +385,21 @@ $transcript = 'C:\Users\you\.codex\sessions\YYYY\MM\DD\rollout-....jsonl'
 $token = 'an exact phrase the user typed'
 $normalized = Join-Path $env:TEMP 'retro-codex-session.jsonl'
 $env:PYTHONUTF8 = '1'
-uv run "$skillDir\scripts\codex-transcript.py" --transcript-file $transcript --match $token |
+Remove-Item Env:VIRTUAL_ENV, Env:CONDA_PREFIX -ErrorAction Ignore
+$py = uv python find --system --directory $skillDir '>=3.11'
+if ($LASTEXITCODE -ne 0) { throw 'uv found no Python 3.11 or later outside a virtual environment' }
+uv run --python $py "$skillDir\scripts\codex-transcript.py" --transcript-file $transcript --match $token |
   Set-Content -LiteralPath $normalized -Encoding utf8NoBOM
-uv run "$skillDir\scripts\detect-mechanical.py" --transcript-file $normalized --output-format json
-uv run "$skillDir\scripts\collect-review-findings.py" --transcript-file $normalized --output-format json
+uv run --python $py "$skillDir\scripts\detect-mechanical.py" --transcript-file $normalized --output-format json
+uv run --python $py "$skillDir\scripts\collect-review-findings.py" --transcript-file $normalized --output-format json
 ```
 
-The command above uses PowerShell 7's `utf8NoBOM` encoding. `uv run` selects
-the Python 3.11 or later that each script's header declares, where `python` or
-`python3` can resolve to an older interpreter; `PYTHONUTF8=1` turns on
+The command above uses PowerShell 7's `utf8NoBOM` encoding. `uv python find
+--system` selects a Python 3.11 or later outside any virtual environment, as
+each script's header declares, where `python` or `python3` can resolve to an
+older interpreter; removing `VIRTUAL_ENV` and `CONDA_PREFIX` keeps an active
+environment from taking over, and a plain `uv run` in the session's directory
+would execute a `.venv` interpreter it finds there; `PYTHONUTF8=1` turns on
 Python's UTF-8 mode, the same as `-X utf8`, and keeps Chinese and other
 non-ASCII output from failing under a legacy console encoding.
 
@@ -434,7 +440,7 @@ window matters. Outcome mode reads a past session whole and does not pass
 `--scan-since`.
 
 ```bash
-uv run "${CLAUDE_SKILL_DIR}/scripts/collect-review-findings.py" --transcript-file "$TF" \
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/collect-review-findings.py" --transcript-file "$TF" \
   --scan-since 2026-11-21T23:00:00Z --since 2026-11-21T23:00:00Z --output-format json
 ```
 
@@ -519,7 +525,7 @@ Measure comparable tasks and total effort; a missing measurement is unknown.
 ### Evidence for cost and later effects
 
 Read `references/session-metrics.md` when making a material time, cost or
-effectiveness claim. `scripts/collect-session-metrics.py --transcript-file <raw
+effectiveness claim. `PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/collect-session-metrics.py" --transcript-file <raw
 or normalized JSONL>` preserves recorded usage, observed time and available
 configuration provenance. Costs, active time, human waiting, unmeasured stages
 and unsupported counters stay unknown. A timestamp span is not time to an
@@ -528,7 +534,7 @@ are unioned rather than summed. Include human repair and all stages when
 comparing required quality and economic feasibility.
 
 For C4, supply checked later observations via
-`scripts/scan-cross-session.py --learning-observations <observations.json>`.
+`PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/scan-cross-session.py" --learning-observations <observations.json>`.
 The existing Learning-Id links accepted/delivered/loaded state, applicability,
 actual application and the previously stated acceptance outcome. The scanner
 deduplicates opportunity ids and reports unknown states and applicable
@@ -617,7 +623,7 @@ a test that failed in the target repository — belongs to that target, not here
 **Mechanical input.** Re-run the pre-pass over the retro run only:
 
 ```bash
-uv run "${CLAUDE_SKILL_DIR}/scripts/detect-mechanical.py" \
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/detect-mechanical.py" \
   --transcript-file <same transcript> --signals A1,A2 --since-command retro
 ```
 

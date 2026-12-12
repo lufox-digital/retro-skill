@@ -60,7 +60,7 @@ checked. `materialize-pr.sh finish` runs that gate; a hand-written patch runs it
 before commit:
 
 ```bash
-uv run ${CLAUDE_SKILL_DIR}/scripts/check-eval-samples.py --repo . <path>/evals.json
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_SKILL_DIR}/scripts/check-eval-samples.py --repo . <path>/evals.json
 ```
 
 The requirement is scoped to touched JSON evals and assertions supported by the
@@ -99,7 +99,7 @@ writes into a new isolated run directory:
 From the repository root, prepare only relevant cases:
 
 ```bash
-uv run skills/retro/scripts/prepare-behavior-evals.py \
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory skills/retro ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" skills/retro/scripts/prepare-behavior-evals.py \
   --case loaded-version-behind-source \
   --case promotion-pr-rejected \
   --reference references/skill-discovery.md \

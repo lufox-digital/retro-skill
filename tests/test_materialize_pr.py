@@ -17,6 +17,7 @@ import textwrap
 import unittest
 from pathlib import Path
 
+import fake_uv
 from git_env import clean_git_env
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -339,6 +340,55 @@ class MaterializePrTest(unittest.TestCase):
         self.assertIn("## Pre-commit hooks", body)
         self.assertNotIn(token, body)
         self.assertIn("[REDACTED]", body)
+
+    def test_uv_never_runs_an_interpreter_it_was_not_given(self):
+        """start, the eval check and the masking of hook output: a .venv of
+        the caller, or the one VIRTUAL_ENV names, must not pick the
+        interpreter (skill-repo-skill#518, CWE-427)."""
+        self.env.update(fake_uv.install(self.bin))
+        token = "ghp_" + "A1b2C3d4E5" * 4
+        hook = f'echo "remote: https://x:{token}@github.com/o/r"\nexit 1\n'
+        _, body, _ = self._finish_with_hooks("feat/hu", hook)
+        self.assertEqual(fake_uv.unsafe(self.bin), [])
+        logged = [args for _, args in fake_uv.calls(self.bin)]
+        # One lookup in start, one in finish; the only uv run is the eval check.
+        self.assertEqual(sum(a[:2] == ["python", "find"] for a in logged), 2)
+        runs = [Path(a[3]).name for a in logged if a[:1] == ["run"]]
+        self.assertEqual(runs, ["check-eval-samples.py"])
+        self.assertNotIn(token, body)
+        self.assertIn("[REDACTED]", body)
+
+    def test_the_interpreter_uv_found_runs_the_python_steps(self):
+        """The resolved path, not a python3 from PATH, runs the path lookup
+        in start and the masking in finish, each isolated with -I."""
+        self.env.update(fake_uv.install(self.bin, interpreter=True))
+        token = "ghp_" + "A1b2C3d4E5" * 4
+        hook = f'echo "remote: https://x:{token}@github.com/o/r"\nexit 1\n'
+        _, body, _ = self._finish_with_hooks("feat/hi", hook)
+        self.assertEqual(fake_uv.unsafe(self.bin), [])
+        ran = fake_uv.interpreter_calls(self.bin)
+        abspath = [a for a in ran if "os.path.abspath" in " ".join(a)]
+        masking = [a for a in ran if a and a[-1].endswith("/mask-secrets.py")]
+        self.assertEqual([a[:2] for a in abspath], [["-I", "-c"]])
+        self.assertEqual([a[:2] for a in masking], [["-I", "-c"]])
+        self.assertNotIn(token, body)
+        self.assertIn("[REDACTED]", body)
+
+    def test_a_module_in_the_working_directory_is_not_imported(self):
+        """python -c puts the working directory first on sys.path, so a re.py
+        there would replace the module mask-secrets.py imports without -I,
+        and the hook output would be withheld instead of masked."""
+        (self.tmp / "re.py").write_text(
+            'raise SystemExit("shadowed re imported")\n', encoding="utf-8"
+        )
+        token = "ghp_" + "A1b2C3d4E5" * 4
+        hook = f'echo "remote: https://x:{token}@github.com/o/r"\nexit 1\n'
+        _, body, _ = self._finish_with_hooks("feat/hr", hook)
+        self.assertNotIn(token, body)
+        self.assertIn("[REDACTED]", body)
+        self.assertNotIn("withheld", body)
+        self.assertNotIn("shadowed", body)
+        self.assertNotIn("shadowed", self.last_stderr)
 
     def test_finish_runs_the_hooks_on_the_named_files(self):
         _, body, calls = self._finish_with_hooks("feat/h1", "exit 0\n")

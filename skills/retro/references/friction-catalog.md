@@ -254,7 +254,7 @@ ended, a team that does its acceptance in the ticket instead of the PR. Run the
 pre-pass before judging them:
 
 ```bash
-uv run "${CLAUDE_SKILL_DIR}/scripts/collect-review-findings.py" \
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/collect-review-findings.py" \
     --transcript-file <session.jsonl> [--output-format json]
 ```
 
