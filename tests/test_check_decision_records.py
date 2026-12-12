@@ -751,19 +751,24 @@ class DeclaredSourceTest(unittest.TestCase):
     def test_only_adr_revocation_disables_findings(self):
         self.repo.write("AGENTS.md", "ADRs: yes — adr/")
         self.repo.write("adr/AGENTS.md")
-        for comment, active in (
-            ("rejected alternatives listed below", True),
-            ("earlier approach superseded by this one", True),
-            ("superseded by ADR-2", False),
+        for qualifier, active in (
+            ("(rejected alternatives listed below)", True),
+            ("(earlier approach superseded by this one)", True),
+            ("(replaces an earlier draft within the same PR)", True),
+            ("(superseded by ADR-2)", False),
+            ("— now superseded by ADR 2", False),
+            ("(later superseded by ADR 2)", False),
+            ("— superseded effective 2026-01-01", False),
+            ("(rejected alternatives listed below) — subsequently withdrawn", False),
         ):
-            with self.subTest(comment=comment):
+            with self.subTest(qualifier=qualifier):
                 self.repo.write(
                     "adr/ADR-1.md",
-                    f"# ADR-1\nStatus: Accepted ({comment})\nTouches: src",
+                    f"# ADR-1\nStatus: Accepted {qualifier}\nTouches: src",
                 )
-                self.assertEqual(
-                    signals(self.repo.report(["src"])), ["E8", "E1"] if active else []
-                )
+                report = self.repo.report(["src"])
+                self.assertIs(report["records"][0]["active"], active)
+                self.assertEqual(signals(report), ["E8", "E1"] if active else [])
 
     def test_text_shows_proposal_without_preview(self):
         self.repo.write("AGENTS.md", "ADRs: no — [guide](guide.md)")

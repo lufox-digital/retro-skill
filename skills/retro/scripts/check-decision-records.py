@@ -701,12 +701,15 @@ _BINDING = re.compile(
     r"(?=$|[.,:(·—–]|\s+(?:in\b|on\b|by\b|[(*·—–-]|\d))",
     re.IGNORECASE,
 )
-# Match a status label or its qualifier ("superseded by ..."), not a
-# reference to rejected alternatives in otherwise accepted ADRs.
+# Revocations can occur anywhere in the status, with modifiers before
+# or after them. Only discount references explicitly about another choice.
+_INACTIVE = r"\b(?:" + "|".join(INACTIVE_STATUSES) + r")\b"
+_OTHER_CHOICE = r"\b(?:alternatives?|approaches|approach|options?)\b"
+_OTHER_STATUS = re.compile(
+    rf"{_INACTIVE}\s+{_OTHER_CHOICE}|{_OTHER_CHOICE}\s+{_INACTIVE}", re.IGNORECASE
+)
 _REVOKED = re.compile(
-    r"(?:^|[(.,·—–:/;-])\s*(?:"
-    + "|".join(INACTIVE_STATUSES + NON_BINDING_STATUSES)
-    + r")(?=$|[).,:;·—–-]|\s+(?:by|on|in|as|durch|am|seit|von)\b|\s+\d)",
+    _INACTIVE + r"|(?:^|[(.,·—–:/;-])\s*(?:" + "|".join(NON_BINDING_STATUSES) + r")\b",
     re.IGNORECASE,
 )
 _CUE = re.compile(
@@ -928,7 +931,7 @@ def collect_records(repo: Path, policy: dict) -> list[dict]:
             else not rec.get("frontmatter_error")
             and not rec.get("status_conflict")
             and bool(_BINDING.match((rec["status"] or "").strip()))
-            and not _REVOKED.search(rec["status"])
+            and not _REVOKED.search(_OTHER_STATUS.sub(" ", rec["status"]))
         )
         rec["missing"] = [t for t in rec["touches"] if not anchor_exists(repo, t)]
         rec["literal"] = [t for t in rec["touches"] if _exists_as_written(repo, t)]
