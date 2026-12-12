@@ -3,7 +3,7 @@
 
 # ADR-005: Tally rule applicability per audit run, from the transcripts
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-11-23
 **Touches:** `skills/retro/scripts/scan-cross-session.py`, `skills/retro/references/friction-catalog.md`, `skills/retro/references/learning-contract.md`, `skills/retro/references/classification-heuristic.md`, `skills/retro/references/workflow.md`, `commands/retro.md`
 

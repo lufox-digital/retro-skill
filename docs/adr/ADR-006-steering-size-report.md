@@ -3,7 +3,7 @@
 
 # ADR-006: Report the size of the steering files, never gate on it
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-11-23
 **Touches:** `skills/retro/scripts/steering-size.py`, `tests/test_steering_size.py`, `skills/retro/references/project-harness-inspection.md`, `commands/retro.md`, `skills/retro/references/workflow.md`
 

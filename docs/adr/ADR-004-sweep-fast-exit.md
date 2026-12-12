@@ -3,7 +3,7 @@
 
 # ADR-004: The Sweep stops after Phase 1b for a short session with no finding
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-11-23
 **Touches:** `commands/retro.md`, `skills/retro/SKILL.md`, `skills/retro/references/done-mode.md`, `skills/retro/references/friction-catalog.md`, `skills/retro/references/workflow.md`, `skills/retro/evals/sweep-fast-exit-short-clean-session.md`, `skills/retro/evals/sweep-fast-exit-not-on-autonomous-run.md`
 

@@ -3,7 +3,7 @@
 
 # ADR-011: Read decisions from the sources a project declares
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-12
 **Touches:** `skills/retro/scripts/check-decision-records.py`, `skills/retro/references/destination-taxonomy.md`, `skills/retro/references/friction-catalog.md`, `skills/retro/references/prior-attempts.md`
 

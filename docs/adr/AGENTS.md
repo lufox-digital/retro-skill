@@ -37,11 +37,17 @@ fields below, then the sections:
   change below one (E1).
 - `## Ruled out` names the options that were rejected and why.
 
-## Changing a decision
+## Reviewing and merging a decision
 
-Never edit an accepted record. Write a new record that states the new
-decision and its reason, and set the old record's status to
-`Superseded by ADR-NNN`. A typo, a broken link or a `**Touches:**` path
+Use `Proposed` while the choice is open, even if a PR merges the proposal
+for discussion. During review, check which decisions the PR adopts. Set
+those records to `Accepted` in that PR before merge, including decisions
+to keep existing behaviour. Acceptance takes effect on merge.
+
+To replace an accepted decision, write a new record that names the old one
+and explains why the decision changed. In the PR adopting the replacement,
+set the old status to `Superseded by ADR-NNN`. Preserve the original
+decision and rationale. A typo, a broken link or a `**Touches:**` path
 that moved with its code may be fixed in place.
 
 ## Detector and collector output decisions
