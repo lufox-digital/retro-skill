@@ -128,6 +128,26 @@ class FindInstalledSkillsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(len(json.loads(result.stdout)), len(SKILLS))
 
+    def test_a_module_in_the_working_directory_is_not_imported(self):
+        """python -c puts the working directory first on sys.path, so a json.py
+        there would replace the standard library module without -I."""
+        work = self.home / "work"
+        work.mkdir()
+        (work / "json.py").write_text(
+            'raise SystemExit("shadowed json imported")\n', encoding="utf-8"
+        )
+        result = subprocess.run(
+            ["bash", str(SCRIPT)],
+            capture_output=True,
+            text=True,
+            check=False,
+            env={**clean_git_env(), "CLAUDE_HOME": str(self.home)},
+            cwd=work,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("shadowed", result.stderr)
+        self.assertEqual(len(json.loads(result.stdout)), len(SKILLS))
+
     def test_missing_jq_is_an_error_not_an_empty_list(self):
         """`[]` with exit 0 would read as "no skills installed"."""
         bin_dir = self.home / "bin"

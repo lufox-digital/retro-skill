@@ -68,7 +68,7 @@ start)
     # take the .venv of the working directory or a parent, or the one
     # VIRTUAL_ENV names, and run its interpreter (CWE-427).
     py=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "$(dirname "$0")" ">=3.11")
-    wt=$("$py" -c "import os,sys; print(os.path.abspath(sys.argv[1]))" "$wt")
+    wt=$("$py" -I -c "import os,sys; print(os.path.abspath(sys.argv[1]))" "$wt")
     git -C "$gitdir" worktree add -b "$branch" "$wt" "origin/$default" >/dev/null
     printf '%s\n' "$wt"
     ;;
@@ -127,7 +127,7 @@ finish)
             report="$(git -C "$wt" rev-parse --absolute-git-dir)/retro-pr-body.md"
             # The body is published: mask credentials in the whole output first,
             # then cut it, so a cut cannot leave the head of a token in clear.
-            if ! masked=$(printf '%s\n' "$hook_output" | "$py" -c 'import importlib.util as u, sys; s = u.spec_from_file_location("mask_secrets", sys.argv[1]); m = u.module_from_spec(s); s.loader.exec_module(m); sys.stdout.write(m.mask(sys.stdin.read()))' "$(dirname "$0")/mask-secrets.py"); then
+            if ! masked=$(printf '%s\n' "$hook_output" | "$py" -I -c 'import importlib.util as u, sys; s = u.spec_from_file_location("mask_secrets", sys.argv[1]); m = u.module_from_spec(s); s.loader.exec_module(m); sys.stdout.write(m.mask(sys.stdin.read()))' "$(dirname "$0")/mask-secrets.py"); then
                 masked='(hook output withheld: masking it failed)'
             fi
             {

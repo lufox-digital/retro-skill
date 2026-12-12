@@ -183,4 +183,4 @@ print("[" + ",".join("\n  " + r for r in rows) + "\n]")
 # VIRTUAL_ENV names, and run its interpreter (CWE-427). A bare assignment, so
 # `set -e` stops the script when no Python 3.11+ is found.
 py=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "$SCRIPT_DIR" ">=3.11")
-emit_skills | "$py" -c "$FILL_DESCRIPTIONS" "$SCRIPT_DIR/find-org-skills.py"
+emit_skills | "$py" -I -c "$FILL_DESCRIPTIONS" "$SCRIPT_DIR/find-org-skills.py"
