@@ -10,6 +10,7 @@ import importlib.util
 import io
 import json
 import shutil
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -671,6 +672,104 @@ class DeclaredSourceTest(unittest.TestCase):
         self.repo = Repo()
         self.addCleanup(self.repo.close)
 
+    @unittest.skipIf(sys.platform == "win32", "Windows reserves colons in paths")
+    def test_posix_colon_anchor_is_literal(self):
+        self.repo.write(
+            "AGENTS.md", "ADRs: no — PRs\n\n## Rule\nTouches: docs/phase:one.md"
+        )
+        self.repo.write("docs/phase:one.md")
+        report = self.repo.report(["docs/phase:one.md"])
+        self.assertEqual(signals(report), ["E1"])
+        self.assertEqual(report["records"][0]["literal"], ["docs/phase:one.md"])
+
+    def test_see_also_introduces_alternative_but_cannot_extend_complete_answer(self):
+        self.repo.write("guide.md", REAL_FORMAT_ADR)
+        self.repo.write(
+            "AGENTS.md",
+            "ADRs: no separate directory.\nSee also: [choices](guide.md).\nSee also: [setup](install.md).",
+        )
+        report = self.repo.report()
+        self.assertEqual(report["policy"].get("links"), ["guide.md"])
+        self.assertEqual(report["summary"]["adr_records"], 1)
+        self.assertEqual(report["findings"], [])
+
+    def test_encoded_hash_is_part_of_filename_and_traversal_stays_blocked(self):
+        self.repo.write(
+            "AGENTS.md",
+            "ADRs: no — [guide](design%23v2.md#cho%69ces), "
+            "[escape](%2e%2e%2fother.md), [drive](C%3A%2fother.md), [url](https%3A%2f%2fhost%2fother.md)",
+        )
+        self.repo.write(
+            "design#v2.md",
+            "## Choices\n### ADR 1\nStatus: Accepted\n## Other\n### ADR 2\nStatus: Accepted\n",
+        )
+        report = self.repo.report()
+        self.assertEqual([r["path"] for r in report["records"]], ["design#v2.md"])
+        self.assertEqual(report["findings"], [])
+
+    def test_adr_status_extensions_are_not_rule_statuses(self):
+        for syntax, active in (
+            ("#### Status\nDraft", True),
+            ("**Status** Draft", True),
+            ("Status: Draft", False),
+        ):
+            with self.subTest(syntax=syntax):
+                self.repo.write(
+                    "AGENTS.md", f"ADRs: no — PRs\n\n## Rule\n{syntax}\nTouches: src"
+                )
+                report = self.repo.report(["src"])
+                self.assertEqual(signals(report), ["E8", "E1"] if active else [])
+
+    def test_condition_first_cue_keeps_condition_and_excludes_negations(self):
+        self.repo.write("AGENTS.md", "ADRs: no — [guide](guide.md)")
+        self.repo.write(
+            "guide.md",
+            "# ADR-1\nStatus: Proposed\n\nIf traffic doubles, revisit paging. "
+            "When traffic drops, do not reconsider it. Do not reopen this.",
+        )
+        self.assertEqual(
+            self.repo.report()["records"][0]["revisit"],
+            "If traffic doubles, revisit paging.",
+        )
+
+    def test_decision_fields_are_local_to_each_heading(self):
+        self.repo.write(
+            "AGENTS.md",
+            "ADRs: no — [guide](guide.md#keep-ids), [other](guide.md#other)",
+        )
+        for field in ("Decision:", "**Decision:**", "**Decision**:"):
+            with self.subTest(field=field):
+                self.repo.write(
+                    "guide.md",
+                    f"## Keep IDs\nStatus: Accepted\n{field} Keep IDs stable.\n"
+                    f"## Other\nStatus: Accepted\n### Experiment\n{field} Excluded.",
+                )
+                self.assertEqual(
+                    [r["title"] for r in self.repo.report()["records"]], ["Keep IDs"]
+                )
+
+    def test_only_adr_revocation_disables_findings(self):
+        self.repo.write("AGENTS.md", "ADRs: yes — adr/")
+        self.repo.write("adr/AGENTS.md")
+        for comment, active in (
+            ("rejected alternatives listed below", True),
+            ("earlier approach superseded by this one", True),
+            ("superseded by ADR-2", False),
+        ):
+            with self.subTest(comment=comment):
+                self.repo.write(
+                    "adr/ADR-1.md",
+                    f"# ADR-1\nStatus: Accepted ({comment})\nTouches: src",
+                )
+                self.assertEqual(
+                    signals(self.repo.report(["src"])), ["E8", "E1"] if active else []
+                )
+
+    def test_text_shows_proposal_without_preview(self):
+        self.repo.write("AGENTS.md", "ADRs: no — [guide](guide.md)")
+        self.repo.write("guide.md", "# ADR-1\nStatus: Proposed")
+        self.assertIn("guide.md:1 ADR-1 [Proposed]", cdr._text(self.repo.report()))
+
     def test_wrapped_alternative_limits_scope_and_deduplicates(self):
         self.repo.write(
             "AGENTS.md",
@@ -765,6 +864,7 @@ class DeclaredSourceTest(unittest.TestCase):
         for field in ("Status:", "**Status**", "## Status\n"):
             for status in (
                 "Accepted —\nsuperseded by ADR 2",
+                "Accepted —\nSuperseded: ADR-2",
                 "Accepted\n— superseded by ADR 2",
                 "Accepted\n(superseded by ADR 2)",
             ):

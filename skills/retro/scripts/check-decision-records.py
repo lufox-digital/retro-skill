@@ -144,7 +144,7 @@ def _lines(inline: Token) -> list[Line]:
             codes.append(child.content)
         elif child.type == "link_open":
             href = str(child.attrs.get("href", ""))
-            groups[-1][1].append(unquote(href))
+            groups[-1][1].append(href)
             links.append((href, unquote(href)))
     if len(groups) != len(raw):
         # A code span runs across a line break, so the breaks no longer
@@ -153,7 +153,7 @@ def _lines(inline: Token) -> list[Line]:
         groups = [
             (
                 [c for c in codes if f"`{c}`" in r],
-                [u for h, u in links if f"]({h}" in r or f"]({u}" in r],
+                [h for h, u in links if f"]({h}" in r or f"]({u}" in r],
             )
             for r in raw
         ]
@@ -162,7 +162,7 @@ def _lines(inline: Token) -> list[Line]:
 
 def _inside(repo: Path, rel: str) -> Path | None:
     """The path below the repository root, or None when it leaves the root."""
-    if "\0" in rel or rel.startswith(("//", "\\")) or ":" in rel:
+    if "\0" in rel or rel.startswith(("//", "\\")) or (os.name == "nt" and ":" in rel):
         return None
     try:
         p = (repo / rel).resolve()
@@ -197,7 +197,12 @@ def _declarations(text: str) -> list[_Declaration]:
                 parts = [rest]
                 sources = links.copy()
                 for continuation, _, more, _ in lines[i + 1 :]:
-                    if _DECL.match(continuation) or _ANY_FIELD.match(continuation):
+                    if _DECL.match(continuation) or (
+                        _ANY_FIELD.match(continuation)
+                        and not re.match(
+                            r"^see(?: also)?:", continuation, re.IGNORECASE
+                        )
+                    ):
                         break
                     # A directory disclaimer may introduce the actual
                     # alternative on the next line. A complete answer ends
@@ -239,7 +244,7 @@ def _dir_key(rest: str, codes: list[str], links: list[str]) -> str:
     if codes:
         first = codes[0]
     elif links:
-        first = links[0]
+        first = unquote(links[0])
     else:
         first = (rest.split() or [""])[0]
     return _strip_dot_slash(first.strip().rstrip(".,;")).rstrip("/")
@@ -264,8 +269,14 @@ def _check_adr_dir(target: str, repo: Path) -> tuple[str | None, list[str]]:
     return adr_dir, []
 
 
+def _link_parts(link: str) -> tuple[str, str]:
+    # An encoded hash belongs to the filename, not the fragment delimiter.
+    path, _, fragment = link.partition("#")
+    return unquote(path), unquote(fragment)
+
+
 def _local_markdown(link: str) -> bool:
-    path = link.partition("#")[0]
+    path, _ = _link_parts(link)
     return (
         path.lower().endswith(".md")
         and not path.startswith("/")
@@ -368,12 +379,23 @@ def _frontmatter(tokens: list[Token]) -> tuple[str | None, list[str], str | None
     return status, paths, None
 
 
+def _continues_status(status: str, text: str) -> bool:
+    # A wrapped "Superseded: ..." looks like a field, but still qualifies
+    # the previous status. Other fields, including Touches, end it.
+    if _REVOKED.match(text):
+        return True
+    if _ANY_FIELD.match(text) or _BARE_STATUS.match(text):
+        return False
+    return status.endswith(_STATUS_SEPARATORS) or text.startswith(_STATUS_SEPARATORS)
+
+
 class _RecordReader:
     """title, status and touches from the parsed blocks of a record: bold or
     plain fields, a "## Status" heading with the text after it (adr-tools),
     and a Touches field continued by a list or by a line after a comma."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, adr: bool) -> None:
+        self.adr = adr
         self.title: str | None = None
         self.status: str | None = None
         self.conflict = False
@@ -421,7 +443,9 @@ class _RecordReader:
         self.await_list = False
         if tag == "h1" and self.title is None:
             self.title = text
-        self.status_next = tag != "h1" and text.lower() == "status"
+        self.status_next = text.lower() == "status" and (
+            tag != "h1" if self.adr else tag in ("h2", "h3")
+        )
 
     def _text(self, inline: Token) -> None:
         lines = _lines(inline)
@@ -434,15 +458,10 @@ class _RecordReader:
         for text, codes, _, indented in lines:
             self.await_list = False
             if (
-                after_status
+                self.adr
+                and after_status
                 and self.status
-                and not _ANY_FIELD.match(text)
-                and not _BARE_STATUS.match(text)
-                and (
-                    self.status.endswith(_STATUS_SEPARATORS)
-                    or text.startswith(_STATUS_SEPARATORS)
-                    or _REVOKED.match(text)
-                )
+                and _continues_status(self.status, text)
             ):
                 self.status += " " + text
                 continue
@@ -453,7 +472,7 @@ class _RecordReader:
                 wrap = text.endswith(",")
                 continue
             wrap = False
-            if bare := _BARE_STATUS.match(text):
+            if self.adr and (bare := _BARE_STATUS.match(text)):
                 after_status = True
                 self._field("status", bare[1], [])
                 continue
@@ -465,18 +484,18 @@ class _RecordReader:
     def _field(self, key: str, val: str, codes: list[str]) -> bool:
         """Record one field; whether the next line continues it."""
         if key == "status":
-            if self.status is not None and self.status != val:
-                self.conflict = True
-            else:
+            if self.status is None and (val or self.adr):
                 self.status = val
+            elif self.adr and self.status != val:
+                self.conflict = True
             return False
         self.touches += _split_paths(val, codes)
         self.await_list = not val
         return val.endswith(",")
 
 
-def _read_blocks(tokens: list[Token]) -> dict:
-    reader = _RecordReader()
+def _read_blocks(tokens: list[Token], *, adr: bool) -> dict:
+    reader = _RecordReader(adr=adr)
     reader.read(tokens)
     return {
         "title": reader.title,
@@ -493,7 +512,7 @@ def parse_record(text: str) -> dict:
 
 def _parse_tokens(tokens: list[Token]) -> dict:
     fm_status, fm_touches, fm_error = _frontmatter(tokens)
-    body = _read_blocks(tokens)
+    body = _read_blocks(tokens, adr=True)
     rec = {
         "title": body["title"],
         "status": fm_status or body["status"],
@@ -654,7 +673,7 @@ def _rule_records(repo: Path) -> list[dict]:
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         for head, blocks in agents_sections(text):
-            rec = _read_blocks(blocks)
+            rec = _read_blocks(blocks, adr=False)
             if rec["touches"]:
                 records.append(
                     {
@@ -682,12 +701,19 @@ _BINDING = re.compile(
     r"(?=$|[.,:(·—–]|\s+(?:in\b|on\b|by\b|[(*·—–-]|\d))",
     re.IGNORECASE,
 )
+# Match a status label or its qualifier ("superseded by ..."), not a
+# reference to rejected alternatives in otherwise accepted ADRs.
 _REVOKED = re.compile(
-    r"\b(?:" + "|".join(INACTIVE_STATUSES) + r")\b"
-    r"|(?:^|[(.,·—–:/-])\s*(?:" + "|".join(NON_BINDING_STATUSES) + r")\b",
+    r"(?:^|[(.,·—–:/;-])\s*(?:"
+    + "|".join(INACTIVE_STATUSES + NON_BINDING_STATUSES)
+    + r")(?=$|[).,:;·—–-]|\s+(?:by|on|in|as|durch|am|seit|von)\b|\s+\d)",
     re.IGNORECASE,
 )
-_CUE = re.compile(r"\b(?:revisit|reopen|reconsider)\b", re.IGNORECASE)
+_CUE = re.compile(
+    r"(?:(?:if|when|once|unless)\b[^,]+,\s*)?(?:revisit|reopen|reconsider)\b",
+    re.IGNORECASE,
+)
+_DECISION = re.compile(rf"^{_BOLD}decision{_BOLD}\s*:{_BOLD}\s*\S", re.IGNORECASE)
 
 
 def _revisit(tokens: list[Token]) -> str | None:
@@ -800,10 +826,16 @@ def _linked_records(
             or rec.get("frontmatter_error")
             or child == "decision"
         ):
-            candidates.append((start, title, numbered, rec))
+            own_decision = any(
+                _DECISION.match(line.strip())
+                for token in tokens[begin:own_end]
+                if token.type == "inline"
+                for line in token.content.splitlines()
+            )
+            candidates.append((start, title, numbered or own_decision, rec))
 
     records = []
-    for j, (start, title, numbered, rec) in enumerate(candidates):
+    for j, (start, title, explicit, rec) in enumerate(candidates):
         if rec is None:
             continue
         # Omit each nested decision but resume at its next sibling.
@@ -822,7 +854,7 @@ def _linked_records(
             t.type == "heading_open" and blocks[i + 1].content.lower() == "decision"
             for i, t in enumerate(blocks)
         )
-        if numbered or revisit or rec["touches"] or decision:
+        if explicit or revisit or rec["touches"] or decision:
             records.append(
                 {
                     **rec,
@@ -861,7 +893,7 @@ def _adr_records(repo: Path, policy: dict) -> list[dict]:
                     if target:
                         sources[target] = {""}
     for link in policy.get("links", []):
-        name, _, fragment = link.partition("#")
+        name, fragment = _link_parts(link)
         target = _inside(repo, name)
         if not target or not target.is_file() or not _is_record_file(target):
             policy["problems"].append(
@@ -1044,11 +1076,12 @@ def _text(report: dict) -> str:
         f"{s['records_with_missing_anchors']} with missing anchors"
     )
     for r in report["records"]:
-        if r["kind"] == "adr" and r["revisit"]:
+        if r["kind"] == "adr":
             out.append(
                 f"{r['path']}:{r['line']} {r['title']} [{r['status'] or 'unknown'}]"
             )
-            out.append("  " + r["revisit"].replace("\n", "\n  "))
+            if r["revisit"]:
+                out.append("  " + r["revisit"].replace("\n", "\n  "))
     for f in report["findings"]:
         detail = f.get("missing") or f.get("file") or f.get("status")
         out.append("{} {}: {}".format(f["signal"], f["name"], detail))

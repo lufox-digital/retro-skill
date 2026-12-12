@@ -5,7 +5,7 @@
 
 **Status:** Proposed
 **Date:** 2026-12-12
-**Touches:** `skills/retro/scripts/check-decision-records.py`, `skills/retro/references/friction-catalog.md`, `skills/retro/references/prior-attempts.md`
+**Touches:** `skills/retro/scripts/check-decision-records.py`, `skills/retro/references/destination-taxonomy.md`, `skills/retro/references/friction-catalog.md`, `skills/retro/references/prior-attempts.md`
 
 ## Context
 

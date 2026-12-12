@@ -577,7 +577,10 @@ without a `**Touches:**` field is reported as unanchored, not as a finding.
 E1 and E8 consider only records with `active: true`. An ADR needs a recognized
 binding status such as Accepted. Proposed, superseded, missing and unknown
 statuses leave the ADR available as evidence. Anchored rules in any
-`AGENTS.md` still bind by default unless marked inactive or provisional.
+`AGENTS.md` bind by default. E1 and E8 skip a rule if its status starts with
+`Proposed`, `Draft`, `Superseded`,
+`Deprecated`, `Rejected`, `Withdrawn`, `Retired`, `Vorgeschlagen`, `Entwurf`,
+`Abgelöst`, `Ersetzt`, `Verworfen` or `Zurückgezogen`, regardless of case.
 See [decision sources](destination-taxonomy.md) and
 [how to reuse a comparison](prior-attempts.md).
 The script compares paths only. Names in a record's prose are not matched
