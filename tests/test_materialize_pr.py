@@ -17,6 +17,7 @@ import textwrap
 import unittest
 from pathlib import Path
 
+import fake_uv
 from git_env import clean_git_env
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -337,6 +338,23 @@ class MaterializePrTest(unittest.TestCase):
         hook = f'echo "remote: https://x:{token}@github.com/o/r"\nexit 1\n'
         _, body, _ = self._finish_with_hooks("feat/hm", hook)
         self.assertIn("## Pre-commit hooks", body)
+        self.assertNotIn(token, body)
+        self.assertIn("[REDACTED]", body)
+
+    def test_uv_never_runs_an_interpreter_it_was_not_given(self):
+        """start, the eval check and the masking of hook output: a .venv of
+        the caller, or the one VIRTUAL_ENV names, must not pick the
+        interpreter (skill-repo-skill#518, CWE-427)."""
+        self.env.update(fake_uv.install(self.bin))
+        token = "ghp_" + "A1b2C3d4E5" * 4
+        hook = f'echo "remote: https://x:{token}@github.com/o/r"\nexit 1\n'
+        _, body, _ = self._finish_with_hooks("feat/hu", hook)
+        self.assertEqual(fake_uv.unsafe(self.bin), [])
+        logged = [args for _, args in fake_uv.calls(self.bin)]
+        # One lookup in start, one in finish; the only uv run is the eval check.
+        self.assertEqual(sum(a[:2] == ["python", "find"] for a in logged), 2)
+        runs = [Path(a[3]).name for a in logged if a[:1] == ["run"]]
+        self.assertEqual(runs, ["check-eval-samples.py"])
         self.assertNotIn(token, body)
         self.assertIn("[REDACTED]", body)
 
