@@ -16,7 +16,7 @@ check-decision-records.py — read a repository's decision-record declaration an
 
 The root AGENTS.md of a project must state whether the project keeps decision
 records (ADRs) and where: an undefined state is a finding (signal E7). This
-script reads that declaration, lists the records in the declared directory and
+script reads that declaration, lists the records in declared sources and
 in AGENTS.md, and checks the paths each record names in its Touches field:
 
 - E7 decision_policy_undefined — AGENTS.md states no ADR position, or states
@@ -39,6 +39,7 @@ there) is reported in the record as frontmatter_error.
 Accepted declaration lines in AGENTS.md (list markers and bold are ignored):
 
     ADRs: yes — `docs/adr/`
+    ADRs: no separate directory. See [decisions](docs/architecture.md#decisions).
     ADRs: no — decisions are recorded in the PR description
     Before making architectural changes, read the relevant ADRs in `docs/adr/`.
 
@@ -53,7 +54,8 @@ A path is relative to the repository root, also with a leading slash. It may
 name a file, a directory (everything below it) or a glob, where * and ? stay
 within one directory and ** spans directories. A `#Symbol` suffix is accepted
 and ignored, and so is a YAML comment. A path that exists as written is not
-read as a glob. A record binds unless its status starts with superseded,
+read as a glob. An ADR needs a recognized binding status. An AGENTS.md
+rule binds unless its status starts with superseded,
 deprecated, rejected, withdrawn, retired, proposed or draft, or a German
 form of these. Lines inside
 fenced code blocks are examples, not declarations or records. The status is
@@ -79,6 +81,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import unquote
 
 import yaml
@@ -115,6 +118,7 @@ _READ_ADRS = re.compile(
     re.IGNORECASE,
 )
 _FIELD = re.compile(rf"^{_BOLD}(status|touches){_BOLD}\s*:{_BOLD}(.*)$", re.IGNORECASE)
+_BARE_STATUS = re.compile(r"^(?:\*\*Status\*\*|__Status__)\s+(.+)$", re.IGNORECASE)
 _ANY_FIELD = re.compile(r"^(?:\*\*|__)?[\w-]+(?: [\w-]+)*(?:\*\*|__)?:")
 _SEPARATORS = " \t—–:-"
 NON_BINDING_STATUSES = ("proposed", "draft", "vorgeschlagen", "entwurf")
@@ -157,23 +161,62 @@ def _lines(inline: Token) -> list[Line]:
 
 def _inside(repo: Path, rel: str) -> Path | None:
     """The path below the repository root, or None when it leaves the root."""
-    p = (repo / rel).resolve()
+    if "\0" in rel or rel.startswith(("//", "\\")) or ":" in rel:
+        return None
+    try:
+        p = (repo / rel).resolve()
+    except (OSError, RuntimeError):
+        return None
     return p if p == repo or p.is_relative_to(repo) else None
 
 
-def _declarations(text: str) -> list[tuple[int, str, str, str]]:
-    """(line, answer, rest of the line, named directory) per declaration;
-    code blocks are examples, the parser leaves them out."""
+class _Declaration(NamedTuple):
+    line: int
+    answer: str
+    rest: str
+    directory: str
+    links: list[str]
+
+
+def _declarations(text: str) -> list[_Declaration]:
+    """Only links in a no-directory declaration's own paragraph are sources."""
     decls = []
     for tok in _MD.parse(text):
         if tok.type != "inline" or not tok.map:
             continue
-        for n, (line, codes, links, _) in enumerate(_lines(tok), tok.map[0] + 1):
+        lines = _lines(tok)
+        for i, (line, codes, links, _) in enumerate(lines):
             m = _DECL.match(line)
-            if m:
-                answer = "yes" if m.group(1).lower() in ("yes", "ja") else "no"
-                rest = m.group(2).strip(_SEPARATORS)
-                decls.append((n, answer, rest, _dir_key(rest, codes, links)))
+            if not m:
+                continue
+            answer = "yes" if m[1].lower() in ("yes", "ja") else "no"
+            rest = m[2].strip(_SEPARATORS)
+            sources = []
+            if answer == "no":
+                parts = [rest]
+                sources = links.copy()
+                for continuation, _, more, _ in lines[i + 1 :]:
+                    if _DECL.match(continuation) or _ANY_FIELD.match(continuation):
+                        break
+                    if parts[-1].endswith((".", "!", "?")) and not re.search(
+                        r"\b(?:ADRs?|decisions?|directory|Entscheidungen)\b",
+                        parts[-1],
+                        re.IGNORECASE,
+                    ):
+                        break
+                    parts.append(continuation)
+                    sources.extend(more)
+                if rest or sources:
+                    rest = " ".join(parts).strip()
+            decls.append(
+                _Declaration(
+                    tok.map[0] + i + 1,
+                    answer,
+                    rest,
+                    _dir_key(rest, codes, links),
+                    sources,
+                )
+            )
         # A soft wrap belongs to the same instruction, including any leading
         # negation. Matching from the start of each physical line loses that.
         paragraph = " ".join(line.strip() for line in tok.content.splitlines())
@@ -183,7 +226,7 @@ def _declarations(text: str) -> list[tuple[int, str, str, str]]:
             for child in tok.children or []
         ):
             target = _strip_dot_slash(directive[1]).rstrip("/")
-            decls.append((tok.map[0] + 1, "yes", directive[1], target))
+            decls.append(_Declaration(tok.map[0] + 1, "yes", directive[1], target, []))
     return decls
 
 
@@ -217,6 +260,17 @@ def _check_adr_dir(target: str, repo: Path) -> tuple[str | None, list[str]]:
     return adr_dir, []
 
 
+def _local_markdown(link: str) -> bool:
+    path = link.partition("#")[0]
+    return (
+        path.lower().endswith(".md")
+        and not path.startswith("/")
+        and not any(c in path for c in ("?", ":", "\\", "\0"))
+        and ".." not in Path(path).parts
+        and _is_record_file(Path(path))
+    )
+
+
 def read_policy(text: str | None, repo: Path) -> dict:
     """The ADR declaration of a root AGENTS.md, checked against the repository."""
     policy = {
@@ -235,19 +289,22 @@ def read_policy(text: str | None, repo: Path) -> dict:
             f"{AGENTS_MD} does not say whether the project keeps ADRs"
         )
         return policy
-    policy["lines"] = [d[0] for d in decls]
-    yes_dirs = {d[3] for d in decls if d[1] == "yes"}
-    if len({d[1] for d in decls}) > 1 or len(yes_dirs) > 1:
+    policy["lines"] = [d.line for d in decls]
+    yes_dirs = {d.directory for d in decls if d.answer == "yes"}
+    if len({d.answer for d in decls}) > 1 or len(yes_dirs) > 1:
         policy["status"] = "inconsistent"
-        lines = ", ".join(str(d[0]) for d in decls)
+        lines = ", ".join(str(d.line) for d in decls)
         policy["problems"].append(
             f"{AGENTS_MD} gives disagreeing ADR declarations (lines {lines})"
         )
         return policy
-    _, answer, rest, target = decls[0]
+    _, answer, rest, target, _ = decls[0]
     policy["status"] = answer
     if answer == "no":
         policy["alternative"] = rest or None
+        links = [link for d in decls for link in d.links if _local_markdown(link)]
+        if links:
+            policy["links"] = list(dict.fromkeys(links))
         if not rest:
             policy["problems"].append(
                 "'ADRs: no' names no place where decisions are recorded instead"
@@ -302,7 +359,9 @@ def _frontmatter(tokens: list[Token]) -> tuple[str | None, list[str], str | None
         paths = [t.strip() for t in touches if isinstance(t, str) and t.strip()]
     else:
         paths = _split_paths(str(touches), [])
-    return (status if isinstance(status, str) and status else None), paths, None
+    if "status" in fields and (not isinstance(status, str) or not status.strip()):
+        return None, paths, "frontmatter status is not a nonempty string"
+    return status, paths, None
 
 
 class _RecordReader:
@@ -313,6 +372,7 @@ class _RecordReader:
     def __init__(self) -> None:
         self.title: str | None = None
         self.status: str | None = None
+        self.conflict = False
         self.touches: list[str] = []
         self.await_list = False  # an empty Touches field: the next list holds it
         self.status_next = False  # a Status heading: the next text holds it
@@ -357,14 +417,13 @@ class _RecordReader:
         self.await_list = False
         if tag == "h1" and self.title is None:
             self.title = text
-        self.status_next = tag in ("h2", "h3") and text.lower() == "status"
+        self.status_next = tag != "h1" and text.lower() == "status"
 
     def _text(self, inline: Token) -> None:
         lines = _lines(inline)
         if self.status_next:
             self.status_next = False
-            if self.status is None and lines[0][0]:
-                self.status = lines[0][0]
+            self._field("status", lines[0][0], [])
             lines = lines[1:]
         wrap = False
         for text, codes, _, indented in lines:
@@ -375,6 +434,9 @@ class _RecordReader:
                 wrap = text.endswith(",")
                 continue
             wrap = False
+            if bare := _BARE_STATUS.match(text):
+                self._field("status", bare[1], [])
+                continue
             m = _FIELD.match(text)
             if m:
                 wrap = self._field(m.group(1).lower(), m.group(2).strip(), codes)
@@ -382,7 +444,9 @@ class _RecordReader:
     def _field(self, key: str, val: str, codes: list[str]) -> bool:
         """Record one field; whether the next line continues it."""
         if key == "status":
-            if self.status is None and val:
+            if self.status is not None and self.status != val:
+                self.conflict = True
+            else:
                 self.status = val
             return False
         self.touches += _split_paths(val, codes)
@@ -393,12 +457,20 @@ class _RecordReader:
 def _read_blocks(tokens: list[Token]) -> dict:
     reader = _RecordReader()
     reader.read(tokens)
-    return {"title": reader.title, "status": reader.status, "touches": reader.touches}
+    return {
+        "title": reader.title,
+        "status": reader.status,
+        "touches": reader.touches,
+        **({"status_conflict": True} if reader.conflict else {}),
+    }
 
 
 def parse_record(text: str) -> dict:
     """Title, status and Touches of one record (frontmatter or fields in the body)."""
-    tokens = _MD.parse(text)
+    return _parse_tokens(_MD.parse(text))
+
+
+def _parse_tokens(tokens: list[Token]) -> dict:
     fm_status, fm_touches, fm_error = _frontmatter(tokens)
     body = _read_blocks(tokens)
     rec = {
@@ -406,6 +478,12 @@ def parse_record(text: str) -> dict:
         "status": fm_status or body["status"],
         "touches": list(dict.fromkeys(fm_touches + body["touches"])),
     }
+    if body.get("status_conflict") or (
+        fm_status
+        and body["status"] is not None
+        and fm_status.lower() != body["status"].lower()
+    ):
+        rec["status_conflict"] = True
     if fm_error:
         rec["frontmatter_error"] = fm_error
     return rec
@@ -548,7 +626,10 @@ def _rule_records(repo: Path) -> list[dict]:
     """Sections with a Touches field in any AGENTS.md of the repository."""
     records = []
     for path in _agents_files(repo):
-        if _inside(repo, str(path.relative_to(repo))) is None:
+        if (
+            _inside(repo, path.relative_to(repo).as_posix()) is None
+            or not path.is_file()
+        ):
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         for head, blocks in agents_sections(text):
@@ -574,31 +655,215 @@ def _is_record_file(f: Path) -> bool:
     )
 
 
+_NUMBERED_ADR = re.compile(r"^ADR[- ]?\d+\b", re.IGNORECASE)
+_BINDING = re.compile(
+    r"^(?:accepted|approved|active|implemented|akzeptiert|angenommen|genehmigt|aktiv|umgesetzt)"
+    r"(?=$|[.,:(·—–]|\s+(?:in\b|on\b|by\b|[(*·—–-]|\d))",
+    re.IGNORECASE,
+)
+_REVOKED = re.compile(r"\b(?:" + "|".join(INACTIVE_STATUSES) + r")\b", re.IGNORECASE)
+_CUE = re.compile(r"\b(?:revisit|reopen|reconsider)\b", re.IGNORECASE)
+
+
+def _revisit(tokens: list[Token]) -> str | None:
+    """Quote cue sentences, including separate conditions in different bullets."""
+    cues = []
+    heading = ""
+    for i, tok in enumerate(tokens):
+        if tok.type != "inline":
+            continue
+        if tokens[i - 1].type == "heading_open":
+            heading = tok.content if _CUE.match(tok.content) else ""
+            continue
+        # A soft wrap is not a sentence boundary ("Do not\nrevisit ...").
+        # Skip metadata lines before joining a paragraph's continuation.
+        text = "".join(
+            c.content
+            if c.type in ("text", "code_inline")
+            else "\n"
+            if c.type.endswith("break")
+            else ""
+            for c in tok.children or []
+        )
+        lines = [line for line in text.splitlines() if not _FIELD.match(line)]
+        paragraph = " ".join((heading + " " + " ".join(lines)).split())
+        heading = ""
+        for sentence in re.split(r"(?<=[.!?])\s+", paragraph):
+            if _CUE.match(sentence):
+                cues.append(sentence)
+    excerpt = "\n".join(cues)
+    if len(excerpt) > 480:
+        return excerpt[:479] + "…"
+    return excerpt or None
+
+
+def _headings(tokens: list[Token]) -> list[tuple[int, str]]:
+    """Top-level Markdown headings and their GitHub-style fragments."""
+    result = []
+    used: dict[str, int] = {}
+    for i, tok in enumerate(tokens):
+        if tok.type != "heading_open" or tok.level:
+            continue
+        text = "".join(
+            c.content
+            for c in tokens[i + 1].children or []
+            if c.type in ("text", "code_inline")
+        )
+        base = re.sub(r"[^\w -]", "", text.lower()).replace(" ", "-")
+        slug = base
+        while slug in used:
+            used[base] += 1
+            slug = f"{base}-{used[base]}"
+        used[slug] = 0
+        result.append((i, slug))
+    return result
+
+
+def _section_ends(
+    tokens: list[Token], headings: list[tuple[int, str]]
+) -> dict[int, int]:
+    """A heading's scope ends at the next heading of equal or higher rank."""
+    stack: list[int] = []
+    ends = {}
+    for start, _ in reversed(headings):
+        while stack and tokens[stack[-1]].tag > tokens[start].tag:
+            stack.pop()
+        ends[start] = stack[-1] if stack else len(tokens)
+        stack.append(start)
+    return ends
+
+
+def _linked_records(
+    tokens: list[Token], fragments: set[str], problems: list[str], rel: str
+) -> list[dict]:
+    """Choose records by their own metadata before reading their subsections.
+    A linked parent selects its descendants, but never inherits their fields.
+    """
+    headings = _headings(tokens)
+    ends = _section_ends(tokens, headings)
+    for missing in sorted(fragments - {""} - {slug for _, slug in headings}):
+        problems.append(f"the declared ADR section {rel}#{missing} does not exist")
+    selected_until = len(tokens) if "" in fragments else 0
+    candidates = []
+    for j, (start, slug) in enumerate(headings):
+        if slug and slug in fragments:
+            selected_until = max(selected_until, ends[start])
+        title = tokens[start + 1].content.strip()
+        if start >= selected_until or title.lower() == "status":
+            continue
+        begin = 0 if j == 0 and tokens[start].tag == "h1" else start
+        # Fields belong to the heading's opening text or an immediately
+        # following Status section (adr-tools), never an arbitrary child.
+        own_end = headings[j + 1][0] if j + 1 < len(headings) else len(tokens)
+        child = tokens[own_end + 1].content.lower() if own_end < ends[start] else ""
+        if child == "status":
+            own_end = headings[j + 2][0] if j + 2 < len(headings) else len(tokens)
+        rec = _parse_tokens(tokens[begin:own_end])
+        numbered = bool(_NUMBERED_ADR.match(title))
+        if (
+            numbered
+            or rec["status"]
+            or rec.get("frontmatter_error")
+            or child == "decision"
+        ):
+            candidates.append((start, title, numbered, rec))
+
+    records = []
+    for j, (start, title, numbered, rec) in enumerate(candidates):
+        if title.lower() in ("example", "examples", "template"):
+            continue
+        # Omit each nested decision but resume at its next sibling.
+        blocks = []
+        cursor = start
+        for k in range(j + 1, len(candidates)):
+            child_start = candidates[k][0]
+            if child_start >= ends[start]:
+                break
+            if child_start >= cursor:
+                blocks.extend(tokens[cursor:child_start])
+                cursor = ends[child_start]
+        blocks.extend(tokens[cursor : ends[start]])
+        revisit = _revisit(blocks)
+        decision = any(
+            t.type == "heading_open" and blocks[i + 1].content.lower() == "decision"
+            for i, t in enumerate(blocks)
+        )
+        if numbered or revisit or rec["touches"] or decision:
+            records.append(
+                {
+                    **rec,
+                    "title": title,
+                    "line": (tokens[start].map or [0])[0] + 1,
+                    "revisit": revisit,
+                }
+            )
+    return records
+
+
+def _standalone_records(tokens: list[Token]) -> list[dict]:
+    """Dedicated ADR directories keep the one-file convention, including YAML
+    records without headings. Line 1 is the fallback for a headingless file."""
+    rec = _parse_tokens(tokens)
+    line = next(
+        (
+            t.map[0] + 1
+            for t in tokens
+            if t.type == "heading_open" and t.tag == "h1" and t.map
+        ),
+        1,
+    )
+    return [{**rec, "line": line, "revisit": _revisit(tokens)}]
+
+
 def _adr_records(repo: Path, policy: dict) -> list[dict]:
-    # A missing authoring guide does not hide records in the named directory.
-    # Conflicting declarations leave adr_dir unset.
-    if not policy["adr_dir"]:
-        return []
-    d = _inside(repo, policy["adr_dir"])
-    if d is None or not d.is_dir():
-        return []
-    return [
-        {
-            "path": f.relative_to(repo).as_posix(),
-            "kind": "adr",
-            **parse_record(f.read_text(encoding="utf-8", errors="replace")),
-        }
-        for f in sorted(d.iterdir())
-        if f.is_file()
-        and _is_record_file(f)
-        and _inside(repo, str(f.relative_to(repo))) is not None
-    ]
+    # A missing guide does not hide records. Conflicts leave both sources unset.
+    sources: dict[Path, set[str]] = {}
+    if policy["adr_dir"]:
+        d = _inside(repo, policy["adr_dir"])
+        if d and d.is_dir():
+            for f in sorted(d.iterdir()):
+                if _is_record_file(f):
+                    target = _inside(repo, f.relative_to(repo).as_posix())
+                    if target:
+                        sources[target] = {""}
+    for link in policy.get("links", []):
+        name, _, fragment = link.partition("#")
+        target = _inside(repo, name)
+        if not target or not target.is_file() or not _is_record_file(target):
+            policy["problems"].append(
+                f"the declared ADR file {name} is unavailable in the repository"
+            )
+        else:
+            sources.setdefault(target, set()).add(fragment)
+    records = []
+    for path, fragments in sources.items():
+        if not _is_record_file(path) or not path.is_file():
+            continue
+        rel = path.relative_to(repo).as_posix()
+        tokens = _MD.parse(path.read_text(encoding="utf-8", errors="replace"))
+        found = (
+            _standalone_records(tokens)
+            if policy["adr_dir"]
+            else _linked_records(tokens, fragments, policy["problems"], rel)
+        )
+        for rec in found:
+            records.append({"path": rel, "kind": "adr", **rec})
+    if policy["problems"] and policy["status"] == "no":
+        policy["status"] = "inconsistent"
+    return records
 
 
 def collect_records(repo: Path, policy: dict) -> list[dict]:
     records = _rule_records(repo) + _adr_records(repo, policy)
     for rec in records:
-        rec["active"] = _is_active(rec["status"])
+        rec["active"] = (
+            _is_active(rec["status"])
+            if rec["kind"] == "rule"
+            else not rec.get("frontmatter_error")
+            and not rec.get("status_conflict")
+            and bool(_BINDING.match((rec["status"] or "").strip()))
+            and not _REVOKED.search(rec["status"])
+        )
         rec["missing"] = [t for t in rec["touches"] if not anchor_exists(repo, t)]
         rec["literal"] = [t for t in rec["touches"] if _exists_as_written(repo, t)]
     return records
@@ -620,7 +885,11 @@ def changed_hits(records: list[dict], changed: list[str]) -> list[dict]:
                 {
                     "file": c,
                     "records": [
-                        {"path": r["path"], "title": r["title"], "status": r["status"]}
+                        {
+                            key: r[key]
+                            for key in ("path", "line", "title", "status")
+                            if key in r
+                        }
                         for r in hit
                     ],
                 }
@@ -644,6 +913,7 @@ def findings_for(policy: dict, records: list[dict], hits: list[dict]) -> list[di
             "signal": "E8",
             "name": "decision_anchor_missing",
             "record": r["path"],
+            **({"line": r["line"]} if "line" in r else {}),
             "title": r["title"],
             "missing": r["missing"],
         }
@@ -692,10 +962,10 @@ def _relative_changes(repo: Path, changed: list[str]) -> tuple[list[str], list[s
 
 
 def build_report(repo: Path, changed: list[str]) -> dict:
-    agents = repo / AGENTS_MD
+    agents = _inside(repo, AGENTS_MD)
     agents_text = (
         agents.read_text(encoding="utf-8", errors="replace")
-        if agents.is_file()
+        if agents and agents.is_file()
         else None
     )
     policy = read_policy(agents_text, repo)
@@ -736,9 +1006,15 @@ def _text(report: dict) -> str:
     out += [f"  problem: {x}" for x in p["problems"]]
     s = report["summary"]
     out.append(
-        f"records: {s['adr_records']} ADR files, {s['anchored_records']} anchored, "
+        f"records: {s['adr_records']} ADRs, {s['anchored_records']} anchored, "
         f"{s['records_with_missing_anchors']} with missing anchors"
     )
+    for r in report["records"]:
+        if r["kind"] == "adr" and r["revisit"]:
+            out.append(
+                f"{r['path']}:{r['line']} {r['title']} [{r['status'] or 'unknown'}]"
+            )
+            out.append("  " + r["revisit"].replace("\n", "\n  "))
     for f in report["findings"]:
         detail = f.get("missing") or f.get("file") or f.get("status")
         out.append("{} {}: {}".format(f["signal"], f["name"], detail))

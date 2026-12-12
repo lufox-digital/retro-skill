@@ -666,6 +666,186 @@ class RecordTest(unittest.TestCase):
         self.assertEqual(r["records"][0]["missing"], [])
 
 
+class DeclaredSourceTest(unittest.TestCase):
+    def setUp(self):
+        self.repo = Repo()
+        self.addCleanup(self.repo.close)
+
+    def test_wrapped_alternative_limits_scope_and_deduplicates(self):
+        self.repo.write(
+            "AGENTS.md",
+            "ADRs: nein — siehe\n[Entscheidungen](guide.md#auswahl) und\n"
+            "[Details](guide.md#adr-1-alt).\nOther: [incidental](elsewhere.md)\n\n[more](elsewhere.md)",
+        )
+        self.repo.write(
+            "guide.md",
+            "# Design\n\n## Auswahl\n\n### ADR 1. Alt\n"
+            "Status: Superseded\nTouches: old\nRevisit when archived.\n"
+            "### ADR 2. Neu\nStatus: Angenommen\nTouches: now\n"
+            "[background](elsewhere.md)\n## Outside\n### ADR 3. Other\nStatus: Accepted",
+        )
+        self.repo.write("elsewhere.md", REAL_FORMAT_ADR)
+        report = self.repo.report(["old", "now"])
+        old, new = report["records"]
+        self.assertEqual((old["line"], old["touches"]), (5, ["old"]))
+        self.assertEqual((new["line"], new["touches"]), (9, ["now"]))
+        self.assertIsNone(new["revisit"])
+        self.assertEqual(signals(report), ["E8", "E1"])
+        self.assertEqual(report["findings"][0]["line"], 9)
+        self.assertEqual(report["changed_hits"][0]["records"][0]["line"], 9)
+        self.assertIn("guide.md:5", cdr._text(report))
+
+    def test_nested_record_cannot_supply_parent_fields(self):
+        self.repo.write("AGENTS.md", "ADRs: no — [choices](guide.md#choices)")
+        self.repo.write(
+            "guide.md",
+            "## Choices\n### ADR-1: Parent\nTouches: parent\n"
+            "#### Child\n**Status** Accepted\nTouches: child\nReopen if load grows.\n",
+        )
+        parent, child = self.repo.report()["records"]
+        self.assertEqual(
+            (parent["status"], parent["touches"], parent["revisit"]),
+            (None, ["parent"], None),
+        )
+        self.assertTrue(child["active"])
+        self.assertEqual(child["touches"], ["child"])
+
+    def test_alternative_does_not_consume_unrelated_sentence(self):
+        self.repo.write(
+            "AGENTS.md",
+            "ADRs: no, use PRs.\nFor installation read [setup](install.md).",
+        )
+        self.assertEqual(self.repo.report()["findings"], [])
+
+    def test_example_does_not_bind_or_supply_parent_fields(self):
+        self.repo.write("AGENTS.md", "ADRs: no — [choices](guide.md#choices)")
+        self.repo.write(
+            "guide.md",
+            "## Choices\n### ADR 1\n#### Example\nStatus: Accepted\nTouches: x\n"
+            "### Keep IDs separate\n#### Decision\nKeep IDs separate.\nRevisit when paging is needed.",
+        )
+        report = self.repo.report(["x"])
+        self.assertEqual(report["findings"], [])
+        self.assertEqual(
+            [r["title"] for r in report["records"]], ["ADR 1", "Keep IDs separate"]
+        )
+        self.assertFalse(any(r["active"] for r in report["records"]))
+
+    def test_decision_heading_does_not_inherit_experiment_anchors(self):
+        self.repo.write("AGENTS.md", "ADRs: no — [choice](guide.md#decision)")
+        self.repo.write(
+            "guide.md",
+            "## Decision\nStatus: Accepted\nTouches: own\n"
+            "Reopen if load grows.\n### Experiment\nTouches: other\n",
+        )
+        report = self.repo.report(["other"])
+        self.assertEqual(report["records"][0]["touches"], ["own"])
+        self.assertEqual(signals(report), ["E8"])
+
+    def test_bare_no_before_unrelated_prose_is_inconsistent(self):
+        self.repo.write("AGENTS.md", "ADRs: no\nJust read the contributing guide.")
+        self.assertEqual(signals(self.repo.report()), ["E7"])
+
+    def test_revisit_scope_resumes_after_nested_record_and_keeps_negation(self):
+        self.repo.write("AGENTS.md", "ADRs: no — [choices](guide.md#choices)")
+        self.repo.write(
+            "guide.md",
+            "## Choices\n### ADR 1\nStatus: Accepted\n"
+            "#### ADR 2\nStatus: Accepted\nDo not\nrevisit this unless new information appears.\n"
+            "#### Revisit when\nA consumer requests paging.",
+        )
+        parent, child = self.repo.report()["records"]
+        self.assertEqual(parent["revisit"], "Revisit when A consumer requests paging.")
+        self.assertIsNone(child["revisit"])
+
+    def test_only_selected_fragment_with_duplicate_slug(self):
+        self.repo.write("AGENTS.md", "ADRs: no — [choice](guide.md#adr-1-%C3%BCber-1)")
+        self.repo.write(
+            "guide.md",
+            "## ADR 1. Über\nStatus: Draft\n## ADR 1. Über\nStatus: Accepted",
+        )
+        self.assertEqual([r["line"] for r in self.repo.report()["records"]], [3])
+
+    def test_broken_target_never_falls_back_to_whole_file(self):
+        self.repo.write(
+            "AGENTS.md", "ADRs: no — [one](guide.md#typo), [two](missing.md)"
+        )
+        self.repo.write("guide.md", REAL_FORMAT_ADR)
+        report = self.repo.report()
+        self.assertEqual(report["records"], [])
+        self.assertEqual(signals(report), ["E7"])
+        self.assertEqual(len(report["policy"]["problems"]), 2)
+
+    def test_external_incidental_fenced_and_mixed_specs_are_not_sources(self):
+        self.repo.write(
+            "AGENTS.md",
+            "ADRs: no — [a](https://example.com/a.md), [b](//host/b.md), "
+            "[c](index.md), [d](template.md), [e](2026-03-04-spec.md), [f](design.md)\n\n"
+            "~~~md\nADRs: no — [other](other.md)\n~~~",
+        )
+        for name in ("host/b.md", "index.md", "template.md", "other.md"):
+            self.repo.write(name, REAL_FORMAT_ADR)
+        self.repo.write(
+            "2026-03-04-spec.md", "# Design\nStatus: Accepted\n[see also](other.md)"
+        )
+        self.repo.write(
+            "design.md", "# Architecture\n~~~\n# ADR-9\nStatus: Accepted\n~~~\n"
+        )
+        report = self.repo.report()
+        self.assertEqual(report["records"], [])
+        self.assertEqual(report["findings"], [])
+
+    def test_links_and_root_policy_stay_inside_repo(self):
+        outside = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, outside)
+        secret = outside / "secret.md"
+        secret.write_text(REAL_FORMAT_ADR, encoding="utf-8")
+        (self.repo.root / "escape.md").symlink_to(secret)
+        (self.repo.root / "loop.md").symlink_to("loop.md")
+        self.repo.write(
+            "AGENTS.md",
+            "ADRs: no — [a](escape.md), [b](loop.md), [c](%2e%2e/secret.md)",
+        )
+        self.assertEqual(self.repo.report()["records"], [])
+        (self.repo.root / "AGENTS.md").unlink()
+        (self.repo.root / "AGENTS.md").symlink_to(secret)
+        self.assertIsNone(self.repo.report()["agents_md"])
+
+    def test_malformed_and_ambiguous_status_do_not_bind(self):
+        self.repo.write("AGENTS.md", "ADRs: yes — adr/")
+        self.repo.write("adr/AGENTS.md")
+        for index, content in enumerate(
+            (
+                "",
+                "Status: unknown",
+                "Status: Accepted?",
+                "Status: Accepted — superseded by ADR 2",
+                "Status: Accepted | Draft",
+                "Status: Accepted\nStatus: Superseded",
+                "---\nstatus: [accepted]\n---\nStatus: Accepted",
+                "---\nstatus: accepted\n---\nStatus: Proposed",
+                "---\nstatus: accepted\nstatus: accepted\n---\nStatus: Accepted",
+            )
+        ):
+            self.repo.write(f"adr/ADR-{index}.md", content + "\nTouches: missing\n")
+        report = self.repo.report(["missing"])
+        self.assertEqual(report["summary"]["adr_records"], 9)
+        self.assertFalse(any(r["active"] for r in report["records"]))
+        self.assertEqual(report["findings"], [])
+
+    def test_dedicated_frontmatter_only_and_bounded_cue(self):
+        self.repo.write("AGENTS.md", "ADRs: yes — adr/")
+        self.repo.write("adr/AGENTS.md")
+        self.repo.write("adr/choice.md", "---\nstatus: accepted\ntouches: [x]\n---\n")
+        self.repo.write(
+            "adr/other.md", "# Decision\nStatus: Proposed\nRevisit if " + "x" * 800
+        )
+        one, two = self.repo.report()["records"]
+        self.assertEqual((one["active"], one["line"]), (True, 1))
+        self.assertEqual(len(two["revisit"]), 480)
+        self.assertTrue(two["revisit"].endswith("…"))
+
+
 class ConfinementTest(unittest.TestCase):
     def setUp(self):
         self.repo = Repo()
