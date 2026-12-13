@@ -244,6 +244,28 @@ BARE_REF_RE = re.compile(r"(?<![\w/&])(?P<sep>[#!])(?P<number>\d+)\b")
 # `pr-merge: posted Self-review attestation for <sha> on o/r#N`; `not merging`,
 # `failed` and `dry-run` mean nothing was written.
 PR_MERGE_WRAPPER_RE = re.compile(r"\bpr-merge\.sh\b")
+# Programs that run the program named in their first plain argument:
+# `bash x.sh`, `timeout 60 x.sh`, `env A=1 x.sh`. A path to `pr-merge.sh`
+# anywhere else (`git add …/pr-merge.sh`, `sha256sum …`, `cp … …/pr-merge.sh`)
+# is an argument, not a run.
+RUNNER_PROGRAMS = frozenset(
+    {
+        "bash",
+        "sh",
+        "zsh",
+        "timeout",
+        "env",
+        "nohup",
+        "nice",
+        "exec",
+        "command",
+        "time",
+        "sudo",
+        "xargs",
+    }
+)
+# Options under which `pr-merge.sh` writes nothing.
+PR_MERGE_NO_WRITE_OPTIONS = ("--dry-run", "--version", "--help")
 PR_MERGE_REPORT_RE = re.compile(
     r"^pr-merge: (?:posted Self-review attestation for \S+ on )?"
     r"(?P<project>[\w.-]+/[\w.-]+)#(?P<number>\d+)(?: merged| queued|$)",
@@ -1173,6 +1195,31 @@ class _Shell:
                         text[i] = " "
         return "".join(text)
 
+    def runs_at(self, index: int) -> bool:
+        """Whether the word at `index` is the program its simple command runs:
+        the command name, or the first plain argument of a runner such as
+        `bash`, `timeout 60` or `env A=1` (RUNNER_PROGRAMS)."""
+        node = self._node_at(index)
+        while node is not None and node.type != "command":
+            if node.type == "command_name":
+                return True
+            node = node.parent
+        if node is None:
+            return False
+        name = node.child_by_field_name("name")
+        if name is None:
+            return False
+        head = self.source[self._char[name.start_byte] : self._char[name.end_byte]]
+        if head.strip("\"'").rsplit("/", 1)[-1] not in RUNNER_PROGRAMS:
+            return False
+        for arg in node.children_by_field_name("argument"):
+            start, end = self._char[arg.start_byte], self._char[arg.end_byte]
+            word = self.source[start:end]
+            if word.startswith("-") or re.fullmatch(r"\d+[smhd]?|\w+=\S*", word):
+                continue
+            return start <= index < end
+        return False
+
     def segment_end(self, index: int) -> int:
         """End of the simple command starting at `index`: the next newline,
         `;`, `|` or `&` outside a text and outside a later `$(…)`."""
@@ -1716,10 +1763,15 @@ def _wrapper_targets(command: str, result: str) -> list[dict[str, Any]] | None:
     """What `pr-merge.sh` merged or commented on, from its own report lines;
     [] when it says it wrote nothing, None when it says neither."""
     blank = _blank_texts(command)
+    shell = _shell(command)
     runs = [
         m
         for m in PR_MERGE_WRAPPER_RE.finditer(blank)
-        if "--dry-run" not in blank[m.start() : _shell(command).segment_end(m.start())]
+        if shell.runs_at(m.start())
+        and not any(
+            option in blank[m.start() : shell.segment_end(m.start())].split()
+            for option in PR_MERGE_NO_WRITE_OPTIONS
+        )
     ]
     if not runs:
         return []
