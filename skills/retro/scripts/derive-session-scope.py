@@ -244,10 +244,10 @@ BARE_REF_RE = re.compile(r"(?<![\w/&])(?P<sep>[#!])(?P<number>\d+)\b")
 # `pr-merge: posted Self-review attestation for <sha> on o/r#N`; `not merging`,
 # `failed` and `dry-run` mean nothing was written.
 PR_MERGE_WRAPPER_RE = re.compile(r"\bpr-merge\.sh\b")
-# Programs that run the program named in their first plain argument:
-# `bash x.sh`, `timeout 60 x.sh`, `env A=1 x.sh`. A path to `pr-merge.sh`
-# anywhere else (`git add …/pr-merge.sh`, `sha256sum …`, `cp … …/pr-merge.sh`)
-# is an argument, not a run.
+# Programs that run a program named among their arguments: `bash x.sh`,
+# `timeout 60 bash x.sh`, `env -u A x.sh`. A path to `pr-merge.sh` as an
+# argument of any other command (`git add …/pr-merge.sh`, `sha256sum …`,
+# `cp … …/pr-merge.sh`) is not a run.
 RUNNER_PROGRAMS = frozenset(
     {
         "bash",
@@ -1195,10 +1195,21 @@ class _Shell:
                         text[i] = " "
         return "".join(text)
 
+    def _command_around(self, index: int):
+        node = self._node_at(index)
+        while node is not None and node.type != "command":
+            node = node.parent
+        return node
+
+    def _word(self, node) -> str:
+        return self.source[self._char[node.start_byte] : self._char[node.end_byte]]
+
     def runs_at(self, index: int) -> bool:
-        """Whether the word at `index` is the program its simple command runs:
-        the command name, or the first plain argument of a runner such as
-        `bash`, `timeout 60` or `env A=1` (RUNNER_PROGRAMS)."""
+        """Whether the word at `index` may be the program its simple command
+        runs: the command name, or any argument of a runner such as `bash`,
+        `timeout 600 bash` or `env -u X` (RUNNER_PROGRAMS). Runner options
+        are not parsed, so an argument of a runner always counts: a missed run
+        would drop a write, an extra one only leaves the call unresolved."""
         node = self._node_at(index)
         while node is not None and node.type != "command":
             if node.type == "command_name":
@@ -1209,16 +1220,32 @@ class _Shell:
         name = node.child_by_field_name("name")
         if name is None:
             return False
-        head = self.source[self._char[name.start_byte] : self._char[name.end_byte]]
-        if head.strip("\"'").rsplit("/", 1)[-1] not in RUNNER_PROGRAMS:
-            return False
+        head = self._word(name).strip("\"'").rsplit("/", 1)[-1]
+        return head in RUNNER_PROGRAMS
+
+    def literal_args_after(self, index: int) -> list[str]:
+        """The arguments of the simple command around `index` that follow it,
+        with their quotes removed; an argument holding a `$(…)` or a
+        variable is left out, since its value is unknown here."""
+        node = self._command_around(index)
+        if node is None:
+            return []
+        words = []
         for arg in node.children_by_field_name("argument"):
-            start, end = self._char[arg.start_byte], self._char[arg.end_byte]
-            word = self.source[start:end]
-            if word.startswith("-") or re.fullmatch(r"\d+[smhd]?|\w+=\S*", word):
+            if self._char[arg.start_byte] <= index:
                 continue
-            return start <= index < end
-        return False
+            kinds = {n.type for n in self._subtree(arg)}
+            if kinds & {"command_substitution", "simple_expansion", "expansion"}:
+                continue
+            words.append(self._word(arg).strip("\"'"))
+        return words
+
+    def _subtree(self, node):
+        stack = [node]
+        while stack:
+            current = stack.pop()
+            yield current
+            stack.extend(current.children)
 
     def segment_end(self, index: int) -> int:
         """End of the simple command starting at `index`: the next newline,
@@ -1769,8 +1796,8 @@ def _wrapper_targets(command: str, result: str) -> list[dict[str, Any]] | None:
         for m in PR_MERGE_WRAPPER_RE.finditer(blank)
         if shell.runs_at(m.start())
         and not any(
-            option in blank[m.start() : shell.segment_end(m.start())].split()
-            for option in PR_MERGE_NO_WRITE_OPTIONS
+            option in PR_MERGE_NO_WRITE_OPTIONS
+            for option in shell.literal_args_after(m.start())
         )
     ]
     if not runs:

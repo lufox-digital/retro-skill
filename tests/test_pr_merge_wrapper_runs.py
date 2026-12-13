@@ -43,12 +43,16 @@ RUNS = [
     "timeout 600 /x/pr-merge.sh -R o/r 5",
     "bash /x/pr-merge.sh -R o/r 5",
     "env GH_TOKEN=1 /x/pr-merge.sh -R o/r 5",
+    "env -u GH_DEBUG /x/pr-merge.sh -R o/r 5",
+    "bash -o pipefail /x/pr-merge.sh -R o/r 5",
+    "timeout 600 bash /x/pr-merge.sh -R o/r 5",
 ]
 
 NO_WRITE_RUNS = [
     "/x/pr-merge.sh --version",
     "/x/pr-merge.sh --help",
     "/x/pr-merge.sh -R o/r 5 --dry-run",
+    '/x/pr-merge.sh -R o/r 5 "--dry-run"',
 ]
 
 
@@ -70,6 +74,15 @@ class PrMergeWrapperRuns(unittest.TestCase):
     def test_run_with_report_names_the_pr(self):
         found, unresolved, _ = dss._forge_write_artefacts(
             RUNS[1], "pr-merge: o/r#5 merged (merge commit abc1234)\n", "gitlab.example"
+        )
+        self.assertFalse(unresolved)
+        self.assertEqual([a["url"] for a in found], ["https://github.com/o/r/pull/5"])
+
+    def test_option_inside_a_substitution_does_not_count(self):
+        found, unresolved, _ = dss._forge_write_artefacts(
+            "/x/pr-merge.sh -R o/r 5 $(echo --version)",
+            "pr-merge: o/r#5 merged (merge commit abc1234)\n",
+            "gitlab.example",
         )
         self.assertFalse(unresolved)
         self.assertEqual([a["url"] for a in found], ["https://github.com/o/r/pull/5"])
