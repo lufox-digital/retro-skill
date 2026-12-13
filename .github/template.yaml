@@ -19,3 +19,5 @@ template: skill
 intentional-drift:
   - path: .github/workflows/lint.yml
     reason: runs the Python compile check, the unit tests and the eval validator instead of the shared skill validation (validate.yml does that)
+  - path: .github/workflows/tests.yml
+    reason: lint.yml runs the unittest suite with python -m unittest discover; the shared runner would start each module with python3, which runs no test
