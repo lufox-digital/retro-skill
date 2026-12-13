@@ -244,6 +244,28 @@ BARE_REF_RE = re.compile(r"(?<![\w/&])(?P<sep>[#!])(?P<number>\d+)\b")
 # `pr-merge: posted Self-review attestation for <sha> on o/r#N`; `not merging`,
 # `failed` and `dry-run` mean nothing was written.
 PR_MERGE_WRAPPER_RE = re.compile(r"\bpr-merge\.sh\b")
+# Programs that run a program named among their arguments: `bash x.sh`,
+# `timeout 60 bash x.sh`, `env -u A x.sh`. A path to `pr-merge.sh` as an
+# argument of any other command (`git add …/pr-merge.sh`, `sha256sum …`,
+# `cp … …/pr-merge.sh`) is not a run.
+RUNNER_PROGRAMS = frozenset(
+    {
+        "bash",
+        "sh",
+        "zsh",
+        "timeout",
+        "env",
+        "nohup",
+        "nice",
+        "exec",
+        "command",
+        "time",
+        "sudo",
+        "xargs",
+    }
+)
+# Options under which `pr-merge.sh` writes nothing.
+PR_MERGE_NO_WRITE_OPTIONS = ("--dry-run", "--version", "--help")
 PR_MERGE_REPORT_RE = re.compile(
     r"^pr-merge: (?:posted Self-review attestation for \S+ on )?"
     r"(?P<project>[\w.-]+/[\w.-]+)#(?P<number>\d+)(?: merged| queued|$)",
@@ -1173,6 +1195,58 @@ class _Shell:
                         text[i] = " "
         return "".join(text)
 
+    def _command_around(self, index: int):
+        node = self._node_at(index)
+        while node is not None and node.type != "command":
+            node = node.parent
+        return node
+
+    def _word(self, node) -> str:
+        return self.source[self._char[node.start_byte] : self._char[node.end_byte]]
+
+    def runs_at(self, index: int) -> bool:
+        """Whether the word at `index` may be the program its simple command
+        runs: the command name, or any argument of a runner such as `bash`,
+        `timeout 600 bash` or `env -u X` (RUNNER_PROGRAMS). Runner options
+        are not parsed, so an argument of a runner always counts: a missed run
+        would drop a write, an extra one only leaves the call unresolved."""
+        node = self._node_at(index)
+        while node is not None and node.type != "command":
+            if node.type == "command_name":
+                return True
+            node = node.parent
+        if node is None:
+            return False
+        name = node.child_by_field_name("name")
+        if name is None:
+            return False
+        head = self._word(name).strip("\"'").rsplit("/", 1)[-1]
+        return head in RUNNER_PROGRAMS
+
+    def literal_args_after(self, index: int) -> list[str]:
+        """The arguments of the simple command around `index` that follow it,
+        with their quotes removed; an argument holding a `$(…)` or a
+        variable is left out, since its value is unknown here."""
+        node = self._command_around(index)
+        if node is None:
+            return []
+        words = []
+        for arg in node.children_by_field_name("argument"):
+            if self._char[arg.start_byte] <= index:
+                continue
+            kinds = {n.type for n in self._subtree(arg)}
+            if kinds & {"command_substitution", "simple_expansion", "expansion"}:
+                continue
+            words.append(self._word(arg).strip("\"'"))
+        return words
+
+    def _subtree(self, node):
+        stack = [node]
+        while stack:
+            current = stack.pop()
+            yield current
+            stack.extend(current.children)
+
     def segment_end(self, index: int) -> int:
         """End of the simple command starting at `index`: the next newline,
         `;`, `|` or `&` outside a text and outside a later `$(…)`."""
@@ -1716,10 +1790,15 @@ def _wrapper_targets(command: str, result: str) -> list[dict[str, Any]] | None:
     """What `pr-merge.sh` merged or commented on, from its own report lines;
     [] when it says it wrote nothing, None when it says neither."""
     blank = _blank_texts(command)
+    shell = _shell(command)
     runs = [
         m
         for m in PR_MERGE_WRAPPER_RE.finditer(blank)
-        if "--dry-run" not in blank[m.start() : _shell(command).segment_end(m.start())]
+        if shell.runs_at(m.start())
+        and not any(
+            option in PR_MERGE_NO_WRITE_OPTIONS
+            for option in shell.literal_args_after(m.start())
+        )
     ]
     if not runs:
         return []
