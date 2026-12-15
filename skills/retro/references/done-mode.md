@@ -229,14 +229,14 @@ R=<owner>/<repo>; KEY=<SonarCloud project key>
 # open issues
 gh api graphql -f query='query($o:String!,$n:String!){repository(owner:$o,name:$n){issues(states:OPEN){totalCount}}}' \
   -f o="${R%/*}" -f n="${R#*/}" --jq .data.repository.issues.totalCount
-# open bot pull requests
-gh pr list -R "$R" --limit 1000 --json author --jq '[.[] | select(.author.is_bot)] | length'
-# open scanner alerts, one line per alert
+# open bot pull requests, then open scanner alerts: one line each
+gh api --paginate --jq '.[] | select(.user.type == "Bot") | .number' "repos/$R/pulls?state=open&per_page=100"
 gh api --paginate --jq '.[].number' "repos/$R/code-scanning/alerts?state=open&per_page=100"
 gh api --paginate --jq '.[].number' "repos/$R/secret-scanning/alerts?state=open&per_page=100"
-# SonarCloud: the first call must print the key, the second the count
-curl -sS "https://sonarcloud.io/api/components/show?component=$KEY" | jq -r '.component.key // "unknown project key"'
-curl -sS --fail "https://sonarcloud.io/api/issues/search?componentKeys=$KEY&issueStatuses=OPEN,CONFIRMED&ps=1" | jq .total
+# SonarCloud: the first call must print the key, the second the count; a private project needs SONAR_TOKEN
+sonar() { curl -sS ${SONAR_TOKEN:+-H "Authorization: Bearer $SONAR_TOKEN"} "https://sonarcloud.io/api/$1"; }
+sonar "components/show?component=$KEY" | jq -c '.component.key // .errors // .'
+sonar "issues/search?componentKeys=$KEY&issueStatuses=OPEN,CONFIRMED&ps=1" | jq -c '.total // .errors // .'
 ```
 
 Use the equivalent of another forge or analyzer where the repository has one.
@@ -246,9 +246,9 @@ only the status, and do not pipe `gh api` into `wc -l`, which hides its exit cod
 
 - **N/A, with the message as the reason:** the scanner is off. GitHub answers
   `Code scanning is not enabled for this repository` (HTTP 403) or `Secret scanning is
-  disabled on this repository` (HTTP 404). The same holds for a repository that has no
-  analyzer project: no analyzer configuration and no analyzer check on its pull
-  requests.
+  disabled on this repository` (HTTP 404). A repository without an analyzer project is
+  N/A as well, but only when the analyzer's own project list or its owner says so.
+  Missing configuration files prove nothing: automatic analysis needs none.
 - **⏸, with the person who can read it:** any other failure, for example a bare
   `Not Found` or missing rights.
 - **Wrong key:** SonarCloud answers `total: 0` for a project key that does not exist.
@@ -331,7 +331,7 @@ Scope (derive-session-scope.py): t3x-nr-llm, agent-rules-skill, retro-skill · 2
 | # | Gate      | State | Evidence / next step |
 |---|-----------|-------|----------------------|
 | 1 | Task      | ✅    | PR #174 OPEN, 71/71 checks, 0 threads, CLEAN; assignee aseemann |
-| 2 | Findings  | ✅    | 2 filed: #175, #176 · 1 fixed: 234b50b · 0 rejected · open in t3x-nr-llm: 5 issues (team), 4 bot PRs (Renovate), code scanning 42 (#175), secret scanning N/A (disabled), analyzer 0 |
+| 2 | Findings  | ✅    | 2 filed: #175, #176 · 1 fixed: 234b50b · 0 rejected · open in t3x-nr-llm: 5 issues (team), 4 bot PRs (Renovate), code scanning 42 (#175), secret scanning N/A (disabled), analyzer 0 (project key confirmed) |
 | 3 | Retro     | ✅    | 3 memory files written (paths), 1 skill PR #81 |
 | 4 | Cleanup   | ✅    | 3 repos swept: 0 own containers (6 foreign, untouched), 0 processes, 0 stashes, worktree pr169 removed, pr174 kept (PR open) |
 | 5 | Questions | ✅    | none; CI wiring parked by user (stated once) |
