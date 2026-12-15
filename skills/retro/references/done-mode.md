@@ -46,7 +46,7 @@ structurally absent is N/A with its reason. `done` may be said when every row is
 | # | Gate | Evidence that closes it |
 |---|------|-------------------------|
 | 1 | **Task** — the original request, as the user phrased it, is delivered | Every artefact named with its live state: PR/MR (state, checks, threads, `mergeStateStatus` / `detailed_merge_status`), issue, tag, deploy. "I pushed" is not a state. |
-| 2 | **Findings** — every interim finding is *fixed*, *filed* or *rejected* | One row per finding: fixed (commit SHA) · filed (issue/ticket URL in the row — "filed" without a URL is not filed) · rejected (one-line reason the user has seen). In a repository the team maintains, *fixed* is the default: a defect found there gets a fix PR (a Phase 8 write) rather than an issue describing it, because an issue hands a later session the context this one already holds; *filed* is for a fix that needs a human decision the session cannot take, and the agent asks before filing. The native and explicitly supplied tracker findings are listed by `collect-review-findings.py --transcript-file <session.jsonl>` — every open thread and every human comment there is a row. Resolve relevant coverage gaps from `complete: false` before passing this gate; see `feedback-contract.md`. |
+| 2 | **Findings** — every interim finding is *fixed*, *filed* or *rejected* | One row per finding: fixed (commit SHA) · filed (issue/ticket URL in the row — "filed" without a URL is not filed) · rejected (one-line reason the user has seen). In a repository the team maintains, *fixed* is the default: a defect found there gets a fix PR (a Phase 8 write) rather than an issue describing it, because an issue hands a later session the context this one already holds; *filed* is for a fix that needs a human decision the session cannot take, and the agent asks before filing. The native and explicitly supplied tracker findings are listed by `collect-review-findings.py --transcript-file <session.jsonl>` — every open thread and every human comment there is a row. Resolve relevant coverage gaps from `complete: false` before passing this gate; see `feedback-contract.md`. Plus the open counts of every changed repository, each with its owner: *Open counts per repository* below. |
 | 3 | **Retro** — the Sweep ran for this session | Named report with scope, evidence/coverage and disposition: an authorized change with path/URL, explicit rejection, or a reasoned no-op with no useful measure. Missing evidence is an incomplete run, not a no-op; a `B22 not assessable` or `B24 not assessable` line is a stated coverage limit and does not hold this gate. A fast-exit report (ADR-004) is a reasoned no-op. No such record → run the Sweep now (Phases 1–11), without the fast exit. A new rule or memory write is not required to pass. |
 | 4 | **Cleanup** — nothing of the session's own making is left running or lying around | The sweep list below, each line with its command output. |
 | 5 | **Questions** — nothing is pending on the user that the task still needs | Either no open question, or exactly one human-gated decision stated once with the exact command, and the loop stopped there. Re-listing a parked decision is a ❌. A message or inbox thread is an open question only when its tool reports that it waits for the person; see *Threads* below. |
@@ -241,13 +241,19 @@ curl -sS --fail "https://sonarcloud.io/api/issues/search?componentKeys=$KEY&issu
 
 Use the equivalent of another forge or analyzer where the repository has one.
 
-A failed query is *unknown*, never 0:
+A query that failed has no count; never write 0 for it. Read the message, not
+only the status, and do not pipe `gh api` into `wc -l`, which hides its exit code:
 
-- `gh api` exits non-zero and prints HTTP 403 or 404 when a scanner is off or the
-  token may not read it. Piping it into `wc -l` hides that exit code.
-- SonarCloud answers `total: 0` for a project key that does not exist, so the
-  count is valid only after the component lookup printed the key. The key need not
-  match the current owner name of the repository.
+- **N/A, with the message as the reason:** the scanner is off. GitHub answers
+  `Code scanning is not enabled for this repository` (HTTP 403) or `Secret scanning is
+  disabled on this repository` (HTTP 404). The same holds for a repository that has no
+  analyzer project: no analyzer configuration and no analyzer check on its pull
+  requests.
+- **⏸, with the person who can read it:** any other failure, for example a bare
+  `Not Found` or missing rights.
+- **Wrong key:** SonarCloud answers `total: 0` for a project key that does not exist.
+  The count is valid only after the component lookup printed the key. Take the key
+  from the analyzer's link on a pull request; it can still carry an old owner name.
 
 ## Threads (gate 5)
 
@@ -260,7 +266,7 @@ an open question.
 | Waits for the person | open question: name it once |
 | Answered, and the answer is carried out | mark it resolved where the tool can; not a question |
 | Answered, but the work is not done | work of this session under gate 1 or 2: finish it; not a question |
-| The tool is unreachable or shows no such state | *unknown*, reported as that |
+| The tool is unreachable or shows no such state | ⏸: say that the threads were not read and who can read them |
 
 "Unresolved" is not "unanswered": a tool can list an answered thread as open until
 somebody resolves it.
@@ -325,7 +331,7 @@ Scope (derive-session-scope.py): t3x-nr-llm, agent-rules-skill, retro-skill · 2
 | # | Gate      | State | Evidence / next step |
 |---|-----------|-------|----------------------|
 | 1 | Task      | ✅    | PR #174 OPEN, 71/71 checks, 0 threads, CLEAN; assignee aseemann |
-| 2 | Findings  | ✅    | 2 filed: #175, #176 · 1 fixed: 234b50b · 0 rejected |
+| 2 | Findings  | ✅    | 2 filed: #175, #176 · 1 fixed: 234b50b · 0 rejected · open in t3x-nr-llm: 5 issues (team), 4 bot PRs (Renovate), code scanning 42 (#175), secret scanning N/A (disabled), analyzer 0 |
 | 3 | Retro     | ✅    | 3 memory files written (paths), 1 skill PR #81 |
 | 4 | Cleanup   | ✅    | 3 repos swept: 0 own containers (6 foreign, untouched), 0 processes, 0 stashes, worktree pr169 removed, pr174 kept (PR open) |
 | 5 | Questions | ✅    | none; CI wiring parked by user (stated once) |
