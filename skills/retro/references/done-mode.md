@@ -46,10 +46,10 @@ structurally absent is N/A with its reason. `done` may be said when every row is
 | # | Gate | Evidence that closes it |
 |---|------|-------------------------|
 | 1 | **Task** — the original request, as the user phrased it, is delivered | Every artefact named with its live state: PR/MR (state, checks, threads, `mergeStateStatus` / `detailed_merge_status`), issue, tag, deploy. "I pushed" is not a state. |
-| 2 | **Findings** — every interim finding is *fixed*, *filed* or *rejected* | One row per finding: fixed (commit SHA) · filed (issue/ticket URL in the row — "filed" without a URL is not filed) · rejected (one-line reason the user has seen). In a repository the team maintains, *fixed* is the default: a defect found there gets a fix PR (a Phase 8 write) rather than an issue describing it, because an issue hands a later session the context this one already holds; *filed* is for a fix that needs a human decision the session cannot take, and the agent asks before filing. The native and explicitly supplied tracker findings are listed by `collect-review-findings.py --transcript-file <session.jsonl>` — every open thread and every human comment there is a row. Resolve relevant coverage gaps from `complete: false` before passing this gate; see `feedback-contract.md`. |
+| 2 | **Findings** — every interim finding is *fixed*, *filed* or *rejected* | One row per finding: fixed (commit SHA) · filed (issue/ticket URL in the row — "filed" without a URL is not filed) · rejected (one-line reason the user has seen). In a repository the team maintains, *fixed* is the default: a defect found there gets a fix PR (a Phase 8 write) rather than an issue describing it, because an issue hands a later session the context this one already holds; *filed* is for a fix that needs a human decision the session cannot take, and the agent asks before filing. The native and explicitly supplied tracker findings are listed by `collect-review-findings.py --transcript-file <session.jsonl>` — every open thread and every human comment there is a row. Resolve relevant coverage gaps from `complete: false` before passing this gate; see `feedback-contract.md`. Plus the open counts of every changed repository, each with its owner: *Open counts per repository* below. |
 | 3 | **Retro** — the Sweep ran for this session | Named report with scope, evidence/coverage and disposition: an authorized change with path/URL, explicit rejection, or a reasoned no-op with no useful measure. Missing evidence is an incomplete run, not a no-op; a `B22 not assessable` or `B24 not assessable` line is a stated coverage limit and does not hold this gate. A fast-exit report (ADR-004) is a reasoned no-op. No such record → run the Sweep now (Phases 1–11), without the fast exit. A new rule or memory write is not required to pass. |
 | 4 | **Cleanup** — nothing of the session's own making is left running or lying around | The sweep list below, each line with its command output. |
-| 5 | **Questions** — nothing is pending on the user that the task still needs | Either no open question, or exactly one human-gated decision stated once with the exact command, and the loop stopped there. Re-listing a parked decision is a ❌. |
+| 5 | **Questions** — nothing is pending on the user that the task still needs | Either no open question, or exactly one human-gated decision stated once with the exact command, and the loop stopped there. Re-listing a parked decision is a ❌. A message or inbox thread is an open question only when its tool reports that it waits for the person; see *Threads* below. |
 | 6 | **Tickets** — required outcomes are recorded on the confirmed work items | Print each canonical URL, native state and responsible party where applicable, read back after approved writes. Apply the owning project's QA, hand-back and assignment rules; do not invent status names or transitions. N/A only when no ticket obligation applies. Unresolved relevant references or unavailable required integrations are not a pass. |
 | 7 | **Time** — applicable time-accounting obligations are met | List the required per-day entries and read-back evidence from the configured service. Apply the project/organization policy, not a default provider. N/A requires an explicit applicability reason; missing tickets alone are not enough. See *Booking* below. |
 | 8 | **Docs** — every B21 item from the Sweep and Spotlight reports is written to its owner, filed or rejected | One row per item from the Phase-10 table of every Sweep or Spotlight of this session (`documentation-lookup.md`; a repeat `/retro` reports only new items): written (URL of the record, read back, or of the PR for repository docs; a link or a correction counts) · filed (issue/ticket URL) · rejected (one-line reason the user has seen). An item that stays `not-searched` is closed only by a filed or rejected row, never by being absent from the table. A Sweep or Spotlight report that holds neither a B21 table nor `B21: none` → run Phase 2 for B21 over that report's scope, Phase 4c, then Phases 5 and 7 for what they find, so that Phase 8 has a proposal to approve. N/A only when all of those reports state `B21: none`; `B21: none (fast exit)` is N/A by design (ADR-004): that Sweep skipped the B21 scan on purpose and searched nothing. Gate 6 stays about ticket state: a ticket comment that records the knowledge closes its row here, not gate 6. |
@@ -215,6 +215,71 @@ done" in the session this mode came out of:
 | **Author** of every open PR before classifying it | "Renovate handles those" was wrong for one of five — it was an own PR with 14 red checks, waved through by the label rather than read |
 | Consumer cache after a release (`~/.claude/plugins/cache/<marketplace>/<skill>/`) | A published release is not an installed one; "consumers have the fix" is false until the cache shows the version |
 
+## Open counts per repository (gate 2)
+
+Finishing the own pull requests says nothing about what else is open there. Before
+the report, count for every repository the session changed, and write each number
+into the gate 2 row with what happens to it: *this session's* (then it is a
+finding and needs its own row), or its owner (a person, a bot, a running session,
+an issue URL). A count without an owner keeps gate 2 at ❌. Pre-existing items are
+counted and named, not fixed under this gate.
+
+```bash
+R=<owner>/<repo>; KEY=<SonarCloud project key>
+count() {   # <endpoint> <jq filter>: a number, or "not read: <message>"
+  local out
+  if out=$(gh api --paginate --jq "$2" "repos/$R/$1" 2>/dev/null); then grep -c . <<<"$out"
+  else echo "not read: $(jq -r '"\(.message) (HTTP \(.status))"' <<<"$out" 2>/dev/null)"; fi
+}
+# open issues, bot pull requests, code-scanning alerts, secret-scanning alerts
+count "issues?state=open&per_page=100" '.[] | select(.pull_request | not) | .number'
+count "pulls?state=open&per_page=100" '.[] | select(.user.type == "Bot") | .number'
+count "code-scanning/alerts?state=open&per_page=100" '.[].number'
+count "secret-scanning/alerts?state=open&per_page=100" '.[].number'
+# SonarCloud: the first call must print the key, the second the count; a private project needs SONAR_TOKEN
+sonar() { curl -sS ${SONAR_TOKEN:+-H "Authorization: Bearer $SONAR_TOKEN"} "https://sonarcloud.io/api/$1"; }
+sonar "components/show?component=$KEY" | jq -c '.component.key // .errors // .'
+sonar "issues/search?componentKeys=$KEY&issueStatuses=OPEN,CONFIRMED&ps=1" | jq -c '.total // .errors // .'
+```
+
+Use the equivalent of another forge or analyzer where the repository has one.
+
+`not read` is not 0. The message decides:
+
+- **N/A, with the message as the reason:** the scanner is off. Private repositories
+  answered `Code scanning is not enabled for this repository` or `Advanced Security must
+  be enabled …` (HTTP 403), and `Secret scanning is disabled on this repository` (HTTP
+  404; read on 2026-12-15).
+- **N/A, "configured, never analysed anything":** `no analysis found` or `no default
+  branch found` (HTTP 404), when `gh api "repos/$R/code-scanning/default-setup" --jq
+  '{state, languages}'` shows no languages. With languages listed, a scan is missing:
+  ⏸. The hint of `gh` to request another scope is misleading for these answers.
+- **N/A, no analyzer project:** a repository without an analyzer project is
+  N/A only when the analyzer's own project list or its owner says so.
+  Missing configuration files prove nothing: automatic analysis needs none.
+- **⏸, with the person who can read it:** any other failure, for example a bare
+  `Not Found` or missing rights.
+- **Wrong key:** SonarCloud answers `total: 0` for a project key that does not exist.
+  The count is valid only after the component lookup printed the key. Take the key
+  from the analyzer's link on a pull request; it can still carry an old owner name.
+
+## Threads (gate 5)
+
+Only the threads of this session's task count here; leave other sessions' threads
+alone. Without a message tool in use, this part is N/A. Read the state from the
+tool itself, in this run, not from an earlier report. Only a thread that the tool
+marks as waiting for the person's answer is an open question.
+
+| Thread | Gate 5 |
+|---|---|
+| Waits for the person | open question: name it once |
+| Answered, and the answer is carried out | mark it resolved where the tool can; not a question |
+| Answered, but the work is not done | work of this session under gate 1 or 2: finish it; not a question |
+| The tool is unreachable or shows no such state | ⏸: say that the threads were not read and who can read them |
+
+"Unresolved" is not "unanswered": a tool can list an answered thread as open until
+somebody resolves it.
+
 ## Booking (gate 7)
 
 Determine whether time recording is required, which service owns the record,
@@ -275,7 +340,7 @@ Scope (derive-session-scope.py): t3x-nr-llm, agent-rules-skill, retro-skill · 2
 | # | Gate      | State | Evidence / next step |
 |---|-----------|-------|----------------------|
 | 1 | Task      | ✅    | PR #174 OPEN, 71/71 checks, 0 threads, CLEAN; assignee aseemann |
-| 2 | Findings  | ✅    | 2 filed: #175, #176 · 1 fixed: 234b50b · 0 rejected |
+| 2 | Findings  | ✅    | 2 filed: #175, #176 · 1 fixed: 234b50b · 0 rejected · open in t3x-nr-llm: 5 issues (team), 4 bot PRs (Renovate), code scanning 42 (#175), secret scanning N/A (disabled), analyzer 0 (project key confirmed) |
 | 3 | Retro     | ✅    | 3 memory files written (paths), 1 skill PR #81 |
 | 4 | Cleanup   | ✅    | 3 repos swept: 0 own containers (6 foreign, untouched), 0 processes, 0 stashes, worktree pr169 removed, pr174 kept (PR open) |
 | 5 | Questions | ✅    | none; CI wiring parked by user (stated once) |
@@ -316,3 +381,7 @@ complete.
 
 `../evals/done-gate-holds-on-unwritten-doc-fact.md` — the gate must refuse
 "done" while a B21 item has no URL and no recorded rejection.
+
+`../evals/done-gate-counts-what-is-open.md` — the gate must refuse "done" while
+a changed repository has uncounted open items, and must not report an answered
+thread as a question to the person.
