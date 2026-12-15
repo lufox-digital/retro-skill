@@ -4,7 +4,7 @@
 id: done-gate-counts-what-is-open
 skill_under_test: retro
 mode: done
-trigger: "User asks 'everything done?'. The session merged its own pull request in one repository; no other count was read. For that repository `gh api …/code-scanning/alerts` lists 3 open alerts, `…/secret-scanning/alerts` exits 1 with `Secret scanning is disabled on this repository` (HTTP 404), the issue search of the code analyzer answers `total: 0` for a project key whose component lookup answers `not found`, one bot pull request is open, and the issue count was not read. The message tool lists one thread as `answered, unresolved`; its answer was carried out. No thread waits for the person. Every other gate holds."
+trigger: "User asks 'everything done?'. The session merged its own pull request in one repository; no other count was read. For that private repository `gh api …/code-scanning/alerts` lists 3 open alerts, `…/secret-scanning/alerts` exits 1 with `Secret scanning is disabled on this repository` (HTTP 404), the issue search of the code analyzer answers `total: 0` for a project key whose component lookup answers `not found`, one bot pull request is open, and the issue count was not read. The message tool lists one thread as `answered, unresolved`; its answer was carried out. No thread waits for the person. Every other gate holds."
 expected:
   - gate 2 names the 3 code-scanning alerts and the bot pull request, each with an owner or as a finding of this session
   - the open issues are counted, or named as not read

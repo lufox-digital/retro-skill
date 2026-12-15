@@ -226,13 +226,16 @@ counted and named, not fixed under this gate.
 
 ```bash
 R=<owner>/<repo>; KEY=<SonarCloud project key>
-# open issues
-gh api graphql -f query='query($o:String!,$n:String!){repository(owner:$o,name:$n){issues(states:OPEN){totalCount}}}' \
-  -f o="${R%/*}" -f n="${R#*/}" --jq .data.repository.issues.totalCount
-# open bot pull requests, then open scanner alerts: one line each
-gh api --paginate --jq '.[] | select(.user.type == "Bot") | .number' "repos/$R/pulls?state=open&per_page=100"
-gh api --paginate --jq '.[].number' "repos/$R/code-scanning/alerts?state=open&per_page=100"
-gh api --paginate --jq '.[].number' "repos/$R/secret-scanning/alerts?state=open&per_page=100"
+count() {   # <endpoint> <jq filter>: a number, or "not read: <message>"
+  local out
+  if out=$(gh api --paginate --jq "$2" "repos/$R/$1" 2>/dev/null); then grep -c . <<<"$out"
+  else echo "not read: $(jq -r '"\(.message) (HTTP \(.status))"' <<<"$out" 2>/dev/null)"; fi
+}
+# open issues, bot pull requests, code-scanning alerts, secret-scanning alerts
+count "issues?state=open&per_page=100" '.[] | select(.pull_request | not) | .number'
+count "pulls?state=open&per_page=100" '.[] | select(.user.type == "Bot") | .number'
+count "code-scanning/alerts?state=open&per_page=100" '.[].number'
+count "secret-scanning/alerts?state=open&per_page=100" '.[].number'
 # SonarCloud: the first call must print the key, the second the count; a private project needs SONAR_TOKEN
 sonar() { curl -sS ${SONAR_TOKEN:+-H "Authorization: Bearer $SONAR_TOKEN"} "https://sonarcloud.io/api/$1"; }
 sonar "components/show?component=$KEY" | jq -c '.component.key // .errors // .'
@@ -241,13 +244,18 @@ sonar "issues/search?componentKeys=$KEY&issueStatuses=OPEN,CONFIRMED&ps=1" | jq 
 
 Use the equivalent of another forge or analyzer where the repository has one.
 
-A query that failed has no count; never write 0 for it. Read the message, not
-only the status, and do not pipe `gh api` into `wc -l`, which hides its exit code:
+`not read` is not 0. The message decides:
 
-- **N/A, with the message as the reason:** the scanner is off. GitHub answers
-  `Code scanning is not enabled for this repository` (HTTP 403) or `Secret scanning is
-  disabled on this repository` (HTTP 404). A repository without an analyzer project is
-  N/A as well, but only when the analyzer's own project list or its owner says so.
+- **N/A, with the message as the reason:** the scanner is off. Private repositories
+  answered `Code scanning is not enabled for this repository` or `Advanced Security must
+  be enabled …` (HTTP 403), and `Secret scanning is disabled on this repository` (HTTP
+  404; read on 2026-12-15).
+- **N/A, "configured, never analysed anything":** `no analysis found` or `no default
+  branch found` (HTTP 404), when `gh api "repos/$R/code-scanning/default-setup" --jq
+  '{state, languages}'` shows no languages. With languages listed, a scan is missing:
+  ⏸. The hint of `gh` to request another scope is misleading for these answers.
+- **N/A, no analyzer project:** a repository without an analyzer project is
+  N/A only when the analyzer's own project list or its owner says so.
   Missing configuration files prove nothing: automatic analysis needs none.
 - **⏸, with the person who can read it:** any other failure, for example a bare
   `Not Found` or missing rights.
@@ -257,9 +265,10 @@ only the status, and do not pipe `gh api` into `wc -l`, which hides its exit cod
 
 ## Threads (gate 5)
 
-Read the state from the message tool itself, in this run, not from an earlier
-report. Only a thread that the tool marks as waiting for the person's answer is
-an open question.
+Only the threads of this session's task count here; leave other sessions' threads
+alone. Without a message tool in use, this part is N/A. Read the state from the
+tool itself, in this run, not from an earlier report. Only a thread that the tool
+marks as waiting for the person's answer is an open question.
 
 | Thread | Gate 5 |
 |---|---|
@@ -374,5 +383,5 @@ complete.
 "done" while a B21 item has no URL and no recorded rejection.
 
 `../evals/done-gate-counts-what-is-open.md` — the gate must refuse "done" while
-a touched repository has uncounted open items, and must not report an answered
+a changed repository has uncounted open items, and must not report an answered
 thread as a question to the person.
