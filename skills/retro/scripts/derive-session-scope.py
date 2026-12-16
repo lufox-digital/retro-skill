@@ -185,7 +185,7 @@ HOSTNAME_RE = re.compile(r"--hostname[\s=](?P<host>[\w.-]+)")
 # every place where a command names a host.
 HOST_PREFIX_RE = re.compile(
     r"\b(?:GITLAB|GL)_HOST=[\"']?(?:https?://)?(?P<host>[\w.:-]+)[\"']?[ \t]+"
-    r"(?:\w+=\S*[ \t]+)*$"
+    r"(?:\w+=[^\s;&|]*[ \t]+)*$"
 )
 HOST_MENTION_RE = re.compile(
     r"(?:\b(?:GITLAB|GL)_HOST=|--hostname[\s=])[\"']?(?:https?://)?(?P<value>[^\s;&|\"']*)"

@@ -304,7 +304,8 @@ path's kind and number, or stays unresolved. A `glab api` write whose path holds
 the numeric project id and the MR or issue number is the exception:
 `collect-review-findings.py` asks GitLab for the project's path, and the write
 stays unresolved when that lookup fails or when the command names another host
-anywhere but at the write itself; a REST write on any other
+anywhere but at the write itself, or names it there as a variable or in a full
+URL; a REST write on any other
 endpoint (code scanning, workflow runs) does not count at all. Continued lines
 (`\` + newline) are one command. A write inside a heredoc or quoted text,
 `pr-merge.sh` included, is never attributed; a `$(…)` command substitution

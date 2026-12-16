@@ -3343,6 +3343,7 @@ class ProjectIdWriteTest(unittest.TestCase):
         # Another host named anywhere else: no host is asked.
         for command in (
             f"GITLAB_HOST={other} glab mr list; {write}",
+            f"GITLAB_HOST={other} ID=12; {write}",
             f"export GITLAB_HOST={other}; {write}",
             f"# export GITLAB_HOST={other}\n{write}",
             f"cat > x.sh <<'EOF'\nexport GITLAB_HOST={other}\nEOF\n{write}",
