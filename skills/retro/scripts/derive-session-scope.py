@@ -181,7 +181,9 @@ GLAB_API_ID_PATH_RE = re.compile(
 PR_ENDPOINT_RE = re.compile(r"/(?:pulls|issues|merge_requests)\b")
 HOSTNAME_RE = re.compile(r"--hostname[\s=](?P<host>[\w.-]+)")
 # glab reads its host from the environment too.
-HOST_ENV_RE = re.compile(r"\b(?:GITLAB|GL)_HOST=[\"']?(?P<host>[^\s;&|\"']*)")
+HOST_ENV_RE = re.compile(
+    r"(?P<export>\bexport\s+)?\b(?:GITLAB|GL)_HOST=[\"']?(?P<host>[^\s;&|\"']*)"
+)
 # A call the harness refused never ran: its result is the refusal. Bash marks
 # it `is_error` without the `Exit code N` a command that ran and failed gets.
 DENIED_PREFIX = "PreToolUse:"
@@ -1885,6 +1887,22 @@ def _review_thread_ids(command: str, write: re.Match, call: _Call) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+def _env_host(command: str, write: re.Match, call: _Call) -> str | None:
+    """The host an API write without `--hostname` goes to: the one the command
+    sets in the environment, else the default. None when the command does not
+    say clearly which host reaches the write. An id is valid on every
+    instance, so a guessed host would name an unrelated project."""
+    head = command[: write.start()]
+    hosts = set()
+    for m in HOST_ENV_RE.finditer(head):
+        if not m["export"] and re.search(r"[;&|\n]", head[m.end() :]):
+            return None  # set for an earlier command only, or not exported
+        hosts.add(m["host"])
+    if not hosts:
+        return call.host("glab")
+    return hosts.pop() if len(hosts) == 1 else None
+
+
 def _project_id_target(
     command: str, write: re.Match, call: _Call
 ) -> dict[str, Any] | None:
@@ -1897,10 +1915,8 @@ def _project_id_target(
     if not path:
         return None
     named = HOSTNAME_RE.search(plain)
-    host = named["host"] if named else call.host("glab")
-    # An id is valid on every instance, so a host set in the command must agree.
-    set_hosts = {m["host"] for m in HOST_ENV_RE.finditer(command[: write.end()])}
-    if not named and set_hosts - {host}:
+    host = named["host"] if named else _env_host(command, write, call)
+    if not host:
         return None
     return {
         "host": host,
