@@ -419,6 +419,8 @@ def _tool_use(
     name = TOOL_NAMES.get(name, name)
     inputs = payload if isinstance(payload, dict) else {}
     inputs = {INPUT_KEYS.get(key, key): value for key, value in inputs.items()}
+    if name == "Skill" and "skill" not in inputs and "id" in inputs:
+        inputs["skill"] = inputs.pop("id")
     if name in FILE_TOOLS and "file_path" not in inputs and "path" in inputs:
         inputs["file_path"] = inputs.pop("path")
     if "file_path" in inputs:
