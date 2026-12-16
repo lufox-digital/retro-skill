@@ -180,6 +180,8 @@ GLAB_API_ID_PATH_RE = re.compile(
 # a variable (`repos/$R/pulls/29`), a placeholder, a comment id, a create.
 PR_ENDPOINT_RE = re.compile(r"/(?:pulls|issues|merge_requests)\b")
 HOSTNAME_RE = re.compile(r"--hostname[\s=](?P<host>[\w.-]+)")
+# glab reads its host from the environment too.
+HOST_ENV_RE = re.compile(r"\b(?:GITLAB|GL)_HOST=[\"']?(?P<host>[^\s;&|\"']*)")
 # A call the harness refused never ran: its result is the refusal. Bash marks
 # it `is_error` without the `Exit code N` a command that ran and failed gets.
 DENIED_PREFIX = "PreToolUse:"
@@ -1895,8 +1897,13 @@ def _project_id_target(
     if not path:
         return None
     named = HOSTNAME_RE.search(plain)
+    host = named["host"] if named else call.host("glab")
+    # An id is valid on every instance, so a host set in the command must agree.
+    set_hosts = {m["host"] for m in HOST_ENV_RE.finditer(command[: write.end()])}
+    if not named and set_hosts - {host}:
+        return None
     return {
-        "host": named["host"] if named else call.host("glab"),
+        "host": host,
         "project_id": path["project"],
         "kind": path["kind"].lower(),
         "number": int(path["number"]),

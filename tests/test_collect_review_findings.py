@@ -3307,6 +3307,27 @@ class ProjectIdWriteTest(unittest.TestCase):
         self.assertEqual((urls, left, asked), ([], [other], []))
         self.assertIn("is not a --gitlab-host", failures[0]["reason"])
 
+    def test_a_host_set_in_the_command_must_be_the_one_asked(self):
+        # The id 1234 names another project on every other instance.
+        write = self.NOTE.split("; ", 1)[1]
+        for prefix in (
+            "GITLAB_HOST=gitlab.elsewhere.example ",
+            "export GITLAB_HOST='gitlab.elsewhere.example'; ",
+            'GITLAB_HOST="$OTHER" ',
+            "GL_HOST=gitlab.elsewhere.example ",
+        ):
+            with self.subTest(prefix=prefix):
+                command = prefix + write
+                urls, left, _, asked = self._resolve(
+                    [({"command": command}, self.ANSWER)]
+                )
+                self.assertEqual((urls, left, asked), ([], [command], []))
+        # `--hostname` wins over the environment.
+        option = self.NOTE.replace("gitlab.example'", "gitlab.elsewhere.example'")
+        option = option.replace("glab api", "glab api --hostname gitlab.example")
+        urls, left, _, _ = self._resolve([({"command": option}, self.ANSWER)])
+        self.assertEqual((urls, left), ([(self.MR, "acted")], []))
+
     def test_another_unknown_write_in_the_call_stays_unresolved(self):
         mixed = "gh pr comment --body done; " + self.NOTE
         urls, left, _, _ = self._resolve([({"command": mixed}, self.ANSWER)])
