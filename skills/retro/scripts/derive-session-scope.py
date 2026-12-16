@@ -170,6 +170,12 @@ GLAB_API_PATH_RE = re.compile(
     r"(?P<number>\d+)\b",
     re.IGNORECASE,
 )
+# GitLab also takes the numeric project id. It names the project only to the
+# forge, so the caller has to ask for the path.
+GLAB_API_ID_PATH_RE = re.compile(
+    r"\bprojects/(?P<project>\d+)/(?P<kind>merge_requests|issues)/(?P<number>\d+)\b",
+    re.IGNORECASE,
+)
 # A REST path about a PR, MR or issue that the literal patterns cannot read —
 # a variable (`repos/$R/pulls/29`), a placeholder, a comment id, a create.
 PR_ENDPOINT_RE = re.compile(r"/(?:pulls|issues|merge_requests)\b")
@@ -1877,6 +1883,26 @@ def _review_thread_ids(command: str, write: re.Match, call: _Call) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+def _project_id_target(
+    command: str, write: re.Match, call: _Call
+) -> dict[str, Any] | None:
+    """What a successful `glab api` write on `projects/<numeric id>/…` names:
+    host, project id, kind and number. None for any other write."""
+    if write.groupdict().get("verb") or write["cli"] != "glab" or call.failed:
+        return None
+    plain = _unquoted(_segment(command, write))
+    path = GLAB_API_ID_PATH_RE.search(plain)
+    if not path:
+        return None
+    named = HOSTNAME_RE.search(plain)
+    return {
+        "host": named["host"] if named else call.host("glab"),
+        "project_id": path["project"],
+        "kind": path["kind"].lower(),
+        "number": int(path["number"]),
+    }
+
+
 # The options a sole shell program may carry: `-c` with `-l` or `-x`. `-x`
 # only traces. `-l` reads the login profile first, a plain `bash -c` reads
 # `$BASH_ENV` and `zsh -c` reads `~/.zshenv`; a startup file that changes
@@ -1973,7 +1999,7 @@ def _forge_write_artefacts(
     gitlab_host: str,
     failed: bool = False,
     folded: bool = False,
-) -> tuple[list[dict[str, Any]], bool, list[str]]:
+) -> tuple[list[dict[str, Any]], bool, list[str], list[dict[str, Any]]]:
     """What a command's forge writes wrote to, as their output names it.
 
     Each write is matched with the report lines its output carries: its own
@@ -1984,9 +2010,12 @@ def _forge_write_artefacts(
     The third value lists the review-thread node ids of GraphQL thread
     mutations whose target is otherwise unknown. Such a write does not make
     the call unresolved by itself; the caller reports the call as unresolved
-    until the forge has named each thread's pull request."""
+    until the forge has named each thread's pull request.
+
+    The fourth value does the same for GitLab REST writes that name their
+    project only by its numeric id (`_project_id_target`)."""
     if refused(result, failed):
-        return [], False, []
+        return [], False, [], []
     # `folded` is passed in for a sole shell program: its text was folded
     # with the call around it, so folding it again finds nothing.
     folded = folded or _joined(command) != command
@@ -2000,6 +2029,7 @@ def _forge_write_artefacts(
     wrapper = _wrapper_targets(command, result)
     found: list[dict[str, Any]] = list(wrapper or [])
     threads: list[str] = []
+    by_id: list[dict[str, Any]] = []
     unresolved = wrapper is None
     about_prs = bool(wrapper) or wrapper is None  # a write concerning a PR, MR or issue
     # A call in list form (`["gh", "pr", …]`) only occurs inside a script.
@@ -2021,6 +2051,8 @@ def _forge_write_artefacts(
         about_prs = about_prs or targets != []
         if targets is None and (ids := _review_thread_ids(command, write, call)):
             threads += ids
+        elif targets is None and (numeric := _project_id_target(command, write, call)):
+            by_id.append(numeric)
         elif targets is None:
             unresolved = True
         else:
@@ -2038,7 +2070,7 @@ def _forge_write_artefacts(
         unresolved = True
     if about_prs and not unresolved:
         unresolved = _unclaimed(result, found, text_writes)
-    return found, unresolved, list(dict.fromkeys(threads))
+    return found, unresolved, list(dict.fromkeys(threads)), by_id
 
 
 def command_reference_candidates(
@@ -2147,6 +2179,7 @@ class _ArtefactScan:
         self.tickets: set[str] = set()
         self.unresolved: list[str] = []
         self.review_thread_writes: list[dict[str, Any]] = []
+        self.project_id_writes: list[dict[str, Any]] = []
 
     def keep(self, found: list[dict[str, Any]]) -> None:
         for item in found:
@@ -2180,11 +2213,11 @@ class _ArtefactScan:
         result = _result_text(block)
         command = payload.get("command")
         if isinstance(command, str):
-            found, lost, threads = _forge_write_artefacts(
+            found, lost, threads, by_id = _forge_write_artefacts(
                 command, result, self.gitlab_host, bool(block.get("is_error"))
             )
             self.keep(found)
-            if lost or threads:
+            if lost or threads or by_id:
                 self.unresolved.append(squeeze(command, 200))
             if threads:
                 # The full command is read here; the squeezed one above may
@@ -2193,7 +2226,15 @@ class _ArtefactScan:
                     {
                         "command": self.unresolved[-1],
                         "thread_ids": threads,
-                        "only_review_threads": not lost,
+                        "only_review_threads": not lost and not by_id,
+                    }
+                )
+            if by_id:
+                self.project_id_writes.append(
+                    {
+                        "command": self.unresolved[-1],
+                        "targets": by_id,
+                        "only_project_ids": not lost and not threads,
                     }
                 )
             self.http_writes(command, result, bool(block.get("is_error")))
@@ -2307,6 +2348,7 @@ def collect_artefacts(
         # unresolved (`only_review_threads`). collect-review-findings.py asks
         # the forge which pull request each thread belongs to.
         "review_thread_writes": scan.review_thread_writes,
+        "project_id_writes": scan.project_id_writes,
         "events_before_scan_since": before,
     }
 
@@ -2373,6 +2415,7 @@ def scan_transcripts(
         "reference_candidates": [],
         "unresolved_forge_commands": [],
         "review_thread_writes": [],
+        "project_id_writes": [],
         "transcripts_read": [],
         "transcripts_before_scan_since": [],
         "events_before_scan_since": 0,
@@ -2392,6 +2435,7 @@ def scan_transcripts(
         merged["reference_candidates"] += data["reference_candidates"]
         merged["unresolved_forge_commands"] += data["unresolved_forge_commands"]
         merged["review_thread_writes"] += data["review_thread_writes"]
+        merged["project_id_writes"] += data["project_id_writes"]
     merged["tickets"] = sorted(merged["tickets"])
     merged["artefacts"] = sorted(
         by_url.values(), key=lambda a: (-ORIGIN_RANK[a["origin"]], a["url"])
