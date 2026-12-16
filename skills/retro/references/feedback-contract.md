@@ -154,11 +154,10 @@ create printed its URL; a create whose output was discarded or that reported
 a failure is. A write on a GitLab project's numeric id stays on the list
 when the lookup of its path fails; `project_id_lookup_failures` holds the
 reason. It also stays, without a lookup, when the command names a host other
-than the default anywhere but at the write itself, or names it there as a
-variable or in a full URL. A write that names no host is read as a write to
-the default host. This is wrong when the session had no `GITLAB_HOST` and ran
-in a repository of another instance, because `glab` then uses the host of the
-git remote. The list also holds every outward HTTP write through `curl`
+than the default anywhere, or a host in a variable. A write that names no host
+is read as a write to the default host. This is wrong when the session had no
+`GITLAB_HOST` and ran in a repository of another instance, because `glab` then
+uses the host of the git remote. The list also holds every outward HTTP write through `curl`
 (`-X POST|PUT|PATCH|DELETE`, or a body or upload without `-G`) to a host other
 than loopback, as `curl -X <METHOD> <URL>` with query string and userinfo
 dropped: such a write may have created a ticket or a comment in a tracker the

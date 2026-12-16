@@ -173,20 +173,15 @@ GLAB_API_PATH_RE = re.compile(
 # GitLab also takes the numeric project id. It names the project only to the
 # forge, so the caller has to ask for the path.
 GLAB_API_ID_PATH_RE = re.compile(
-    r"\bprojects/(?P<project>\d+)/(?P<kind>merge_requests|issues)/(?P<number>\d+)\b",
+    r"\bprojects/(?P<project>\d+)/(?P<kind>merge_requests|issues)/(?P<number>\d+)(?![\w$])",
     re.IGNORECASE,
 )
 # A REST path about a PR, MR or issue that the literal patterns cannot read —
 # a variable (`repos/$R/pulls/29`), a placeholder, a comment id, a create.
 PR_ENDPOINT_RE = re.compile(r"/(?:pulls|issues|merge_requests)\b")
 HOSTNAME_RE = re.compile(r"--hostname[\s=](?P<host>[\w.-]+)")
-# glab reads its host from the environment too, or from a full URL as endpoint.
-# The first pattern is an assignment directly before the call, the second one
-# every place where a command names a host.
-HOST_PREFIX_RE = re.compile(
-    r"\b(?:GITLAB|GL)_HOST=[\"']?(?:https?://)?(?P<host>[\w.:-]+)[\"']?[ \t]+"
-    r"(?:\w+=[^\s;&|]*[ \t]+)*$"
-)
+# Every place where a command names the host of a glab call: the environment,
+# the option, or a full URL as endpoint.
 HOST_MENTION_RE = re.compile(
     r"(?:\b(?:GITLAB|GL)_HOST=|--hostname[\s=])[\"']?(?:https?://)?(?P<value>[^\s;&|\"']*)"
     r"|https?://(?P<url>[^/\s]+)/api/v4/projects/"
@@ -1894,22 +1889,12 @@ def _review_thread_ids(command: str, write: re.Match, call: _Call) -> list[str]:
     return list(dict.fromkeys(found))
 
 
-def _id_write_host(command: str, write: re.Match, call: _Call) -> str | None:
-    """The host an API write on a numeric project id goes to: the one named at
-    the call itself, else the default. An id is valid on every instance, so a
-    guessed host would name an unrelated project. A command that names another
-    host anywhere else, even in an `export` that does reach the write, gives
-    None: telling that apart from a comment or a closed subshell would take a
-    shell."""
-    named = HOSTNAME_RE.search(_unquoted(_segment(command, write)))
-    named = named or HOST_PREFIX_RE.search(command[: write.start()])
-    if named:
-        return named["host"]
-    default = call.host("glab")
+def _names_other_host(command: str, default: str) -> bool:
+    """Whether a command names a GitLab host other than the default anywhere.
+    A numeric id is valid on every instance, and telling which host reaches a
+    write would take a shell, so such a write stays unresolved."""
     mentions = HOST_MENTION_RE.finditer(command)
-    if any((m["value"] or m["url"]) != default for m in mentions):
-        return None
-    return default
+    return any((m["value"] or m["url"]) != default for m in mentions)
 
 
 def _project_id_target(
@@ -1923,8 +1908,8 @@ def _project_id_target(
     path = GLAB_API_ID_PATH_RE.search(plain)
     if not path:
         return None
-    host = _id_write_host(command, write, call)
-    if not host:
+    host = call.host("glab")
+    if _names_other_host(command, host):
         return None
     return {
         "host": host,
@@ -2044,7 +2029,8 @@ def _forge_write_artefacts(
     until the forge has named each thread's pull request.
 
     The fourth value does the same for GitLab REST writes that name their
-    project only by its numeric id (`_project_id_target`)."""
+    project only by its numeric id (`_project_id_target`). A call that holds
+    both kinds stays unresolved."""
     if refused(result, failed):
         return [], False, [], []
     # `folded` is passed in for a sole shell program: its text was folded

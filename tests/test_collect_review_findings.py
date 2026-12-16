@@ -3299,68 +3299,57 @@ class ProjectIdWriteTest(unittest.TestCase):
         text = crf._unresolved_lines(left, {self.NOTE: "project id lookup failed: x"})
         self.assertTrue(text[0].endswith(" — project id lookup failed: x"))
 
-    def test_a_host_not_named_is_never_asked(self):
-        other = self.NOTE.replace(
-            "glab api", "glab api --hostname gitlab.elsewhere.example"
+    def test_a_host_that_is_not_allowed_is_never_asked(self):
+        urls, left, failures, asked = self._resolve(
+            [({"command": self.NOTE}, self.ANSWER)], hosts=("gitlab.elsewhere.example",)
         )
-        urls, left, failures, asked = self._resolve([({"command": other}, self.ANSWER)])
-        self.assertEqual((urls, left, asked), ([], [other], []))
+        self.assertEqual((urls, left, asked), ([], [self.NOTE], []))
         self.assertIn("is not a --gitlab-host", failures[0]["reason"])
 
-    def test_a_host_set_in_the_command_must_be_the_one_asked(self):
+    def test_a_command_that_names_another_host_stays_unresolved(self):
         # The id 1234 names another project on every other instance.
         write = self.NOTE.split("; ", 1)[1]
         other = "gitlab.elsewhere.example"
-        for prefix in (
-            f"GITLAB_HOST={other} ",
-            f"export GITLAB_HOST='{other}'; ",
-            'GITLAB_HOST="$OTHER" ',
-            f"GL_HOST={other} ",
-        ):
-            with self.subTest(prefix=prefix):
-                command = prefix + write
-                urls, left, _, asked = self._resolve(
-                    [({"command": command}, self.ANSWER)]
-                )
-                self.assertEqual((urls, left, asked), ([], [command], []))
-        # A second `--gitlab-host` is asked itself, not the default host.
-        _, left, _, asked = self._resolve(
-            [({"command": f"GITLAB_HOST={other} {write}"}, self.ANSWER)],
-            hosts=(self.HOST, other),
-        )
-        self.assertEqual((left, asked[0][-1]), ([], other))
-        # The assignment at the call wins over every other one.
-        for prefix in (
-            f"export GITLAB_HOST={self.HOST}; GITLAB_HOST={other} ",
-            f"GITLAB_HOST={self.HOST} glab mr view 3; GITLAB_HOST={other} A=1 ",
-        ):
-            with self.subTest(prefix=prefix):
-                _, left, _, asked = self._resolve(
-                    [({"command": prefix + write}, self.ANSWER)],
-                    hosts=(self.HOST, other),
-                )
-                self.assertEqual((left, asked[0][-1]), ([], other))
-        # Another host named anywhere else: no host is asked.
         for command in (
+            f"GITLAB_HOST={other} {write}",
+            f"GL_HOST={other} {write}",
+            f"GITLAB_HOST={self.HOST} GITLAB_HOST={other} {write}",
             f"GITLAB_HOST={other} glab mr list; {write}",
-            f"GITLAB_HOST={other} ID=12; {write}",
-            f"export GITLAB_HOST={other}; {write}",
+            f"export GITLAB_HOST='{other}'; {write}",
             f"# export GITLAB_HOST={other}\n{write}",
-            f"cat > x.sh <<'EOF'\nexport GITLAB_HOST={other}\nEOF\n{write}",
-            write.replace("glab api", 'glab api --hostname "$H"'),
+            f'GITLAB_HOST="$OTHER" {write}',
+            f'GITLAB_HOST="{self.HOST}$X" {write}',
+            write.replace("glab api", f"glab api --hostname {other}"),
+            write.replace("glab api", f'glab api --hostname "{self.HOST}${{X}}"'),
             write.replace("'projects", f"'https://{other}/api/v4/projects"),
         ):
             with self.subTest(command=command):
-                _, left, _, asked = self._resolve(
+                urls, left, _, asked = self._resolve(
                     [({"command": command}, self.ANSWER)], hosts=(self.HOST, other)
                 )
                 # The list prints a command on one line.
-                self.assertEqual((left, asked), ([" ".join(command.split())], []))
-        # `--hostname` wins over the environment.
-        option = self.NOTE.replace("gitlab.example'", "gitlab.elsewhere.example'")
-        option = option.replace("glab api", "glab api --hostname gitlab.example")
-        urls, left, _, _ = self._resolve([({"command": option}, self.ANSWER)])
-        self.assertEqual((urls, left), ([(self.MR, "acted")], []))
+                self.assertEqual(
+                    (urls, left, asked), ([], [" ".join(command.split())], [])
+                )
+
+    def test_a_command_that_names_the_default_host_resolves(self):
+        write = self.NOTE.split("; ", 1)[1]
+        for command in (
+            write,
+            f"GITLAB_HOST={self.HOST} A=1 {write}",
+            f'export GL_HOST="https://{self.HOST}"; {write}',
+            write.replace("glab api", f"glab api --hostname={self.HOST}"),
+            write.replace("'projects", f"'https://{self.HOST}/api/v4/projects"),
+        ):
+            with self.subTest(command=command):
+                urls, left, _, _ = self._resolve([({"command": command}, self.ANSWER)])
+                self.assertEqual((urls, left), ([(self.MR, "acted")], []))
+
+    def test_a_number_that_continues_in_a_variable_stays_unresolved(self):
+        command = self.NOTE.replace("'projects", '"projects')
+        command = command.replace("14/notes'", '14${X}/notes"')
+        _, left, _, asked = self._resolve([({"command": command}, self.ANSWER)])
+        self.assertEqual((left, asked), ([command], []))
 
     def test_another_unknown_write_in_the_call_stays_unresolved(self):
         mixed = "gh pr comment --body done; " + self.NOTE
