@@ -3329,17 +3329,32 @@ class ProjectIdWriteTest(unittest.TestCase):
             hosts=(self.HOST, other),
         )
         self.assertEqual((left, asked[0][-1]), ([], other))
-        # Two hosts, or one set for an earlier command: neither is asked.
+        # The assignment at the call wins over every other one.
         for prefix in (
             f"export GITLAB_HOST={self.HOST}; GITLAB_HOST={other} ",
-            f"GITLAB_HOST={other} glab mr list; ",
+            f"GITLAB_HOST={self.HOST} glab mr view 3; GITLAB_HOST={other} A=1 ",
         ):
             with self.subTest(prefix=prefix):
-                command = prefix + write
+                _, left, _, asked = self._resolve(
+                    [({"command": prefix + write}, self.ANSWER)],
+                    hosts=(self.HOST, other),
+                )
+                self.assertEqual((left, asked[0][-1]), ([], other))
+        # Another host named anywhere else: no host is asked.
+        for command in (
+            f"GITLAB_HOST={other} glab mr list; {write}",
+            f"export GITLAB_HOST={other}; {write}",
+            f"# export GITLAB_HOST={other}\n{write}",
+            f"cat > x.sh <<'EOF'\nexport GITLAB_HOST={other}\nEOF\n{write}",
+            write.replace("glab api", 'glab api --hostname "$H"'),
+            write.replace("'projects", f"'https://{other}/api/v4/projects"),
+        ):
+            with self.subTest(command=command):
                 _, left, _, asked = self._resolve(
                     [({"command": command}, self.ANSWER)], hosts=(self.HOST, other)
                 )
-                self.assertEqual((left, asked), ([command], []))
+                # The list prints a command on one line.
+                self.assertEqual((left, asked), ([" ".join(command.split())], []))
         # `--hostname` wins over the environment.
         option = self.NOTE.replace("gitlab.example'", "gitlab.elsewhere.example'")
         option = option.replace("glab api", "glab api --hostname gitlab.example")

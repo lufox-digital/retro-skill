@@ -180,9 +180,16 @@ GLAB_API_ID_PATH_RE = re.compile(
 # a variable (`repos/$R/pulls/29`), a placeholder, a comment id, a create.
 PR_ENDPOINT_RE = re.compile(r"/(?:pulls|issues|merge_requests)\b")
 HOSTNAME_RE = re.compile(r"--hostname[\s=](?P<host>[\w.-]+)")
-# glab reads its host from the environment too.
-HOST_ENV_RE = re.compile(
-    r"(?P<export>\bexport\s+)?\b(?:GITLAB|GL)_HOST=[\"']?(?P<host>[^\s;&|\"']*)"
+# glab reads its host from the environment too, or from a full URL as endpoint.
+# The first pattern is an assignment directly before the call, the second one
+# every place where a command names a host.
+HOST_PREFIX_RE = re.compile(
+    r"\b(?:GITLAB|GL)_HOST=[\"']?(?:https?://)?(?P<host>[\w.:-]+)[\"']?[ \t]+"
+    r"(?:\w+=\S*[ \t]+)*$"
+)
+HOST_MENTION_RE = re.compile(
+    r"(?:\b(?:GITLAB|GL)_HOST=|--hostname[\s=])[\"']?(?:https?://)?(?P<value>[^\s;&|\"']*)"
+    r"|https?://(?P<url>[^/\s]+)/api/v4/projects/"
 )
 # A call the harness refused never ran: its result is the refusal. Bash marks
 # it `is_error` without the `Exit code N` a command that ran and failed gets.
@@ -1887,20 +1894,22 @@ def _review_thread_ids(command: str, write: re.Match, call: _Call) -> list[str]:
     return list(dict.fromkeys(found))
 
 
-def _env_host(command: str, write: re.Match, call: _Call) -> str | None:
-    """The host an API write without `--hostname` goes to: the one the command
-    sets in the environment, else the default. None when the command does not
-    say clearly which host reaches the write. An id is valid on every
-    instance, so a guessed host would name an unrelated project."""
-    head = command[: write.start()]
-    hosts = set()
-    for m in HOST_ENV_RE.finditer(head):
-        if not m["export"] and re.search(r"[;&|\n]", head[m.end() :]):
-            return None  # set for an earlier command only, or not exported
-        hosts.add(m["host"])
-    if not hosts:
-        return call.host("glab")
-    return hosts.pop() if len(hosts) == 1 else None
+def _id_write_host(command: str, write: re.Match, call: _Call) -> str | None:
+    """The host an API write on a numeric project id goes to: the one named at
+    the call itself, else the default. An id is valid on every instance, so a
+    guessed host would name an unrelated project. A command that names another
+    host anywhere else, even in an `export` that does reach the write, gives
+    None: telling that apart from a comment or a closed subshell would take a
+    shell."""
+    named = HOSTNAME_RE.search(_unquoted(_segment(command, write)))
+    named = named or HOST_PREFIX_RE.search(command[: write.start()])
+    if named:
+        return named["host"]
+    default = call.host("glab")
+    mentions = HOST_MENTION_RE.finditer(command)
+    if any((m["value"] or m["url"]) != default for m in mentions):
+        return None
+    return default
 
 
 def _project_id_target(
@@ -1914,8 +1923,7 @@ def _project_id_target(
     path = GLAB_API_ID_PATH_RE.search(plain)
     if not path:
         return None
-    named = HOSTNAME_RE.search(plain)
-    host = named["host"] if named else _env_host(command, write, call)
+    host = _id_write_host(command, write, call)
     if not host:
         return None
     return {
