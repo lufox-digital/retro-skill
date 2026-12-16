@@ -73,6 +73,12 @@ A lookup that fails (rate limit, unknown id) leaves the write in
 `unresolved_forge_commands`, with the reason in
 `review_thread_lookup_failures` and on its `UNRESOLVED` line.
 
+A `glab api` write on `projects/<numeric id>/merge_requests/<n>/…` names its
+project only by id. GitLab is asked for the project's path, on the same hosts
+as every other GitLab read, and the MR or issue is read with origin `acted`. A
+lookup that fails leaves the write in `unresolved_forge_commands`, with the
+reason in `project_id_lookup_failures` and on its `UNRESOLVED` line.
+
 A subagent keeps its own transcript, `<session id>/subagents/agent-*.jsonl`
 beside `<session id>.jsonl` (a Workflow's agents in `subagents/workflows/wf_*/`).
 When `--transcript-file` is named by its session UUID, every one below that
@@ -1336,6 +1342,64 @@ def resolve_review_thread_writes(
     return items, remaining, failures, {i: a["url"] for i, a in resolved.items()}
 
 
+def _project_path(
+    host: str, project_id: str, run: Runner, gitlab_hosts: tuple[str, ...]
+) -> tuple[str, str]:
+    """A numeric GitLab project id's path and "", or "" and why it is not known."""
+    if host not in gitlab_hosts:
+        # glab would send its token there, see _read_gitlab.
+        return "", f"{host} is not a --gitlab-host"
+    try:
+        command = ["glab", "api", f"projects/{project_id}", "--hostname", host]
+        path = _require_dict(run(command), "glab api").get("path_with_namespace")
+    except Exception as exc:  # noqa: BLE001 - a lookup failure is a reason, not a crash
+        return "", f"{type(exc).__name__}: {exc}"
+    if not isinstance(path, str) or not path:
+        return "", "the answer names no project path"
+    return path, ""
+
+
+def resolve_project_id_writes(
+    writes: list[dict[str, Any]],
+    unresolved: list[str],
+    run: Runner,
+    gitlab_hosts: tuple[str, ...],
+) -> tuple[list[dict[str, Any]], list[str], list[dict[str, Any]]]:
+    """Turn GitLab writes that name their project by numeric id into the MRs
+    and issues they wrote to, as `resolve_review_thread_writes` does for
+    review threads: artefacts with origin `acted`, the unresolved commands that
+    remain, and one entry per write whose lookup failed. Each project is asked
+    for once."""
+    wanted = dict.fromkeys(
+        (t["host"], t["project_id"]) for w in writes for t in w["targets"]
+    )
+    paths = {key: _project_path(*key, run, gitlab_hosts) for key in wanted}
+    items: dict[str, dict[str, Any]] = {}
+    remaining, failures = list(unresolved), []
+    for write in writes:
+        reasons = {}
+        for target in write["targets"]:
+            path, reason = paths[target["host"], target["project_id"]]
+            if reason:
+                reasons[target["project_id"]] = reason
+                continue
+            item = scope.artefact(
+                target["host"], path, target["kind"], target["number"]
+            )
+            items[item["url"]] = dict(item, origin="acted")
+        if reasons:
+            failures.append(
+                {
+                    "command": write["command"],
+                    "project_ids": list(reasons),
+                    "reason": "; ".join(f"{i}: {r}" for i, r in reasons.items()),
+                }
+            )
+        elif write["only_project_ids"] and write["command"] in remaining:
+            remaining.remove(write["command"])
+    return list(items.values()), remaining, failures
+
+
 def items_from_scope(
     data: dict[str, Any], include_mentioned: bool
 ) -> list[dict[str, Any]]:
@@ -1446,8 +1510,12 @@ def _tally(result: dict[str, Any], mentioned_skipped: int) -> list[str]:
     return lines + _unresolved_lines(
         result.get("unresolved_forge_commands") or [],
         {
-            f["command"]: f["reason"]
-            for f in result.get("review_thread_lookup_failures") or []
+            f["command"]: f"{what} lookup failed: {oneline(f['reason'])}"
+            for what, key in (
+                ("review thread", "review_thread_lookup_failures"),
+                ("project id", "project_id_lookup_failures"),
+            )
+            for f in result.get(key) or []
         },
     )
 
@@ -1461,16 +1529,12 @@ def _unresolved_lines(
 ) -> list[str]:
     """Forge writes whose target no transcript read names: unknown, never
     "nothing written". Each is a command to read before the retro is complete.
-    A review-thread write whose lookup failed says why."""
+    A write whose review-thread or project-id lookup failed says why."""
     reasons = reasons or {}
     lines = [
         "UNRESOLVED "
         + " ".join(c.split())[:160]
-        + (
-            f" — review thread lookup failed: {oneline(reasons[c])}"
-            if c in reasons
-            else ""
-        )
+        + (f" — {reasons[c]}" if c in reasons else "")
         for c in commands[:TEXT_UNRESOLVED_LIMIT]
     ]
     if len(commands) > TEXT_UNRESOLVED_LIMIT:
@@ -1550,8 +1614,8 @@ def gitlab_hosts_from(named: list[str], env: str | None) -> tuple[str, ...]:
 def with_thread_prs(
     artefacts: list[dict[str, Any]], prs: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
-    """The transcript's artefacts plus the PRs its review-thread writes wrote
-    to. A PR the transcript only mentioned becomes `acted`; one it already
+    """The transcript's artefacts plus the PRs its review-thread writes and
+    the MRs its project-id writes wrote to. A PR the transcript only mentioned becomes `acted`; one it already
     attributes keeps its origin."""
     acted = {p["url"] for p in prs}
     merged = [
@@ -1578,12 +1642,16 @@ def _scan_skipped(data: dict[str, Any], cutoff: datetime | None) -> dict[str, An
 
 
 def _items_from_args(
-    args, gitlab_host: str, listed: list[dict[str, Any]], run: Runner = default_runner
+    args,
+    gitlab_hosts: tuple[str, ...],
+    listed: list[dict[str, Any]],
+    run: Runner = default_runner,
 ):
     """The artefacts to read, how many mentioned ones were skipped, the
     transcript's start, the forge writes whose target no transcript names,
     what the review-thread lookup found (`review_threads`) and could not
-    (`review_thread_lookup_failures`), and the transcripts read: the given
+    (`review_thread_lookup_failures`), which numeric project ids could not be
+    looked up (`project_id_lookup_failures`), and the transcripts read: the given
     one and its subagents' (`scope.session_transcripts`), minus those
     `--scan-since` skipped, and what it skipped (empty without it).
     A listed PR the transcript already names keeps the transcript's origin.
@@ -1593,6 +1661,7 @@ def _items_from_args(
     threads: dict[str, Any] = {
         "review_threads": {},
         "review_thread_lookup_failures": [],
+        "project_id_lookup_failures": [],
     }
     transcripts: list[Path] = []
     skipped: dict[str, Any] = {}
@@ -1610,15 +1679,22 @@ def _items_from_args(
         if not args.transcript_file.is_file():
             raise ValueError(f"no such transcript: {args.transcript_file}")
         data = scope.scan_transcripts(
-            scope.session_transcripts(args.transcript_file), gitlab_host, cutoff
+            scope.session_transcripts(args.transcript_file), gitlab_hosts[0], cutoff
         )
         transcripts = data["transcripts_read"]
         skipped = _scan_skipped(data, cutoff)
         prs, unresolved, failures, urls = resolve_review_thread_writes(
             data["review_thread_writes"], data["unresolved_forge_commands"], run
         )
-        threads = {"review_threads": urls, "review_thread_lookup_failures": failures}
-        data = dict(data, artefacts=with_thread_prs(data["artefacts"], prs))
+        mrs, unresolved, id_failures = resolve_project_id_writes(
+            data["project_id_writes"], unresolved, run, gitlab_hosts
+        )
+        threads = {
+            "review_threads": urls,
+            "review_thread_lookup_failures": failures,
+            "project_id_lookup_failures": id_failures,
+        }
+        data = dict(data, artefacts=with_thread_prs(data["artefacts"], prs + mrs))
         items = items_from_scope(data, args.include_mentioned)
         if not args.include_mentioned:
             mentioned_skipped = sum(
@@ -1715,7 +1791,7 @@ def main(argv: list[str]) -> int:
             threads,
             transcripts,
             skipped,
-        ) = _items_from_args(args, gitlab_hosts[0], listed)
+        ) = _items_from_args(args, gitlab_hosts, listed)
     except ValueError as exc:
         # The message quotes the rejected input: a --pr-list line or a
         # --feedback-file URL, which can carry a token in its query string.
@@ -1732,7 +1808,7 @@ def main(argv: list[str]) -> int:
     )
     result["unresolved_forge_commands"] = unresolved
     # Review threads named only by node id: the PR each one resolved to, and
-    # why a lookup failed. A failed write stays in unresolved_forge_commands.
+    # why a lookup of a thread or of a numeric project id failed. A failed write stays in unresolved_forge_commands.
     result.update(_masked_text(threads))
     # The population the artefact list was derived from, so a reader can tell
     # "no PRs" from "the transcripts that held them were not read".

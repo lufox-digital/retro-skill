@@ -72,14 +72,14 @@ class PrMergeWrapperRuns(unittest.TestCase):
                 self.assertTrue(_unresolved(command))
 
     def test_run_with_report_names_the_pr(self):
-        found, unresolved, _ = dss._forge_write_artefacts(
+        found, unresolved, *_ = dss._forge_write_artefacts(
             RUNS[1], "pr-merge: o/r#5 merged (merge commit abc1234)\n", "gitlab.example"
         )
         self.assertFalse(unresolved)
         self.assertEqual([a["url"] for a in found], ["https://github.com/o/r/pull/5"])
 
     def test_option_inside_a_substitution_does_not_count(self):
-        found, unresolved, _ = dss._forge_write_artefacts(
+        found, unresolved, *_ = dss._forge_write_artefacts(
             "/x/pr-merge.sh -R o/r 5 $(echo --version)",
             "pr-merge: o/r#5 merged (merge commit abc1234)\n",
             "gitlab.example",

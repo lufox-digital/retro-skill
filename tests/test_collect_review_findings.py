@@ -3222,6 +3222,146 @@ class ReviewThreadWriteTest(unittest.TestCase):
         )
 
 
+class ProjectIdWriteTest(unittest.TestCase):
+    """A GitLab REST write that names its project by numeric id."""
+
+    HOST = "gitlab.example"
+    # The shape of 15 own-review notes one session posted.
+    NOTE = (
+        "export GITLAB_HOST='gitlab.example'; glab api -X POST"
+        " 'projects/1234/merge_requests/14/notes' -F body=@'/tmp/own.md'"
+    )
+    ANSWER = '{"id":1,"body":"Own review of 1a2b3c4","noteable_iid":14}'
+    MR = "https://gitlab.example/group/sub/app/-/merge_requests/14"
+
+    def _resolve(self, calls, *, hosts=(HOST,), run=None):
+        data = dss.collect_artefacts(_transcript(calls), self.HOST)
+        asked = []
+
+        def answer(command):
+            asked.append(command)
+            return {"path_with_namespace": "group/sub/app"}
+
+        items, left, failures = crf.resolve_project_id_writes(
+            data["project_id_writes"],
+            data["unresolved_forge_commands"],
+            run or answer,
+            hosts,
+        )
+        return [(i["url"], i["origin"]) for i in items], left, failures, asked
+
+    def test_a_note_resolves_to_its_merge_request(self):
+        second = self.NOTE.replace("merge_requests/14", "issues/9")
+        urls, left, failures, asked = self._resolve(
+            [({"command": c}, self.ANSWER) for c in (self.NOTE, self.NOTE, second)]
+        )
+        issue = "https://gitlab.example/group/sub/app/-/issues/9"
+        self.assertEqual(urls, [(self.MR, "acted"), (issue, "acted")])
+        self.assertEqual((left, failures), ([], []))
+        # One question per project, to the host the write went to.
+        self.assertEqual(
+            asked, [["glab", "api", "projects/1234", "--hostname", self.HOST]]
+        )
+
+    def test_main_reads_the_merge_request(self):
+        def fake(command, **_):
+            if command[:3] == ["glab", "api", "projects/1234"]:
+                answer = json.dumps({"path_with_namespace": "group/sub/app"})
+                return subprocess.CompletedProcess(command, 0, answer, "")
+            return subprocess.CompletedProcess(command, 1, "", "HTTP 404: Not Found")
+
+        transcript = _transcript([({"command": self.NOTE}, self.ANSWER)])
+        out = io.StringIO()
+        with (
+            mock.patch.object(crf.subprocess, "run", side_effect=fake),
+            contextlib.redirect_stdout(out),
+        ):
+            crf.main(
+                ["x", "--transcript-file", str(transcript)]
+                + ["--gitlab-host", self.HOST, "--output-format", "json"]
+            )
+        result = json.loads(out.getvalue())
+        self.assertEqual(result["unresolved_forge_commands"], [])
+        self.assertEqual(result["project_id_lookup_failures"], [])
+        self.assertEqual([a["url"] for a in result["artefacts"]], [self.MR])
+
+    def test_a_failed_lookup_keeps_the_write_and_says_why(self):
+        def run(command):
+            raise RuntimeError("404 Project Not Found")
+
+        urls, left, failures, _ = self._resolve(
+            [({"command": self.NOTE}, self.ANSWER)], run=run
+        )
+        self.assertEqual((urls, left), ([], [self.NOTE]))
+        self.assertEqual(
+            failures[0]["reason"], "1234: RuntimeError: 404 Project Not Found"
+        )
+        text = crf._unresolved_lines(left, {self.NOTE: "project id lookup failed: x"})
+        self.assertTrue(text[0].endswith(" — project id lookup failed: x"))
+
+    def test_a_host_that_is_not_allowed_is_never_asked(self):
+        urls, left, failures, asked = self._resolve(
+            [({"command": self.NOTE}, self.ANSWER)], hosts=("gitlab.elsewhere.example",)
+        )
+        self.assertEqual((urls, left, asked), ([], [self.NOTE], []))
+        self.assertIn("is not a --gitlab-host", failures[0]["reason"])
+
+    def test_a_command_that_names_another_host_stays_unresolved(self):
+        # The id 1234 names another project on every other instance.
+        write = self.NOTE.split("; ", 1)[1]
+        other = "gitlab.elsewhere.example"
+        for command in (
+            f"GITLAB_HOST={other} {write}",
+            f"GL_HOST={other} {write}",
+            f"GITLAB_HOST={self.HOST} GITLAB_HOST={other} {write}",
+            f"GITLAB_HOST={other} glab mr list; {write}",
+            f"export GITLAB_HOST='{other}'; {write}",
+            f"# export GITLAB_HOST={other}\n{write}",
+            f'GITLAB_HOST="$OTHER" {write}',
+            f'GITLAB_HOST="{self.HOST}$X" {write}',
+            write.replace("glab api", f"glab api --hostname {other}"),
+            write.replace("glab api", f'glab api --hostname "{self.HOST}${{X}}"'),
+            write.replace("'projects", f"'https://{other}/api/v4/projects"),
+        ):
+            with self.subTest(command=command):
+                urls, left, _, asked = self._resolve(
+                    [({"command": command}, self.ANSWER)], hosts=(self.HOST, other)
+                )
+                # The list prints a command on one line.
+                self.assertEqual(
+                    (urls, left, asked), ([], [" ".join(command.split())], [])
+                )
+
+    def test_a_command_that_names_the_default_host_resolves(self):
+        write = self.NOTE.split("; ", 1)[1]
+        for command in (
+            write,
+            f"GITLAB_HOST={self.HOST} A=1 {write}",
+            f'export GL_HOST="https://{self.HOST}"; {write}',
+            write.replace("glab api", f"glab api --hostname={self.HOST}"),
+            write.replace("'projects", f"'https://{self.HOST}/api/v4/projects"),
+        ):
+            with self.subTest(command=command):
+                urls, left, _, _ = self._resolve([({"command": command}, self.ANSWER)])
+                self.assertEqual((urls, left), ([(self.MR, "acted")], []))
+
+    def test_a_number_that_continues_in_a_variable_stays_unresolved(self):
+        command = self.NOTE.replace("'projects", '"projects')
+        command = command.replace("14/notes'", '14${X}/notes"')
+        _, left, _, asked = self._resolve([({"command": command}, self.ANSWER)])
+        self.assertEqual((left, asked), ([command], []))
+
+    def test_another_unknown_write_in_the_call_stays_unresolved(self):
+        mixed = "gh pr comment --body done; " + self.NOTE
+        urls, left, _, _ = self._resolve([({"command": mixed}, self.ANSWER)])
+        self.assertEqual((urls, len(left)), ([(self.MR, "acted")], 1))
+
+    def test_a_failed_write_names_nothing(self):
+        call = {"command": self.NOTE, "__error": True}
+        urls, left, _, asked = self._resolve([(call, "Exit code 1\n404 Not Found")])
+        self.assertEqual((urls, left, asked), ([], [self.NOTE], []))
+
+
 class LicenceIdNotATicketTest(unittest.TestCase):
     """An SPDX licence id with a version is not a ticket key (2026-10-18)."""
 

@@ -300,8 +300,11 @@ line `--jq .html_url` prints), matched by repository and number, so
 `issues/5` of a PR claims the `pull/5` URL; a create, a variable (also a
 whole endpoint held in one) or a
 numeric project id in the path counts by the output's report line of that
-path's kind and number, or stays unresolved; a REST write on any other
-endpoint (code scanning, workflow runs) does not count at all. Continued lines
+path's kind and number, or stays unresolved. A `glab api` write whose path holds
+the numeric project id and the MR or issue number is the exception:
+`collect-review-findings.py` asks GitLab for the project's path, and the write
+stays unresolved when that lookup fails or when the command names a host other
+than the default anywhere; a REST write on any other endpoint (code scanning, workflow runs) does not count at all. Continued lines
 (`\` + newline) are one command. A write inside a heredoc or quoted text,
 `pr-merge.sh` included, is never attributed; a `$(…)` command substitution
 inside double quotes (`echo "#5: $(gh pr merge …)"`) runs, only the text
