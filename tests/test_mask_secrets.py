@@ -60,6 +60,7 @@ SAMPLES = {
     "gitlab_other_token": "deploy gl" + "dt-" + "Rk4" * 8 + " end",
     "huggingface_token": "hub hf" + "_" + "Hq7" * 11,
     "stripe_key": "stripe sk" + "_live_" + "St5" * 8,
+    "atlassian_token": "confluence token: ATA" + "TT3x" + "Ff_G-" * 8 + "=90AB23CD ok",
     "api_key_header": "curl -H 'X-API-" + "Key: " + "ak2" * 8 + "' u",
     "cookie_header": "Cookie: session=" + "ck8" * 6 + "; theme=dark",
     "query_credential": "https://api.example.org/v1?access_"
@@ -86,6 +87,7 @@ SECRET_PART = {
     "gitlab_other_token": "Rk4Rk4",
     "huggingface_token": "Hq7Hq7",
     "stripe_key": "St5St5",
+    "atlassian_token": "=90AB23CD",
     "api_key_header": "ak2ak2",
     "cookie_header": "ck8ck8",
     "query_credential": "qt6qt6",
@@ -175,6 +177,25 @@ class SecretAssignmentTest(unittest.TestCase):
         ):
             with self.subTest(text):
                 self.assertEqual(ms.mask(text), text)
+
+    def test_a_value_that_starts_like_a_token_is_masked_whole(self):
+        for head in (GH, "ATA" + "TT3x" + "A" * 25):
+            for text, expected in (
+                (f"password={head}.rest-9z", "password=[REDACTED]"),
+                (f"password={head}/rest-9z y", "password=[REDACTED] y"),
+                (f"password={head}#rest-9z y", "password=[REDACTED] y"),
+                (f"password='{head};rest-9z' y", "password='[REDACTED]' y"),
+                (f'password="{head} rest-9z" y', 'password="[REDACTED]" y'),
+            ):
+                with self.subTest(expected, head=head[:4]):
+                    self.assertEqual(ms.mask(text), expected)
+
+    def test_what_follows_a_masked_value_stays_readable(self):
+        for tail in ("", " x", "; x", "&page=2", " && x", "|x", ")", ", x", "\\n x"):
+            with self.subTest(tail):
+                self.assertEqual(
+                    ms.mask(f"token={GH}{tail}"), f"token=[REDACTED]{tail}"
+                )
 
     def test_a_shape_match_is_not_masked_twice(self):
         self.assertEqual(
