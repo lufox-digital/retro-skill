@@ -48,6 +48,8 @@ class FindInstalledSkillsTest(unittest.TestCase):
 
     def _run(self, path: str | None = None, **extra: str):
         env = {**clean_git_env(), "CLAUDE_HOME": str(self.home), **extra}
+        # bash sources it before the script, and it can put a removed tool back on PATH.
+        env.pop("BASH_ENV", None)
         if path is not None:
             env["PATH"] = path
         return subprocess.run(

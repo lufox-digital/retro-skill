@@ -77,7 +77,10 @@ class CriticalQuestionFixturesTest(unittest.TestCase):
                 (FIXTURES / "downstream" / name).read_bytes(),
                 name,
             )
-        files = [p for p in root.rglob("*") if p.is_file()]
+        # An earlier test run leaves bytecode beside the fixture's modules.
+        files = [
+            p for p in root.rglob("*") if p.is_file() and "__pycache__" not in p.parts
+        ]
         self.assertGreaterEqual(len(files), 30)
         for path in files:
             if path.name == "on-call.md":
