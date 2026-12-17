@@ -35,6 +35,9 @@ ALTERNATIVES: dict[str, str] = {
     "gitlab_other_token": r"\bgl(?:dt|rt|ptt|ft|cbt|imt|soat|agent)-[A-Za-z0-9_-]{20,}",
     "huggingface_token": r"\bhf_[A-Za-z0-9]{30,}",
     # Stripe secret and restricted keys; the publishable `pk_` key is public.
+    # Atlassian API tokens: personal (`ATATT3x…`) and organization (`ATCTT3x…`).
+    # They end in `=` and a checksum, which belongs to the credential.
+    "atlassian_token": r"\bAT(?:AT|CT)T3x[A-Za-z0-9_=-]{20,}",
     "stripe_key": r"\b[rs]k_(?:live|test)_[A-Za-z0-9]{16,}",
     "github_token": r"\bgh[pousr]_[A-Za-z0-9]{20,}",
     "github_fine_grained": r"\bgithub_pat_[A-Za-z0-9_]{22,}",

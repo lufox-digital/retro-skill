@@ -60,6 +60,7 @@ SAMPLES = {
     "gitlab_other_token": "deploy gl" + "dt-" + "Rk4" * 8 + " end",
     "huggingface_token": "hub hf" + "_" + "Hq7" * 11,
     "stripe_key": "stripe sk" + "_live_" + "St5" * 8,
+    "atlassian_token": "confluence token: ATA" + "TT3x" + "Ff_G-" * 8 + "=90AB23CD ok",
     "api_key_header": "curl -H 'X-API-" + "Key: " + "ak2" * 8 + "' u",
     "cookie_header": "Cookie: session=" + "ck8" * 6 + "; theme=dark",
     "query_credential": "https://api.example.org/v1?access_"
@@ -86,6 +87,7 @@ SECRET_PART = {
     "gitlab_other_token": "Rk4Rk4",
     "huggingface_token": "Hq7Hq7",
     "stripe_key": "St5St5",
+    "atlassian_token": "=90AB23CD",
     "api_key_header": "ak2ak2",
     "cookie_header": "ck8ck8",
     "query_credential": "qt6qt6",
