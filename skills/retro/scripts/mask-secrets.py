@@ -34,10 +34,10 @@ ALTERNATIVES: dict[str, str] = {
     # CI build, incoming mail, SCIM/OAuth, agent.
     "gitlab_other_token": r"\bgl(?:dt|rt|ptt|ft|cbt|imt|soat|agent)-[A-Za-z0-9_-]{20,}",
     "huggingface_token": r"\bhf_[A-Za-z0-9]{30,}",
-    # Stripe secret and restricted keys; the publishable `pk_` key is public.
     # Atlassian API tokens: personal (`ATATT3x…`) and organization (`ATCTT3x…`).
     # They end in `=` and a checksum, which belongs to the credential.
     "atlassian_token": r"\bAT(?:AT|CT)T3x[A-Za-z0-9_=-]{20,}",
+    # Stripe secret and restricted keys; the publishable `pk_` key is public.
     "stripe_key": r"\b[rs]k_(?:live|test)_[A-Za-z0-9]{16,}",
     "github_token": r"\bgh[pousr]_[A-Za-z0-9]{20,}",
     "github_fine_grained": r"\bgithub_pat_[A-Za-z0-9_]{22,}",
@@ -115,11 +115,17 @@ CURL_USER_OPTION = re.compile(
 # the same reason as the curl pass: as an alternative it would start at the
 # name and take the match from the shape-specific alternative behind it
 # (`GH_TOKEN=ghp_…`). A value that is a variable (`$X`) or already masked
-# stays as it is; `PWD` is the working directory, not a password.
+# stays as it is. A value whose head alone is masked is masked whole: a
+# password may start like a token (`PASSWORD=ghp_….rest`). `PWD` is the
+# working directory, not a password.
 SECRET_ASSIGNMENT = re.compile(
     r"(?P<keep>(?<![A-Za-z0-9_])[A-Za-z0-9_]*?"
     r"(?i:password|passwd|secret|token|api_?key|access_key|private_key)"
-    r"\s*=(?!=)\s*[\"']?)(?!\$)(?!\[REDACTED\])"
+    r"\s*=(?!=)\s*[\"']?)(?!\$)"
+    # Behind a masked head the value ends at its closing quote, or unquoted at
+    # a character that ends a shell word, a query parameter or a list item.
+    r"(?!\[REDACTED\](?:['\"\\]|\Z))"
+    r"(?:(?<=['\"])|(?!\[REDACTED\][\s&;|<>)}\],]))"
     # A quoted value runs to its closing quote, spaces included; an unquoted
     # one, or a quoted one cut before its closing quote, to the next space.
     # A quote followed by a space closes an argument rather than opening a

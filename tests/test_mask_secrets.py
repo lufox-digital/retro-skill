@@ -178,6 +178,25 @@ class SecretAssignmentTest(unittest.TestCase):
             with self.subTest(text):
                 self.assertEqual(ms.mask(text), text)
 
+    def test_a_value_that_starts_like_a_token_is_masked_whole(self):
+        for head in (GH, "ATA" + "TT3x" + "A" * 25):
+            for text, expected in (
+                (f"password={head}.rest-9z", "password=[REDACTED]"),
+                (f"password={head}/rest-9z y", "password=[REDACTED] y"),
+                (f"password={head}#rest-9z y", "password=[REDACTED] y"),
+                (f"password='{head};rest-9z' y", "password='[REDACTED]' y"),
+                (f'password="{head} rest-9z" y', 'password="[REDACTED]" y'),
+            ):
+                with self.subTest(expected, head=head[:4]):
+                    self.assertEqual(ms.mask(text), expected)
+
+    def test_what_follows_a_masked_value_stays_readable(self):
+        for tail in ("", " x", "; x", "&page=2", " && x", "|x", ")", ", x", "\\n x"):
+            with self.subTest(tail):
+                self.assertEqual(
+                    ms.mask(f"token={GH}{tail}"), f"token=[REDACTED]{tail}"
+                )
+
     def test_a_shape_match_is_not_masked_twice(self):
         self.assertEqual(
             ms.mask(SAMPLES["github_token"]), "GH_TOKEN=[REDACTED] gh pr create"
