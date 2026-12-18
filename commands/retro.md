@@ -141,8 +141,10 @@ inferential findings the pre-pass cannot catch — in **both** classes below.
 
 Read every pre-pass candidate; do not sample. Each one ends with a decision: a
 proposal (Phase 7), or a one-line disposition — **duplicate** of a named
-finding, **no action** (state the cost, as in Phase 5) or **not a defect** (a
-false positive of the pre-pass, with the reason). Identical candidates of one
+finding, **no action** (state the cost, as in Phase 5), **not a defect** (a
+false positive of the pre-pass, with the reason) or **rejected before** (its
+fix is recorded in `~/.claude/retro/rejected-edits.md`; name the entry and do
+not propose it again). Identical candidates of one
 signal may share one line with their count (`A1 ×35: duplicate of #3`).
 Phase 10 counts the decisions per signal.
 
@@ -442,8 +444,8 @@ Per finding, generate prose:
 
 Group proposals by destination and rank them by severity (see
 `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/classification-heuristic.md` → "Severity inference").
-There is no fixed number of proposals: every candidate that Phase 2 kept is a
-proposal or carries its disposition, so the count follows from the session. Do
+There is no fixed number of proposals: every candidate is a proposal or carries
+its disposition from Phase 2, so the count follows from the session. Do
 not cut the list to a round number, and do not pad it: a disposition is not a
 proposal. Number the proposals once (`#1`, `#2`, …) and use the same numbers
 in the chat and in the report file of Phase 10.
@@ -537,12 +539,12 @@ question covers the proposals that are listed only in the file.
 candidates it found, how many were read and how each read one was decided:
 
 ```
-| Signal | Pre-pass | Read | Proposal | Duplicate | No action | Not a defect |
-|---|---|---|---|---|---|---|
-| A1 | 37 | 37 | 1 | 30 | 6 | 0 |
+| Signal | Pre-pass | Read | Proposal | Duplicate | No action | Not a defect | Rejected before |
+|---|---|---|---|---|---|---|---|
+| A1 | 37 | 37 | 1 | 29 | 6 | 0 | 1 |
 ```
 
-`Read` is the sum of the four outcome columns. A row whose `Read` is smaller
+`Read` is the sum of the five outcome columns. A row whose `Read` is smaller
 than its `Pre-pass` gets one line naming the unread candidates and why they
 were not read: a stated coverage limit, never a silent sample. A finding that
 Phase 2 added without a pre-pass candidate (a B signal) is counted in a row

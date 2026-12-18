@@ -198,8 +198,8 @@ axes therefore pull against each other. Where a mechanical gate is possible,
 resolve it as a **pair**: the gate goes into the repo where the friction
 happened, and the prose that accompanies it is the *recipe for installing that
 gate elsewhere* — carried by the owning skill — not a restatement of the rule
-the gate already enforces. The pair is one proposal with one approval; `destination-taxonomy.md` ("Paired materialization")
-owns the binding rules.
+the gate already enforces. The pair is one proposal with one approval;
+`destination-taxonomy.md` ("Paired materialization") owns the binding rules.
 
 **Calibrate a tier-1 gate against the transcript before proposing it.** The
 transcript is a ready-made corpus of real commands, so the firing rate is

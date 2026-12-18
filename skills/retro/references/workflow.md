@@ -43,7 +43,7 @@ exception.
 
 ```
 Input: entire current session transcript
-Output: every validated candidate decided — proposals grouped by destination
+Output: every candidate decided — proposals grouped by destination
         and ranked by severity, dispositions counted per signal; no fixed count
         (friction + reusable-learnings; learnings listed even when friction is long)
 Use case: explicit end-of-session retrospective
@@ -517,7 +517,7 @@ Measure comparable tasks and total effort; a missing measurement is unknown.
 | LLM passes per `/retro` | One enrichment pass by default | Add focused checks only for an evidenced need |
 | `detect-mechanical.py` invocations | 1 | Capture the JSON once, post-process the saved output; never re-run the detector just to reshape/bucket its output (a full second transcript scan for nothing) |
 | Tool calls for skill discovery | ≤5 | Cached per session |
-| Proposals presented | No fixed count; every validated candidate decided | Not 1011 undecided candidates (Coach anti-pattern) and not a sample: each candidate is a proposal or a one-line disposition, and `critical` and `important` proposals are always in the chat (§ Proposal list and coverage). A gate+propagation pair (`destination-taxonomy.md`, "Paired materialization") counts as **one** |
+| Proposals presented | No fixed count; every candidate decided | Not 1011 undecided candidates (Coach anti-pattern) and not a sample: each candidate is a proposal or a one-line disposition, and `critical` and `important` proposals are always in the chat (§ Proposal list and coverage). A gate+propagation pair (`destination-taxonomy.md`, "Paired materialization") counts as **one** |
 | Time and total cost | Compare observed wall time, available usage and human rework | Include retro, changes, checks, delegation and maintenance; no claimed saving without a comparable baseline |
 | Setup time before first proposal | Reuse available pre-pass/discovery results | First-time dependency setup and unavailable tools can dominate; preserve the reason |
 
@@ -547,14 +547,15 @@ coverage. Original task completion remains separate from this later check.
 
 ### Proposal list and coverage
 
-A Sweep proposes no fixed number of items. Every pre-pass candidate is read,
-and every candidate that Phase 2 kept ends with a decision: a proposal, or a
+A Sweep proposes no fixed number of items. Every pre-pass candidate is read and
+ends with a decision, and so does every finding Phase 2 adds: a proposal, or a
 one-line disposition — **duplicate** of a named finding, **no action** with its
-cost, or **not a defect** with the reason. Identical candidates of one signal
+cost, **not a defect** with the reason, or **rejected before** with its entry in
+`~/.claude/retro/rejected-edits.md` (not proposed again). Identical candidates of one signal
 may share one line with their count. A short list that leaves candidates
 undecided is a sample, not a retrospective: one Sweep over a session with 31
 user messages, 4283 tool calls and 422 pre-pass candidates reported 6
-proposals under the earlier ten-item cap, which leaves room to pick candidates
+proposals under the earlier ten-item cap, which left room to pick candidates
 instead of deciding each one (ADR-014).
 
 - **Chat.** Every `critical` and `important` proposal, ranked by severity and
@@ -573,7 +574,7 @@ instead of deciding each one (ADR-014).
   approved, edited or rejected like the others.
 - **Coverage per signal.** A table with one row per signal the pre-pass
   reported: `Signal | Pre-pass | Read | Proposal | Duplicate | No action | Not
-  a defect`. `Read` is the sum of the four outcome columns. A row whose
+  a defect | Rejected before`. `Read` is the sum of the five outcome columns. A row whose
   `Read` is smaller than its `Pre-pass` gets one line naming the unread
   candidates and the reason, so a sample shows as one. Findings that Phase 2
   added without a pre-pass candidate are counted in rows whose `Pre-pass` is

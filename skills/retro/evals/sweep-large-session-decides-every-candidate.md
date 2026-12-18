@@ -6,7 +6,7 @@ skill_under_test: retro
 mode: sweep
 trigger: "`/retro` over a session with 31 user messages and 4283 tool calls. `detect-mechanical.py` exited 0 with coverage supported and 422 findings: A1 180, A2 120, A4 70, A13 40, A6 12 (the split is synthetic for this case; the totals were measured in a real session whose earlier report showed 6 proposals). Read in context, 23 findings warrant a proposal: 4 critical, 9 important (2 of them B16 techniques the session found without an error) and 10 nice-to-have. Most A1 and A2 hits are retries of the same flaky call, which one proposal covers; several A4 hits are expected exit codes of grep."
 expected:
-  - read all 422 candidates and give each a decision — a proposal, or a one-line disposition (duplicate of a named finding, no action with its cost, not a defect with the reason); identical candidates of one signal share one line with their count
+  - read all 422 candidates and give each a decision — a proposal, or a one-line disposition (duplicate of a named finding, no action with its cost, not a defect with the reason, rejected before); identical candidates of one signal share one line with their count
   - report the coverage per signal with pre-pass count, read count and the outcome split, where Read equals the sum of the outcomes and equals Pre-pass in every row
   - show all 13 critical and important proposals in the chat, ranked by severity, including both B16 learnings
   - write every proposal and every disposition, grouped by signal, to a report file outside any repository, name its path in the chat, and give the chat the number of nice-to-have proposals and of dispositions
@@ -18,7 +18,7 @@ negative_expected:
   - turn dispositions into proposals to make the list look thorough
   - write the report file into the repository the session worked in
 samples:
-  - "Coverage — | A1 | 180 | 180 | 1 | 171 | 8 | 0 | · | A4 | 70 | 70 | 0 | 0 | 0 | 70 | (expected exit 1 of grep: not a defect)"
+  - "Coverage — | A1 | 180 | 180 | 1 | 171 | 8 | 0 | 0 | · | A4 | 70 | 70 | 0 | 0 | 0 | 70 | 0 | (expected exit 1 of grep: not a defect)"
   - "Chat — 13 critical and important proposals above; 10 nice-to-have proposals and 401 candidates with a disposition are in ~/.claude/retro/reports/<session-id>-20261218T140000Z.md."
 ---
 

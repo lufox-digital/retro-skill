@@ -22,10 +22,11 @@ report shows the difference.
 
 ## Decision
 
-1. There is no fixed number of proposals. Every pre-pass candidate is read,
-   and every candidate that Phase 2 kept ends with a proposal or a one-line
-   disposition: duplicate of a named finding, no action with its cost, or not
-   a defect with the reason. Identical candidates of one signal may share a
+1. There is no fixed number of proposals. Every pre-pass candidate is read
+   and, like every finding Phase 2 adds, ends with a proposal or a one-line
+   disposition: duplicate of a named finding, no action with its cost, not a
+   defect with the reason, or rejected before (its fix is recorded in
+   `~/.claude/retro/rejected-edits.md` and is not proposed again). Identical candidates of one signal may share a
    line with their count.
 2. The chat shows every `critical` and `important` proposal, ranked by
    severity and never cut. When the proposals and the disposition lines
@@ -34,7 +35,7 @@ report shows the difference.
    repository, and the chat shows the counts and the path. A refused write
    puts the full list in the chat.
 3. The report states a coverage table per pre-pass signal: found, read, and
-   the split into the four outcomes. A row read below its found count names
+   the split into the five outcomes. A row read below its found count names
    the unread candidates and the reason.
 4. The learning protection stays, without trimming: reusable learnings are
    graded at least `important`, so they are listed in the chat however long
