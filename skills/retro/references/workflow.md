@@ -573,19 +573,24 @@ instead of deciding each one (ADR-014).
   more than 10, the full list goes to
   `~/.claude/retro/reports/<session id>-<UTC time as YYYYMMDDTHHMMSSZ>.md`,
   outside any repository; the session id is the file stem of the transcript
-  confirmed in Phase 1. The file holds every proposal with its Why and How to
-  apply, and every disposition line, grouped by signal with counts. The chat
-  then shows the `critical` and `important` proposals in full, one line per
-  `nice-to-have` proposal (`#n · destination → target — what changes`), the
-  coverage table, the number of candidates with a disposition, and the path. With 10 or fewer, the chat holds
-  everything and no file is written. When the write is refused, the full list
-  goes into the chat; it is never dropped.
+  confirmed in Phase 1 (for Codex, the original session file, not the
+  normalized copy). If the path exists, append
+  `-2`, `-3`, … and never overwrite a report. The file holds every proposal
+  with its Why and How to apply, and every disposition line, grouped by signal
+  with counts. The chat then shows the `critical` and `important` proposals in
+  full, one line per `nice-to-have` proposal (`#n · destination → target — what
+  changes`), the coverage table, the number of candidates with a disposition,
+  and the path. With 10 or fewer, the chat holds everything and no file is
+  written. When the write is refused, the full list goes into the chat; it is
+  never dropped.
 - **Numbers.** Proposals are ranked by severity and, within one severity,
   grouped by destination, then numbered once in that order (`#1` is the most
   severe); the chat and the file use the same numbers. On a repeat run, a
   candidate that an earlier run of this session already proposed is its
   duplicate and names that run's report file, or its chat report when it wrote
-  none, and its number.
+  none, and its number. When that earlier fix was applied and the failure
+  recurred, the candidate is a new proposal instead, and its Why names the
+  earlier proposal.
 - **Coverage per signal.** A table with one row per signal the pre-pass
   reported or a later phase added, and one row `Review` for the Phase 1b
   findings, with the columns Signal, Pre-pass, Read, Proposal, Duplicate, No

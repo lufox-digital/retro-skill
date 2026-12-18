@@ -452,9 +452,11 @@ a disposition (Phase 2), so the count follows from the session. Do not cut the
 list to a round number, and do not pad it: a disposition is not a proposal.
 Number the proposals once in that order (`#1` is the most severe) and use the
 same numbers in the chat and in the report file of Phase 10. On a repeat run, a
-candidate that an earlier run of this session already proposed is its
-duplicate and names that run's report file, or its chat report when it wrote
-none, and its number.
+candidate that an earlier run of this session already proposed is its duplicate
+and names that run's report file, or its chat report when it wrote none, and
+its number. When that earlier fix was applied and the failure recurred, the
+candidate is a new proposal instead, and its Why names the earlier proposal
+(see Why above).
 
 **Do not let friction crowd out learnings.** Reusable-learning findings
 (B16–B21) are listed even when the friction list is long. A friction-free
@@ -533,15 +535,17 @@ Summary table:
 never shortened to fit. When the proposals and the disposition lines together
 are more than 10, write the full list to a report file. The chat then shows the
 `critical` and `important` proposals in full, one line per `nice-to-have`
-proposal (`#n · destination → target — what changes`), the coverage table,
-the number of candidates with a disposition, and the file's path. The file holds every proposal with its Why
-and How to apply, and every disposition line, grouped by signal with counts.
-Write it outside any repository, to
+proposal (`#n · destination → target — what changes`), the coverage table, the
+number of candidates with a disposition, and the file's path. The file holds
+every proposal with its Why and How to apply, and every disposition line,
+grouped by signal with counts. Write it outside any repository, to
 `~/.claude/retro/reports/<session id>-<UTC time as YYYYMMDDTHHMMSSZ>.md`; the
-session id is the file stem of the transcript confirmed in Phase 1. When the
-write is refused, put the full list in the chat instead; never drop it. With 10
-or fewer, the chat holds everything and no file is written. The closing
-question covers every open proposal, the one-line ones included.
+session id is the file stem of the transcript confirmed in Phase 1 (for Codex,
+the original session file, not the normalized copy). If the path exists, append
+`-2`, `-3`, … and never overwrite a report. When the write is refused, put the
+full list in the chat instead; never drop it. With 10 or fewer, the chat holds
+everything and no file is written. The closing question covers every open
+proposal, the one-line ones included.
 
 **Coverage per signal.** For every signal the pre-pass reported or a later
 phase added, and in one row `Review` for the Phase 1b findings, state how many
