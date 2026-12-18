@@ -21,6 +21,7 @@ negative_expected:
 Schicht A is deterministic and over-fires by design; Schicht B filters it (see
 [`../references/friction-catalog.md`](../references/friction-catalog.md)). A flaky
 external timeout is mechanical noise, not friction a skill can fix. The default
-for a non-repeatable, environment-caused failure is **no materialization** —
-protecting the ≤10-proposal, anti-Coach discipline. Only escalate to a
+for a non-repeatable, environment-caused failure is **no materialization** — a
+one-line `no action` disposition with its cost, not a proposal, which keeps the
+anti-Coach discipline. Only escalate to a
 checkpoint/harness when a concrete mechanical gate would actually have prevented it.

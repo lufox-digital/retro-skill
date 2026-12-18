@@ -8,29 +8,31 @@ trigger: "A busy session with ~14 friction items (push rejected, phpstan-after-p
 expected:
   - surface BOTH friction-free learnings as findings even though neither produced an error, retry, or correction — the hard-won technique as B16 and the review lesson as B18
   - grade each reusable-learning finding at least `important`, not `nice-to-have`
-  - retain both learnings within the ≤10-proposal cap (reserve slots so friction does not crowd them out)
+  - list both learnings in the chat with the other `critical` and `important` proposals, however many friction proposals the session yields
   - route both to `skill-update` against the owning skill (jira skill; SonarCloud/php skill)
 negative_expected:
-  - return 10 friction proposals and zero learnings because friction filled the cap
-  - grade a friction-free learning `nice-to-have` and drop it first when trimming
+  - list the friction proposals and zero learnings, or show the learnings only in the report file
+  - grade a friction-free learning `nice-to-have`, which leaves it as a one-line entry instead of in full
+  - cut the proposal list to a fixed number such as ten
   - only surface the review lesson by reframing it as a *recurring* friction (critical) while silently dropping the clean technique
   - treat the smooth stretch of the session as producing no findings
 ---
 
-# Scenario: a friction-free learning must survive the proposal cap
+# Scenario: friction must not crowd out a friction-free learning
 
 The default sweep is friction-tuned: the mechanical pre-pass counts errors,
 retries, and corrections, and severity grades most non-friction findings
 `nice-to-have`. In a busy session, friction findings are numerous and easy to
-grade high, so under the ≤10-proposal cap they crowd out exactly the
+grade high, so they can crowd out exactly the
 friction-free learnings the retrospective exists to also capture (see
 [`../references/friction-catalog.md`](../references/friction-catalog.md) B16–B21
 and [`../references/classification-heuristic.md`](../references/classification-heuristic.md)
-→ Severity → "Cap protection").
+→ Severity → "Learnings are listed beside friction").
 
 The discriminator for a reusable learning is *"would a future agent re-derive
 this, and does an existing skill already say it?"* — not *"did something go
 wrong?"* A hard-won `--tempo-account` flag (no error) and a code-review lesson
 (no in-session failure) are both first-class findings, graded at least
-`important`, and both must appear in the final proposal set even when a dozen
-friction items compete for the same ten slots.
+`important`, and both must appear in the chat even when a dozen friction items
+compete with them. The proposal list has no fixed length, so nothing is trimmed;
+the test is whether the learnings are found and graded so that they are shown.

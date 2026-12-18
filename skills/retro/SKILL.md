@@ -104,9 +104,10 @@ decisions. Process critique grants no new authority.
 6. Evals — read a matched skill's `evals/`; propose a TDD stub.
    For targeted native or shared-runner comparisons, prepare isolated inputs
    with `scripts/prepare-behavior-evals.py`; follow `references/eval-integration.md`.
-7. Proposals — prose Why + How-to-apply, grouped, ≤10; learnings survive the
-   trim. When revisiting an attempt, tell the owner what it predicted, what
-   happened, and which part of the next decision changed.
+7. Proposals — prose Why + How-to-apply, grouped, ranked, no fixed count: each
+   candidate is a proposal or a disposition; learnings listed with friction.
+   When revisiting an attempt, tell the owner what it predicted, what happened,
+   and which part of the next decision changed.
 8. Authorization — reuse the valid mandate; put the uncovered decisions about
    proposals into the one closing question of Phase 10, not into a question per
    proposal. Another write that needs approval (a Done-mode booking, a ticket
@@ -119,7 +120,9 @@ decisions. Process critique grants no new authority.
    `**No governed file:**` (destination-taxonomy.md). Verify before delivery
    and merge (patch-workflow.md). For Promote, drain the source last (verified).
 10. Report — with one deviation line per phase of the mode table that did not
-    run as prescribed (the fast exit's single line covers Phases 2–9) (`references/workflow.md` § Report deviations). When
+    run as prescribed (the fast exit's single line covers Phases 2–9) (`references/workflow.md` § Report deviations),
+    and the coverage per signal; above 10 proposals and disposition lines the
+    full list goes to a report file (`references/workflow.md` § Proposal list and coverage). When
     proposals remain open, end with one closing question that the user answers
     in one word: `complete`, `noted` or `propose` (`references/workflow.md`
     § Closing question).

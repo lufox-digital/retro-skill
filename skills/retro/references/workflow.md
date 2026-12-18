@@ -43,8 +43,9 @@ exception.
 
 ```
 Input: entire current session transcript
-Output: ≤10 actionable proposals grouped by destination
-        (friction + reusable-learnings; learnings protected from cap crowd-out)
+Output: every candidate decided — proposals grouped by destination
+        and ranked by severity, dispositions counted per signal; no fixed count
+        (friction + reusable-learnings; learnings listed even when friction is long)
 Use case: explicit end-of-session retrospective
 Token cost: highest (full transcript pass)
 ```
@@ -516,7 +517,7 @@ Measure comparable tasks and total effort; a missing measurement is unknown.
 | LLM passes per `/retro` | One enrichment pass by default | Add focused checks only for an evidenced need |
 | `detect-mechanical.py` invocations | 1 | Capture the JSON once, post-process the saved output; never re-run the detector just to reshape/bucket its output (a full second transcript scan for nothing) |
 | Tool calls for skill discovery | ≤5 | Cached per session |
-| Proposals presented | ≤10 | Not 1011 (Coach anti-pattern); reserve slots for top reusable-learnings so friction can't crowd them all out. A gate+propagation pair (`destination-taxonomy.md`, "Paired materialization") counts as **one** |
+| Proposals presented | No fixed count; every candidate decided | Not 1011 undecided candidates (Coach anti-pattern) and not a sample: each candidate is a proposal or a one-line disposition, and `critical` and `important` proposals are always in the chat (§ Proposal list and coverage). A gate+propagation pair (`destination-taxonomy.md`, "Paired materialization") counts as **one** |
 | Time and total cost | Compare observed wall time, available usage and human rework | Include retro, changes, checks, delegation and maintenance; no claimed saving without a comparable baseline |
 | Setup time before first proposal | Reuse available pre-pass/discovery results | First-time dependency setup and unavailable tools can dominate; preserve the reason |
 
@@ -544,6 +545,68 @@ measure can refute its hypothesis. No later opportunity leaves effect untested.
 Preserve successful counterexamples, changed requirements and incomplete
 coverage. Original task completion remains separate from this later check.
 
+### Proposal list and coverage
+
+A Sweep proposes no fixed number of items. Every pre-pass candidate and every
+Phase 1b finding is read and ends with a decision, and so does every finding
+that Phases 2, 2b, 3, 4b and 4c add: a proposal, or a one-line disposition —
+
+- **duplicate** of a finding or proposal of this run or of an earlier run of
+  this session, named (never of an existing rule or control: Phase 5's "already
+  covered" is no disposition);
+- **no action**, with its cost;
+- **not a defect**, with the reason;
+- **rejected before**: the user rejected this fix earlier; name the entry in
+  `~/.claude/retro/rejected-edits.md` or the record of the rejection, and do
+  not propose it again.
+
+A disposition is set in Phases 2–7. Identical candidates of one
+signal may share one line with their count. A short list that leaves
+candidates undecided is a sample, not a retrospective: one Sweep over a session
+with 31 user messages, 4283 tool calls and 422 pre-pass candidates reported 6
+proposals under the earlier ten-item cap, which left room to pick candidates
+instead of deciding each one (ADR-014).
+
+- **Chat.** Every `critical` and `important` proposal, ranked by severity and
+  never shortened to fit; reusable learnings (B16–B21) are among them.
+- **Report file.** When the proposals and the disposition lines together are
+  more than 10, the full list goes to
+  `~/.claude/retro/reports/<session id>-<UTC time as YYYYMMDDTHHMMSSZ>.md`,
+  outside any repository; the session id is the file stem of the transcript
+  confirmed in Phase 1 (for Codex, the original session file, not the
+  normalized copy). If the path exists, append
+  `-2`, `-3`, … and never overwrite a report. The file holds every proposal
+  with its Why and How to apply, and every disposition line, grouped by signal
+  with counts. The chat then shows the `critical` and `important` proposals in
+  full, one line per `nice-to-have` proposal (`#n · destination → target — what
+  changes`), the coverage table, the number of candidates with a disposition,
+  and the path. With 10 or fewer, the chat holds everything and no file is
+  written. When the write is refused, the full list goes into the chat; it is
+  never dropped.
+- **Numbers.** Proposals are ranked by severity and, within one severity,
+  grouped by destination, then numbered once in that order (`#1` is the most
+  severe); the chat and the file use the same numbers. On a repeat run, a
+  candidate that an earlier run of this session already proposed is its
+  duplicate and names that run's report file, or its chat report when it wrote
+  none, and its number. When that earlier fix was applied and the failure
+  recurred, the candidate is a new proposal instead, and its Why names the
+  earlier proposal.
+- **Coverage per signal.** A table with one row per signal the pre-pass
+  reported or a later phase added, and one row `Review` for the Phase 1b
+  findings, with the columns Signal, Pre-pass, Read, Proposal, Duplicate, No
+  action, Not a defect and Rejected before. `Read` is the sum of the five
+  outcome columns. A proposal counts in the row of its first candidate; its
+  candidates in other rows count as `Duplicate` of it. A row whose `Read` is
+  smaller than its `Pre-pass` gets one line naming the unread candidates and
+  the reason, so a sample shows as one. Findings that a later phase added
+  without a pre-pass candidate are counted in their signal's row with
+  `Pre-pass` `–`.
+- **Modes.** These rules apply to the Sweep, also when Done chains it for gate
+  3, and to Spotlight, whose rows are the signals found in the
+  argument-matching turns. The
+  fast exit's report has no candidates to count. Outcome, Audit, Promote and
+  Done keep their own report form.
+
 ### Closing question
 
 When the Phase-10 report holds proposals that the run has not carried to the
@@ -558,8 +621,9 @@ what each one does:
 | `noted` / `fertig` | Change nothing; the user has taken note of the proposals |
 | `propose` / `vorlegen` | Create the PRs, review and fix them until a round finds nothing new, and leave them as drafts for the user |
 
-- One question covers all open proposals of the run. Ask it once, as the last
-  item of the report, never per proposal.
+- One question covers all open proposals of the run, including the
+  `nice-to-have` ones the chat shows as one line each. Ask it once, as the last item of the report, never
+  per proposal.
 - The answer is the Phase-8 mandate for those proposals. `complete` includes
   the merge in repositories the team owns; do not ask again per PR.
 - A proposal that does not become a PR (a personal rule, a memory, a ticket)

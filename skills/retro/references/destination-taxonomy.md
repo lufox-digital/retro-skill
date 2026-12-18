@@ -313,8 +313,7 @@ coupled parts**:
 
 Rules, all binding:
 
-- **A pair is one authorization unit and counts as one against the ≤10
-  cap.** Splitting it into two proposals allows one half to be approved while
+- **A pair is one authorization unit and one proposal.** Splitting it into two proposals allows one half to be approved while
   the other is rejected — a prose rule without its gate reproduces the failure
   the enforceability axis exists to prevent, and a skill cleanup without its
   owner's update deletes knowledge before its new home exists.

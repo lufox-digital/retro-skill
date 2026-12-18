@@ -157,10 +157,10 @@ guards the worktree-vs-parent slug split, since the real stock often lives
 under a sibling slug. Narrow with `--project=` only when you know which slug
 holds it.
 
-## Batch semantics — a proposal absorbs notes, the cap counts proposals
+## Batch semantics — a proposal absorbs notes
 
-A backlog drain meets hundreds of notes; per-note proposals under the ≤10 cap
-would spread one drain across dozens of sessions. In promote mode a **proposal
+A backlog drain meets hundreds of notes; per-note proposals would ask for
+hundreds of approvals for a handful of targets. In promote mode a **proposal
 is destination-shaped, not note-shaped**: one proposal = one materialization
 target (one skill PR, one AGENTS.md append), absorbing every scanned note that
 classifies to it. Rules:
@@ -169,7 +169,7 @@ classifies to it. Rules:
   Check existing authorization for that set, target, action and audience;
   request approval only for uncovered decisions. The user can strike
   individual notes from the list.
-- One proposal counts once against the ≤10 cap regardless of how many notes it
+- One proposal is one item of the report regardless of how many notes it
   absorbs.
 - The mechanical halves of a materialization repeat identically per proposal —
   use `${CLAUDE_SKILL_DIR}/scripts/materialize-pr.sh` (`start` = fetch + fresh worktree off the

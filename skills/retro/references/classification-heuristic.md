@@ -198,9 +198,8 @@ axes therefore pull against each other. Where a mechanical gate is possible,
 resolve it as a **pair**: the gate goes into the repo where the friction
 happened, and the prose that accompanies it is the *recipe for installing that
 gate elsewhere* — carried by the owning skill — not a restatement of the rule
-the gate already enforces. The pair is one proposal with one approval and counts
-once against the ≤10 cap; `destination-taxonomy.md` ("Paired materialization")
-owns the binding rules.
+the gate already enforces. The pair is one proposal with one approval;
+`destination-taxonomy.md` ("Paired materialization") owns the binding rules.
 
 **Calibrate a tier-1 gate against the transcript before proposing it.** The
 transcript is a ready-made corpus of real commands, so the firing rate is
@@ -412,13 +411,14 @@ an assumption about behaviour the records do not hold is `effect untested`.
 
 Use severity to rank proposals in the output. Higher severity first.
 
-**Cap protection — friction must not crowd out learnings.** When there are more
-than 10 candidates and the list is trimmed to the ≤10 cap, reserve slots so the
-top reusable-learning findings (B16–B21) survive the trim. Friction findings are
-usually more numerous and easier to grade high; without this rule a busy session
-returns 10 friction items and zero learnings, silently dropping exactly the
-knowledge the second class exists to capture. If learnings must still be dropped
-for space, say so in the Phase-10 report rather than dropping them silently.
+**Learnings are listed beside friction.** The proposal list has no fixed length
+and nothing is trimmed from it (`workflow.md` § Proposal list and coverage).
+Friction findings are usually more numerous and easier to grade high, so a
+reusable-learning finding (B16–B21) is graded at least `important`: it appears
+in the chat with the other `critical` and `important` proposals, also when the
+`nice-to-have` friction goes to the report file. A busy session that reports
+friction and no learning, although it produced one, has lost exactly the
+knowledge the second class exists to capture.
 
 ## See also
 

@@ -205,8 +205,8 @@ agent re-derive this, and is it already in the owning skill?"* — not *"did
 something go wrong?"* B21 is the exception: a skill that already states the fact
 does not end the candidate, because the question is what the team's records say,
 and Phase 4c decides that. Grade them **at least `important`** (see
-`classification-heuristic.md` → Severity) so they are not crowded out under the
-≤10-proposal cap. The `skill-update` arrows below assume the authority check
+`classification-heuristic.md` → Severity) so they appear in the chat beside the
+friction and are never left to the report file alone. The `skill-update` arrows below assume the authority check
 (Axis 0 in `classification-heuristic.md`) has already run: a learning whose
 substance is a fact about the world — tool behaviour, an API, a standard —
 routes to `canonical-source` (the owning docs/code), with the skill keeping

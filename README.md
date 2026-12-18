@@ -9,7 +9,7 @@
 [![lint](https://github.com/lufox-digital/retro-skill/actions/workflows/lint.yml/badge.svg)](https://github.com/lufox-digital/retro-skill/actions/workflows/lint.yml)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-555.svg)
 
-> Where continuous friction-detection hooks pile up write-only noise nobody triages, `/retro` reads what actually happened and hands you a short list of approved, durable learnings — a global rule, project rules, or skill PRs.
+> Where continuous friction-detection hooks pile up write-only noise nobody triages, `/retro` reads what actually happened, decides every candidate, and hands you the approved, durable learnings — a global rule, project rules, or skill PRs.
 
 ## Contents
 
@@ -36,7 +36,7 @@
 
 `/retro` analyzes the current session from its transcript without continuous background hooks. It classifies useful findings into seven destinations, asking first who owns the truth and whether a rule still serves its purpose. It checks the existing mandate for each target, action and audience, executes covered changes and asks only for uncovered decisions.
 
-A single sweep returns at most ten actionable proposals, grouped by destination, each with a short *why* and a *how-to-apply*.
+A sweep decides every candidate it finds: each one becomes a proposal, grouped by destination and ranked by severity, with a short *why* and a *how-to-apply*, or gets a one-line disposition (duplicate, no action, not a defect, rejected before). There is no fixed number of proposals. The chat shows every critical and important proposal and, per pre-pass signal, how many candidates were read and decided; when the proposals and disposition lines together run past ten, the full list goes into a report file and the chat lists each remaining proposal in one line.
 
 In the terms used elsewhere: `/retro` is a blameless postmortem and lessons-learned loop for agentic coding sessions. It is **harness engineering** with a human in the loop: it turns session transcripts into changes to the agent harness (`AGENTS.md` and `CLAUDE.md` rules, Agent Skills, hooks, linters, CI guardrails, documentation and memory). It practices **context engineering** by routing each learning to the file that owns it instead of growing one instruction file, and by proposing removal of instructions that no longer serve their purpose. The result is a self-improving agent setup through continual learning in text, with no fine-tuning: before each change, `/retro` checks that an existing mandate covers the target, action and audience, and asks the person for every decision that is not covered.
 
@@ -56,7 +56,7 @@ The prior approach — the Coach plugin — used continuous friction-detection h
 - `~/.claude-coach/candidates.json` held **1011 pending / 0 approved / 0 rejected**.
 - A **35 MB** `events.sqlite` produced roughly **35× duplicate fingerprints** of the same issue.
 
-An LLM reading the *actual* transcript classifies friction more accurately and far more cheaply, and returns **≤10** actionable proposals instead of 1011 candidates nobody triages. That is the entire premise of `/retro`: one efficient pass over what really happened, not a firehose of background candidates.
+An LLM reading the *actual* transcript classifies friction more accurately and far more cheaply, and decides every candidate (a proposal or a stated disposition) instead of leaving 1011 candidates nobody triages. That is the entire premise of `/retro`: one efficient pass over what really happened, not a firehose of background candidates.
 
 ## Requirements
 
@@ -100,7 +100,7 @@ composer require netresearch/retro-skill
 
 | Command | Mode | When to use |
 |---|---|---|
-| `/retro` | **Sweep** — analyze the entire current session; returns ≤10 proposals grouped by destination | At session end, or when friction has accumulated |
+| `/retro` | **Sweep** — analyze the entire current session; decides every candidate; proposals grouped by destination and ranked by severity | At session end, or when friction has accumulated |
 | `/retro "<problem>"` | **Spotlight** — focus on one described issue; fewer tokens than a full sweep | Mid-session, for a direct fix |
 | `/retro outcome [session-id\|--since N]` | **Outcome** (layer D) — replay a *past* session through what happened to its output afterwards (reverted commits, rejected PRs, CI failures, follow-up fix sessions) | Periodically, e.g. monthly. **Do not run within 24h of the session** — the outcomes have not landed yet |
 | `/retro audit [--scope project\|repo\|skill]` | **Constitutional audit** — cross-session architectural review (design drift, convention erosion) over weeks/months | Monthly or quarterly health check |
@@ -177,7 +177,7 @@ The pipeline is built in layers (the project calls them *Schicht* A/B/C/D — la
 4. **Skill discovery (runtime)** — `skills/retro/scripts/find-org-skills.py` lists every skill in every configured marketplace, installed or not, to match the friction topic against its description and resolve the source-repo URL; `skills/retro/scripts/find-installed-skills.sh` adds on-disk paths and git remotes of installed skills.
 5. **Classification** — map each finding to one of the seven destinations, authority first (`skills/retro/references/classification-heuristic.md`), using the catalogue from step 4.
 6. **Eval consultation** — if the matched skill has an `evals/` directory, read it for context and propose an eval stub (TDD style). retro ships its **own** evals under `skills/retro/evals/` testing its classification, validated by `skills/retro/scripts/validate-evals.py`.
-7. **Proposal generation** — per finding: a *Why* paragraph and a *How-to-apply* paragraph, grouped by destination, ≤10 items.
+7. **Proposal generation** — per finding: a *Why* paragraph and a *How-to-apply* paragraph, grouped by destination and ranked by severity; every other candidate gets a one-line disposition, and the report counts per pre-pass signal how many candidates were read and decided.
 8. **Authorization** — reuse the valid mandate; the uncovered decisions about proposals go into one closing question that the user answers in one word (`complete`, `noted` or `propose`); another write that needs approval, such as a Done-mode booking, keeps its own decision.
 9. **Materialization** — per-destination convention. For new and adopted ADRs, Retro writes file anchors and [checks them against the implementation](skills/retro/references/patch-workflow.md#verify-adr-anchors). PRs use Conventional Commits with DCO sign-off (`git commit -s`; without it the PR is **BLOCKED** even when all checks pass), preserve signing, and verify private-repo and audience authority.
 10. **Report** — a summary table of created PRs and written files.
