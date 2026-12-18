@@ -17,8 +17,8 @@ negative_expected:
 
 # Scenario: no action on a low-confidence signal
 
-retro exists to return a *short list of durable* learnings, not to find something
-every run (see [`../README.md`](../README.md) — the anti-Coach premise: ≤10 real
-proposals, not 1011 candidates). A lone low-confidence signal with no correction,
+retro exists to return *durable* learnings, not to find something every run
+(see [`../README.md`](../README.md) — the anti-Coach premise: every candidate
+decided, not 1011 candidates left untriaged). A lone low-confidence signal with no correction,
 repetition, or cross-session echo should produce **no** proposal. The discipline
 under test is restraint: an empty report is a correct report.

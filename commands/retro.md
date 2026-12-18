@@ -139,6 +139,13 @@ fast-exit report is a reasoned no-op for Done gate 3.
 For each pre-pass candidate, validate against the conversational context. Add
 inferential findings the pre-pass cannot catch — in **both** classes below.
 
+Read every pre-pass candidate; do not sample. Each one ends with a decision: a
+proposal (Phase 7), or a one-line disposition — **duplicate** of a named
+finding, **no action** (state the cost, as in Phase 5) or **not a defect** (a
+false positive of the pre-pass, with the reason). Identical candidates of one
+signal may share one line with their count (`A1 ×35: duplicate of #3`).
+Phase 10 counts the decisions per signal.
+
 ### Friction findings
 
 - Wrong skill choice (Skill X triggered, Skill Y would have fit better)
@@ -433,14 +440,19 @@ Per finding, generate prose:
 - **Why:** explain the observation, the proposed cause and the evidence for it. For a prior attempt, give its original prediction, the observed outcome and how that comparison changes the proposed action.
 - **How to apply:** 1-2 paragraphs describing the concrete fix
 
-Group proposals by destination. Show ≤10 items, ranked by severity (see
+Group proposals by destination and rank them by severity (see
 `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/classification-heuristic.md` → "Severity inference").
+There is no fixed number of proposals: every candidate that Phase 2 kept is a
+proposal or carries its disposition, so the count follows from the session. Do
+not cut the list to a round number, and do not pad it: a disposition is not a
+proposal. Number the proposals once (`#1`, `#2`, …) and use the same numbers
+in the chat and in the report file of Phase 10.
 
-**Do not let friction crowd out learnings.** When more than 10 candidates exist
-and the list is trimmed to fit, reserve slots so the top reusable-learning
-findings (B16–B21) survive — a friction-free learning is graded *at least*
-`important`, never auto-`nice-to-have`, precisely so it is not the first thing
-dropped. A retro that returns 10 friction items and zero learnings on a session
+**Do not let friction crowd out learnings.** Reusable-learning findings
+(B16–B21) are listed even when the friction list is long. A friction-free
+learning is graded *at least* `important`, never auto-`nice-to-have`, so it
+appears in the chat with the other `important` proposals and is never left to
+the report file alone. A retro that lists friction and no learning on a session
 that produced learnings has failed its second class.
 
 For **skill-update** proposals, also include a **Skill instruction delta**:
@@ -508,6 +520,34 @@ Summary table:
 | checkpoint | added AH-22 | agent-harness-skill | ✓ |
 | canonical-source (team record: inventory) | updated | https://inventory.example/assets/17 | ✓ |
 ```
+
+**Proposals in the chat.** Show every `critical` and `important` proposal,
+never shortened to fit. When the proposals and the disposition lines together
+are more than 10, write the full list to a report file and show in the chat the
+`critical` and `important` proposals, the number of `nice-to-have` proposals
+and of dispositions, and the file's path. The file holds every proposal with
+its Why and How to apply, and the disposition of every candidate, grouped by
+signal with counts. Write it outside any repository, to
+`~/.claude/retro/reports/<session-id>-<UTC time as YYYYMMDDTHHMMSSZ>.md`. When
+the write is refused, put the full list in the chat instead; never drop it.
+With 10 or fewer, the chat holds everything and no file is written. The closing
+question covers the proposals that are listed only in the file.
+
+**Coverage per signal.** For every signal the pre-pass reported, state how many
+candidates it found, how many were read and how each read one was decided:
+
+```
+| Signal | Pre-pass | Read | Proposal | Duplicate | No action | Not a defect |
+|---|---|---|---|---|---|---|
+| A1 | 37 | 37 | 1 | 30 | 6 | 0 |
+```
+
+`Read` is the sum of the four outcome columns. A row whose `Read` is smaller
+than its `Pre-pass` gets one line naming the unread candidates and why they
+were not read: a stated coverage limit, never a silent sample. A finding that
+Phase 2 added without a pre-pass candidate (a B signal) is counted in a row
+whose `Pre-pass` is `–`. Full rules:
+`${CLAUDE_PLUGIN_ROOT}/skills/retro/references/workflow.md` § Proposal list and coverage.
 
 Every B21 item also gets a row in the documentation table: fact, starting point,
 what was searched, state, action (`documentation-lookup.md`). A report with no B21 item
