@@ -4035,5 +4035,82 @@ class PlaceholderRefTest(unittest.TestCase):
         self.assertNotIn("--include-mentioned reads them", out.getvalue())
 
 
+class QuoteInsideShellProgramTest(unittest.TestCase):
+    """A single-quoted shell program that holds a quote, written `'\\''`.
+
+    The first two cases are calls from session da5ce74d (2026-12-17), the
+    scratchpad path shortened. tree-sitter-bash reads the program as several
+    single-quoted strings joined by `\\'`; the collector took it for no
+    program, listed both calls as unresolved forge writes and set
+    `complete` false. Bash expands nothing in any of the parts.
+    """
+
+    EDIT = (
+        "bash -c 'set -o pipefail\ngh pr edit 631 -R lufox-digital/typo3-demo"
+        " --body-file /tmp/s/scratchpad/lfx-body.md 2>/dev/null;"
+        " gh pr view 631 -R lufox-digital/typo3-demo --json isDraft,headRefOid,body"
+        " --jq '\\''[.isDraft,.headRefOid,(.body|length)]|@tsv'\\'' 2>/dev/null;"
+        " gh pr view 631 -R lufox-digital/typo3-demo --json body --jq .body"
+        " 2>/dev/null | diff - /tmp/s/scratchpad/lfx-body.md | head -5'"
+    )
+    EDIT_OUT = (
+        "Exit code 1\nhttps://github.com/lufox-digital/typo3-demo/pull/631\n"
+        "true\t77748e44309ed8a8ef9944305ce23e91bef01e65\t6519\n45c45\n"
+        "< The container build and `make seed-extensions` of `build.yml` did not"
+        " run locally.\n---\n> The container build and `make seed-extensions` of"
+        " `build.yml` did not run locally.\n\\ No newline at end of file"
+    )
+    READ = (
+        "bash -c 'curl -sL https://raw.githubusercontent.com/TYPO3GmbH/intercept/main/"
+        "src/Service/DocumentationBuildInformationService.php | grep -n -i -B12 -A4"
+        " '\\''different repository\\|already registered'\\'' | head -70;"
+        " gh api -X GET search/code -f"
+        " q='\\''\"already registered for different repository\" org:TYPO3GmbH'\\''"
+        " --jq '\\''.items[]|.html_url'\\'''"
+    )
+    READ_OUT = (
+        "https://github.com/TYPO3GmbH/site-intercept/blob/"
+        "162265c4ebfa49eedc2d76bedff165137f9b293e/src/Service/"
+        "RenderDocumentationService.php"
+    )
+
+    def urls(self, pairs):
+        data = dss.collect_artefacts(_transcript(pairs), gitlab_host="git.example.org")
+        return {a["url"]: a["origin"] for a in data["artefacts"]}, data
+
+    def test_an_edit_in_such_a_program_names_its_pull_request(self):
+        urls, data = self.urls(
+            [({"command": self.EDIT, "__error": True}, self.EDIT_OUT)]
+        )
+        self.assertEqual(
+            urls, {"https://github.com/lufox-digital/typo3-demo/pull/631": "acted"}
+        )
+        self.assertEqual(data["unresolved_forge_commands"], [])
+
+    def test_a_program_that_only_reads_writes_nothing(self):
+        urls, data = self.urls([({"command": self.READ}, self.READ_OUT)])
+        self.assertEqual(urls, {})
+        self.assertEqual(data["unresolved_forge_commands"], [])
+
+    def test_it_reads_like_the_same_commands_given_directly(self):
+        program = f"echo '\\''a b'\\''; {WRITE}"
+        direct = f"echo 'a b'; {WRITE}"
+        self.assertEqual(
+            self.urls([({"command": f"bash -c '{program}'"}, "")])[0],
+            self.urls([({"command": direct}, "")])[0],
+        )
+        self.assertEqual(dss._sole_shell_program(f"bash -c '{program}'"), direct)
+
+    def test_a_part_bash_expands_keeps_the_strict_rule(self):
+        for between in ('"$X"', "$X", "$(date)", '\\"', "`date`"):
+            cmd = f"bash -c 'echo '{between}'; {WRITE}'"
+            with self.subTest(between=between):
+                self.assertIsNone(dss._sole_shell_program(cmd))
+                urls, data = self.urls([({"command": cmd}, "")])
+                self.assertEqual(
+                    (urls, len(data["unresolved_forge_commands"])), ({}, 1)
+                )
+
+
 if __name__ == "__main__":
     unittest.main()

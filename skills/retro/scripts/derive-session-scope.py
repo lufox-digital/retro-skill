@@ -1945,7 +1945,8 @@ def _sole_shell_program(command: str) -> str | None:
     single quotes (`bash -c 'cd /x && glab mr note 5 …'`), or None.
 
     Bash expands nothing inside single quotes, so the program runs exactly as
-    written and its writes are read as the commands they are. A program in
+    written and its writes are read as the commands they are, also with a
+    quote inside it, written `'\\''` (`_single_quoted_value`). A program in
     double quotes is expanded by the outer shell first and stays as it is, as
     does a call with anything beside the shell: a redirect, a pipe, a second
     command or an assignment before it. The program must be the last word
@@ -1973,10 +1974,30 @@ def _sole_shell_program(command: str) -> str | None:
         return None
     *options, program = arguments
     flags = [_word(shell, o) for o in options]
-    if program.type != "raw_string" or not _sole_shell_flags(flags):
+    text = _single_quoted_value(shell, program)
+    if text is None or not _sole_shell_flags(flags):
         return None
-    text = _word(shell, program)
     return None if _program_runs_more(text) else text
+
+
+def _single_quoted_value(shell: _Shell, node) -> str | None:
+    """The value of a word bash expands nothing in: one single-quoted string,
+    or single-quoted strings joined by `\\'` (the `'\\''` that puts a quote
+    into such a string). None for any other word."""
+    if node.type == "raw_string":
+        return _word(shell, node)
+    if node.type != "concatenation":
+        return None
+    parts = []
+    for child in node.children:
+        text = shell._word(child)
+        if child.type == "raw_string":
+            parts.append(text[1:-1])
+        elif text == "\\'":
+            parts.append("'")
+        else:
+            return None
+    return "".join(parts)
 
 
 def _sole_shell_flags(flags: list[str]) -> bool:
