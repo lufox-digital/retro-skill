@@ -548,18 +548,18 @@ coverage. Original task completion remains separate from this later check.
 ### Proposal list and coverage
 
 A Sweep proposes no fixed number of items. Every pre-pass candidate and every
-Phase 1b finding is read and ends with a decision, and so does every finding
-Phase 2 adds: a proposal, or a one-line disposition —
+Phase 1b finding is read and ends with a decision, and so does every finding a
+later phase adds (2, 2b, 3, 4b, 4c): a proposal, or a one-line disposition —
 
-- **duplicate** of a finding or proposal of this run, named (never of an
-  existing rule or control: Phase 5's "already covered" is no disposition);
+- **duplicate** of a finding or proposal of this run or of an earlier run of
+  this session, named (never of an existing rule or control: Phase 5's "already covered" is no disposition);
 - **no action**, with its cost;
 - **not a defect**, with the reason;
 - **rejected before**: the user rejected this fix earlier; name the entry in
   `~/.claude/retro/rejected-edits.md` or the record of the rejection, and do
   not propose it again.
 
-A disposition is set in Phase 2 or in Phases 5–7. Identical candidates of one
+A disposition is set in Phases 2–7. Identical candidates of one
 signal may share one line with their count. A short list that leaves
 candidates undecided is a sample, not a retrospective: one Sweep over a session
 with 31 user messages, 4283 tool calls and 422 pre-pass candidates reported 6
@@ -575,14 +575,16 @@ instead of deciding each one (ADR-014).
   confirmed in Phase 1. The file holds every proposal with its Why and How to
   apply, and every disposition line, grouped by signal with counts. The chat
   then shows the `critical` and `important` proposals in full, one line per
-  `nice-to-have` proposal (`#n · destination → target`), the number of
-  candidates with a disposition, and the path. With 10 or fewer, the chat holds
+  `nice-to-have` proposal (`#n · destination → target — what changes`), the
+  coverage table, the number of candidates with a disposition, and the path. With 10 or fewer, the chat holds
   everything and no file is written. When the write is refused, the full list
   goes into the chat; it is never dropped.
-- **Numbers.** Proposals are numbered once (`#1`, `#2`, …), and the chat and
-  the file use the same numbers. On a repeat run, a candidate that an earlier
-  run of this session already proposed names that run's report file and
-  number.
+- **Numbers.** Proposals are ranked by severity and, within one severity,
+  grouped by destination, then numbered once in that order (`#1` is the most
+  severe); the chat and the file use the same numbers. On a repeat run, a
+  candidate that an earlier run of this session already proposed is its
+  duplicate and names that run's report file, or its chat report when it wrote
+  none, and its number.
 - **Coverage per signal.** A table with one row per signal the pre-pass
   reported and one row `Review` for the Phase 1b findings, with the columns
   Signal, Pre-pass, Read, Proposal, Duplicate, No action, Not a defect and
@@ -591,10 +593,11 @@ instead of deciding each one (ADR-014).
   of its first candidate; its candidates in other rows count as `Duplicate` of
   it. A row whose `Read` is smaller than its `Pre-pass` gets one line naming
   the unread candidates and the reason, so a sample shows as one. Findings that
-  Phase 2 added without a pre-pass candidate are counted in rows whose
-  `Pre-pass` is `–`.
+  a later phase added without a pre-pass candidate are counted in their
+  signal's row with `Pre-pass` `–`.
 - **Modes.** These rules apply to the Sweep, also when Done chains it for gate
-  3, and to Spotlight, whose rows count the argument-matching candidates. The
+  3, and to Spotlight, whose rows are the signals found in the
+  argument-matching turns. The
   fast exit's report has no candidates to count. Outcome, Audit, Promote and
   Done keep their own report form.
 

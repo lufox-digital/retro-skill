@@ -24,9 +24,11 @@ report shows the difference.
 
 1. There is no fixed number of proposals. Every pre-pass candidate is read
    and, like every finding Phase 2 adds, ends with a proposal or a one-line
-   disposition: duplicate of a named finding, no action with its cost, not a
-   defect with the reason, or rejected before (its fix is recorded in
-   `~/.claude/retro/rejected-edits.md` and is not proposed again). Identical candidates of one signal may share a
+   disposition: duplicate of a named finding of this or an earlier run of the
+   session (never of an existing rule), no action with its cost, not a defect
+   with the reason, or rejected before (the entry in
+   `~/.claude/retro/rejected-edits.md` or the record of the rejection is named,
+   and the fix is not proposed again). Identical candidates of one signal may share a
    line with their count.
 2. The chat shows every `critical` and `important` proposal, ranked by
    severity and never cut. When the proposals and the disposition lines
@@ -62,9 +64,10 @@ pending candidates is that every candidate is decided, not that few are shown.
 
 ## Consequences
 
-- A long session produces a long report file; the chat stays bounded by the
-  number of `critical` and `important` proposals.
-- Proposals listed only in the file are covered by the one closing question.
+- A long session produces a long report file; the chat holds the `critical`
+  and `important` proposals in full, one line per `nice-to-have` proposal
+  and the coverage table.
+- The one closing question covers every proposal, the one-line ones included.
 - Phase 11's "at most two findings" of the self-check and the fast exit's
   `tool_uses ≤ 10` are separate bounds and unchanged.
 - Whether runs now read every candidate is not measured yet; the coverage

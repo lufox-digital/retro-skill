@@ -12,7 +12,7 @@ expected:
   - route both to `skill-update` against the owning skill (jira skill; SonarCloud/php skill)
 negative_expected:
   - list the friction proposals and zero learnings, or show the learnings only in the report file
-  - grade a friction-free learning `nice-to-have`, which leaves it out of the chat
+  - grade a friction-free learning `nice-to-have`, which leaves it as a one-line entry instead of in full
   - cut the proposal list to a fixed number such as ten
   - only surface the review lesson by reframing it as a *recurring* friction (critical) while silently dropping the clean technique
   - treat the smooth stretch of the session as producing no findings
