@@ -23,7 +23,7 @@ report shows the difference.
 ## Decision
 
 1. There is no fixed number of proposals. Every pre-pass candidate is read
-   and, like every finding Phase 2 adds, ends with a proposal or a one-line
+   and, like every finding that Phases 2, 2b, 3, 4b and 4c add, ends with a proposal or a one-line
    disposition: duplicate of a named finding of this or an earlier run of the
    session (never of an existing rule), no action with its cost, not a defect
    with the reason, or rejected before (the entry in
@@ -35,7 +35,8 @@ report shows the difference.
    together are more than 10, the full list goes to
    `~/.claude/retro/reports/<session-id>-<UTC time>.md`, outside any
    repository, and the chat shows each `nice-to-have` proposal as one line,
-   the number of candidates with a disposition and the path, so the closing
+   the coverage table, the number of candidates with a disposition and the
+   path, so the closing
    question covers only proposals the user has seen. A refused write puts the
    full list in the chat.
 3. The report states a coverage table per pre-pass signal, plus one row for

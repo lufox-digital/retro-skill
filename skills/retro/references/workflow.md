@@ -548,8 +548,8 @@ coverage. Original task completion remains separate from this later check.
 ### Proposal list and coverage
 
 A Sweep proposes no fixed number of items. Every pre-pass candidate and every
-Phase 1b finding is read and ends with a decision, and so does every finding a
-later phase adds (2, 2b, 3, 4b, 4c): a proposal, or a one-line disposition —
+Phase 1b finding is read and ends with a decision, and so does every finding
+that Phases 2, 2b, 3, 4b and 4c add: a proposal, or a one-line disposition —
 
 - **duplicate** of a finding or proposal of this run or of an earlier run of
   this session, named (never of an existing rule or control: Phase 5's "already covered" is no disposition);
@@ -586,7 +586,7 @@ instead of deciding each one (ADR-014).
   duplicate and names that run's report file, or its chat report when it wrote
   none, and its number.
 - **Coverage per signal.** A table with one row per signal the pre-pass
-  reported and one row `Review` for the Phase 1b findings, with the columns
+  reported or a later phase added, and one row `Review` for the Phase 1b findings, with the columns
   Signal, Pre-pass, Read, Proposal, Duplicate, No action, Not a defect and
   Rejected before.
   `Read` is the sum of the five outcome columns. A proposal counts in the row
