@@ -552,7 +552,8 @@ Phase 1b finding is read and ends with a decision, and so does every finding
 that Phases 2, 2b, 3, 4b and 4c add: a proposal, or a one-line disposition —
 
 - **duplicate** of a finding or proposal of this run or of an earlier run of
-  this session, named (never of an existing rule or control: Phase 5's "already covered" is no disposition);
+  this session, named (never of an existing rule or control: Phase 5's "already
+  covered" is no disposition);
 - **no action**, with its cost;
 - **not a defect**, with the reason;
 - **rejected before**: the user rejected this fix earlier; name the entry in
@@ -586,15 +587,15 @@ instead of deciding each one (ADR-014).
   duplicate and names that run's report file, or its chat report when it wrote
   none, and its number.
 - **Coverage per signal.** A table with one row per signal the pre-pass
-  reported or a later phase added, and one row `Review` for the Phase 1b findings, with the columns
-  Signal, Pre-pass, Read, Proposal, Duplicate, No action, Not a defect and
-  Rejected before.
-  `Read` is the sum of the five outcome columns. A proposal counts in the row
-  of its first candidate; its candidates in other rows count as `Duplicate` of
-  it. A row whose `Read` is smaller than its `Pre-pass` gets one line naming
-  the unread candidates and the reason, so a sample shows as one. Findings that
-  a later phase added without a pre-pass candidate are counted in their
-  signal's row with `Pre-pass` `–`.
+  reported or a later phase added, and one row `Review` for the Phase 1b
+  findings, with the columns Signal, Pre-pass, Read, Proposal, Duplicate, No
+  action, Not a defect and Rejected before. `Read` is the sum of the five
+  outcome columns. A proposal counts in the row of its first candidate; its
+  candidates in other rows count as `Duplicate` of it. A row whose `Read` is
+  smaller than its `Pre-pass` gets one line naming the unread candidates and
+  the reason, so a sample shows as one. Findings that a later phase added
+  without a pre-pass candidate are counted in their signal's row with
+  `Pre-pass` `–`.
 - **Modes.** These rules apply to the Sweep, also when Done chains it for gate
   3, and to Spotlight, whose rows are the signals found in the
   argument-matching turns. The

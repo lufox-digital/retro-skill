@@ -141,15 +141,15 @@ inferential findings the pre-pass cannot catch — in **both** classes below.
 
 Read every pre-pass candidate and every Phase 1b finding; do not sample. Each
 one, and each finding that Phases 2, 2b, 3, 4b and 4c add, ends with a
-decision: a proposal (Phase 7), or a one-line disposition —
-**duplicate** of a finding or proposal of this run or of an earlier run of this
-session (never of an existing rule or control, see Phase 5), **no action** (state the cost, as in Phase 5), **not
-a defect** (a false positive, with the reason) or **rejected before** (the user
-rejected this fix earlier: name the entry in `~/.claude/retro/rejected-edits.md`
-or the record of the rejection, and do not propose it again). A disposition is
-set in Phases 2–7. Identical candidates of one signal may share one
-line with their count (`A1 ×35: duplicate of #3`). Phase 10 counts the
-decisions per signal.
+decision: a proposal (Phase 7), or a one-line disposition — **duplicate** of a
+finding or proposal of this run or of an earlier run of this session (never of
+an existing rule or control, see Phase 5), **no action** (state the cost, as in
+Phase 5), **not a defect** (a false positive, with the reason) or **rejected
+before** (the user rejected this fix earlier: name the entry in
+`~/.claude/retro/rejected-edits.md` or the record of the rejection, and do not
+propose it again). A disposition is set in Phases 2–7. Identical candidates of
+one signal may share one line with their count (`A1 ×35: duplicate of #3`).
+Phase 10 counts the decisions per signal.
 
 ### Friction findings
 
@@ -543,10 +543,9 @@ write is refused, put the full list in the chat instead; never drop it. With 10
 or fewer, the chat holds everything and no file is written. The closing
 question covers every open proposal, the one-line ones included.
 
-**Coverage per signal.** For every signal the pre-pass reported or a later phase
-added, and in one row
-`Review` for the Phase 1b findings, state how many candidates were found, how
-many were read and how each read one was decided:
+**Coverage per signal.** For every signal the pre-pass reported or a later
+phase added, and in one row `Review` for the Phase 1b findings, state how many
+candidates were found, how many were read and how each read one was decided:
 
 ```
 | Signal | Pre-pass | Read | Proposal | Duplicate | No action | Not a defect | Rejected before |
