@@ -22,14 +22,14 @@ report shows the difference.
 
 ## Decision
 
-1. There is no fixed number of proposals. Every pre-pass candidate is read and,
-   like every finding that Phases 2, 2b, 3, 4b and 4c add, ends with a proposal
-   or a one-line disposition: duplicate of a named finding of this or an
-   earlier run of the session (never of an existing rule), no action with its
-   cost, not a defect with the reason, or rejected before (the entry in
-   `~/.claude/retro/rejected-edits.md` or the record of the rejection is named,
-   and the fix is not proposed again). Identical candidates of one signal may
-   share a line with their count.
+1. There is no fixed number of proposals. Every pre-pass candidate and every
+   Phase 1b finding is read and, like every finding that Phases 2, 2b, 3, 4b
+   and 4c add, ends with a proposal or a one-line disposition: duplicate of a
+   named finding of this or an earlier run of the session (never of an existing
+   rule), no action with its cost, not a defect with the reason, or rejected
+   before (the entry in `~/.claude/retro/rejected-edits.md` or the record of
+   the rejection is named, and the fix is not proposed again). Identical
+   candidates of one signal may share a line with their count.
 2. The chat shows every `critical` and `important` proposal, ranked by severity
    and never cut. When the proposals and the disposition lines together are
    more than 10, the full list goes to
@@ -38,10 +38,10 @@ report shows the difference.
    coverage table, the number of candidates with a disposition and the path, so
    the closing question covers only proposals the user has seen. A refused
    write puts the full list in the chat.
-3. The report states a coverage table per pre-pass signal, plus one row for
-   the review findings of Phase 1b: found, read, and the split into the five
-   outcomes. A row read below its found count names
-   the unread candidates and the reason.
+3. The report states a coverage table per signal the pre-pass reported or a
+   later phase added, plus one row for the review findings of Phase 1b: found,
+   read, and the split into the five outcomes. A row read below its found count
+   names the unread candidates and the reason.
 4. The learning protection stays, without trimming: reusable learnings are
    graded at least `important`, so they are listed in the chat however long
    the friction list is.
