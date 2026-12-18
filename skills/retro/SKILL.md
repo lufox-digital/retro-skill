@@ -121,8 +121,8 @@ decisions. Process critique grants no new authority.
    and merge (patch-workflow.md). For Promote, drain the source last (verified).
 10. Report — with one deviation line per phase of the mode table that did not
     run as prescribed (the fast exit's single line covers Phases 2–9) (`references/workflow.md` § Report deviations),
-    and the coverage per signal; above 10 items the full list goes to a report
-    file (`references/workflow.md` § Proposal list and coverage). When
+    and the coverage per signal; above 10 proposals and disposition lines the
+    full list goes to a report file (`references/workflow.md` § Proposal list and coverage). When
     proposals remain open, end with one closing question that the user answers
     in one word: `complete`, `noted` or `propose` (`references/workflow.md`
     § Closing question).

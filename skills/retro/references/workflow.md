@@ -547,14 +547,22 @@ coverage. Original task completion remains separate from this later check.
 
 ### Proposal list and coverage
 
-A Sweep proposes no fixed number of items. Every pre-pass candidate is read and
-ends with a decision, and so does every finding Phase 2 adds: a proposal, or a
-one-line disposition — **duplicate** of a named finding, **no action** with its
-cost, **not a defect** with the reason, or **rejected before** with its entry in
-`~/.claude/retro/rejected-edits.md` (not proposed again). Identical candidates of one signal
-may share one line with their count. A short list that leaves candidates
-undecided is a sample, not a retrospective: one Sweep over a session with 31
-user messages, 4283 tool calls and 422 pre-pass candidates reported 6
+A Sweep proposes no fixed number of items. Every pre-pass candidate and every
+Phase 1b finding is read and ends with a decision, and so does every finding
+Phase 2 adds: a proposal, or a one-line disposition —
+
+- **duplicate** of a finding or proposal of this run, named (never of an
+  existing rule or control: Phase 5's "already covered" is no disposition);
+- **no action**, with its cost;
+- **not a defect**, with the reason;
+- **rejected before**: the user rejected this fix earlier; name the entry in
+  `~/.claude/retro/rejected-edits.md` or the record of the rejection, and do
+  not propose it again.
+
+A disposition is set in Phase 2 or in Phases 5–7. Identical candidates of one
+signal may share one line with their count. A short list that leaves
+candidates undecided is a sample, not a retrospective: one Sweep over a session
+with 31 user messages, 4283 tool calls and 422 pre-pass candidates reported 6
 proposals under the earlier ten-item cap, which left room to pick candidates
 instead of deciding each one (ADR-014).
 
@@ -562,23 +570,33 @@ instead of deciding each one (ADR-014).
   never shortened to fit; reusable learnings (B16–B21) are among them.
 - **Report file.** When the proposals and the disposition lines together are
   more than 10, the full list goes to
-  `~/.claude/retro/reports/<session-id>-<UTC time as YYYYMMDDTHHMMSSZ>.md`,
-  outside any repository: every proposal with its Why and How to apply, and the
-  disposition of every candidate, grouped by signal with counts. The chat then
-  shows the `critical` and `important` proposals, the number of
-  `nice-to-have` proposals and of dispositions, and the path. With 10 or
-  fewer, the chat holds everything and no file is written. When the write is
-  refused, the full list goes into the chat; it is never dropped.
+  `~/.claude/retro/reports/<session id>-<UTC time as YYYYMMDDTHHMMSSZ>.md`,
+  outside any repository; the session id is the file stem of the transcript
+  confirmed in Phase 1. The file holds every proposal with its Why and How to
+  apply, and every disposition line, grouped by signal with counts. The chat
+  then shows the `critical` and `important` proposals in full, one line per
+  `nice-to-have` proposal (`#n · destination → target`), the number of
+  candidates with a disposition, and the path. With 10 or fewer, the chat holds
+  everything and no file is written. When the write is refused, the full list
+  goes into the chat; it is never dropped.
 - **Numbers.** Proposals are numbered once (`#1`, `#2`, …), and the chat and
-  the file use the same numbers, so a proposal listed only in the file can be
-  approved, edited or rejected like the others.
+  the file use the same numbers. On a repeat run, a candidate that an earlier
+  run of this session already proposed names that run's report file and
+  number.
 - **Coverage per signal.** A table with one row per signal the pre-pass
-  reported: `Signal | Pre-pass | Read | Proposal | Duplicate | No action | Not
-  a defect | Rejected before`. `Read` is the sum of the five outcome columns. A row whose
-  `Read` is smaller than its `Pre-pass` gets one line naming the unread
-  candidates and the reason, so a sample shows as one. Findings that Phase 2
-  added without a pre-pass candidate are counted in rows whose `Pre-pass` is
-  `–`.
+  reported and one row `Review` for the Phase 1b findings, with the columns
+  Signal, Pre-pass, Read, Proposal, Duplicate, No action, Not a defect and
+  Rejected before.
+  `Read` is the sum of the five outcome columns. A proposal counts in the row
+  of its first candidate; its candidates in other rows count as `Duplicate` of
+  it. A row whose `Read` is smaller than its `Pre-pass` gets one line naming
+  the unread candidates and the reason, so a sample shows as one. Findings that
+  Phase 2 added without a pre-pass candidate are counted in rows whose
+  `Pre-pass` is `–`.
+- **Modes.** These rules apply to the Sweep, also when Done chains it for gate
+  3, and to Spotlight, whose rows count the argument-matching candidates. The
+  fast exit's report has no candidates to count. Outcome, Audit, Promote and
+  Done keep their own report form.
 
 ### Closing question
 
@@ -594,8 +612,8 @@ what each one does:
 | `noted` / `fertig` | Change nothing; the user has taken note of the proposals |
 | `propose` / `vorlegen` | Create the PRs, review and fix them until a round finds nothing new, and leave them as drafts for the user |
 
-- One question covers all open proposals of the run, including those listed
-  only in the report file. Ask it once, as the last item of the report, never
+- One question covers all open proposals of the run, including the
+  `nice-to-have` ones the chat shows as one line each. Ask it once, as the last item of the report, never
   per proposal.
 - The answer is the Phase-8 mandate for those proposals. `complete` includes
   the merge in repositories the team owns; do not ask again per PR.

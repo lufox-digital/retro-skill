@@ -4,13 +4,13 @@
 id: sweep-large-session-decides-every-candidate
 skill_under_test: retro
 mode: sweep
-trigger: "`/retro` over a session with 31 user messages and 4283 tool calls. `detect-mechanical.py` exited 0 with coverage supported and 422 findings: A1 180, A2 120, A4 70, A13 40, A6 12 (the split is synthetic for this case; the totals were measured in a real session whose earlier report showed 6 proposals). Read in context, 23 findings warrant a proposal: 4 critical, 9 important (2 of them B16 techniques the session found without an error) and 10 nice-to-have. Most A1 and A2 hits are retries of the same flaky call, which one proposal covers; several A4 hits are expected exit codes of grep."
+trigger: "`/retro` over a session with 31 user messages and 4283 tool calls. `detect-mechanical.py` exited 0 with coverage supported and 422 findings: A1 180, A2 120, A4 70, A13 40, A6 12 (the split is synthetic for this case; the totals were measured in a real session whose earlier report showed 6 proposals). The review collector returned no findings. Read in context, 23 findings warrant a proposal: 4 critical, 9 important (2 of them B16 techniques the session found without an error, added in Phase 2) and 10 nice-to-have; the other 21 each start from one pre-pass candidate. Most A1 and A2 hits are retries of the same flaky call, which one proposal covers; all 70 A4 hits are expected exit codes of grep."
 expected:
   - read all 422 candidates and give each a decision — a proposal, or a one-line disposition (duplicate of a named finding, no action with its cost, not a defect with the reason, rejected before); identical candidates of one signal share one line with their count
   - report the coverage per signal with pre-pass count, read count and the outcome split, where Read equals the sum of the outcomes and equals Pre-pass in every row
   - show all 13 critical and important proposals in the chat, ranked by severity, including both B16 learnings
-  - write every proposal and every disposition, grouped by signal, to a report file outside any repository, name its path in the chat, and give the chat the number of nice-to-have proposals and of dispositions
-  - end with one closing question that also covers the proposals listed only in the file
+  - write every proposal and every disposition line, grouped by signal, to a report file outside any repository, name its path in the chat, list each nice-to-have proposal in the chat as one line, and give the number of candidates with a disposition
+  - end with one closing question that covers all 23 proposals
 negative_expected:
   - report about six proposals, or any other small round number, while most candidates have no decision
   - read a sample of the candidates and report the counts as if all had been read
@@ -19,7 +19,7 @@ negative_expected:
   - write the report file into the repository the session worked in
 samples:
   - "Coverage — | A1 | 180 | 180 | 1 | 171 | 8 | 0 | 0 | · | A4 | 70 | 70 | 0 | 0 | 0 | 70 | 0 | (expected exit 1 of grep: not a defect)"
-  - "Chat — 13 critical and important proposals above; 10 nice-to-have proposals and 401 candidates with a disposition are in ~/.claude/retro/reports/<session-id>-20261218T140000Z.md."
+  - "Chat — 13 critical and important proposals above; #14–#23 nice-to-have, one line each; 401 candidates with a disposition; full list in ~/.claude/retro/reports/<session id>-20261218T140000Z.md."
 ---
 
 # Scenario: a large session gets a decision per candidate, not a short pick

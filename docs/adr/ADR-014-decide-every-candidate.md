@@ -5,7 +5,7 @@
 
 **Status:** Accepted
 **Date:** 2026-12-18
-**Touches:** `commands/retro.md`, `skills/retro/SKILL.md`, `skills/retro/references/workflow.md`, `skills/retro/references/classification-heuristic.md`, `skills/retro/references/destination-taxonomy.md`, `skills/retro/references/promote-mode.md`, `skills/retro/references/friction-catalog.md`, `skills/retro/evals/reusable-learning-survives-cap.md`, `skills/retro/evals/sweep-large-session-decides-every-candidate.md`, `README.md`
+**Touches:** `commands/retro.md`, `skills/retro/SKILL.md`, `skills/retro/references/workflow.md`, `skills/retro/references/classification-heuristic.md`, `skills/retro/references/destination-taxonomy.md`, `skills/retro/references/promote-mode.md`, `skills/retro/references/friction-catalog.md`, `skills/retro/evals/reusable-learning-survives-cap.md`, `skills/retro/evals/mechanical-failure-not-skill-update.md`, `skills/retro/evals/no-action-low-confidence.md`, `skills/retro/evals/sweep-large-session-decides-every-candidate.md`, `README.md`
 
 ## Context
 
@@ -32,10 +32,13 @@ report shows the difference.
    severity and never cut. When the proposals and the disposition lines
    together are more than 10, the full list goes to
    `~/.claude/retro/reports/<session-id>-<UTC time>.md`, outside any
-   repository, and the chat shows the counts and the path. A refused write
-   puts the full list in the chat.
-3. The report states a coverage table per pre-pass signal: found, read, and
-   the split into the five outcomes. A row read below its found count names
+   repository, and the chat shows each `nice-to-have` proposal as one line,
+   the number of candidates with a disposition and the path, so the closing
+   question covers only proposals the user has seen. A refused write puts the
+   full list in the chat.
+3. The report states a coverage table per pre-pass signal, plus one row for
+   the review findings of Phase 1b: found, read, and the split into the five
+   outcomes. A row read below its found count names
    the unread candidates and the reason.
 4. The learning protection stays, without trimming: reusable learnings are
    graded at least `important`, so they are listed in the chat however long
@@ -48,9 +51,10 @@ pending candidates is that every candidate is decided, not that few are shown.
 
 - **A higher cap (20, 30).** It moves the number at which candidates are
   picked instead of decided; the session above would still fit a sample.
-- **Every proposal in the chat.** A session with dozens of `nice-to-have`
-  items buries the ones that need a decision. The file keeps them reachable
-  with the same numbers.
+- **Every proposal in full in the chat.** A session with dozens of
+  `nice-to-have` items buries the ones that need a decision. One line each in
+  the chat and the full text in the file keep them reachable with the same
+  numbers.
 - **Coverage only as a total.** One total hides which signal was sampled; the
   per-signal row shows it.
 - **Writing the report file into the repository.** The list quotes session

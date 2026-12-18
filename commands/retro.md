@@ -139,14 +139,16 @@ fast-exit report is a reasoned no-op for Done gate 3.
 For each pre-pass candidate, validate against the conversational context. Add
 inferential findings the pre-pass cannot catch — in **both** classes below.
 
-Read every pre-pass candidate; do not sample. Each one ends with a decision: a
-proposal (Phase 7), or a one-line disposition — **duplicate** of a named
-finding, **no action** (state the cost, as in Phase 5), **not a defect** (a
-false positive of the pre-pass, with the reason) or **rejected before** (its
-fix is recorded in `~/.claude/retro/rejected-edits.md`; name the entry and do
-not propose it again). Identical candidates of one
-signal may share one line with their count (`A1 ×35: duplicate of #3`).
-Phase 10 counts the decisions per signal.
+Read every pre-pass candidate and every Phase 1b finding; do not sample. Each
+one ends with a decision: a proposal (Phase 7), or a one-line disposition —
+**duplicate** of a finding or proposal of this run (never of an existing rule
+or control, see Phase 5), **no action** (state the cost, as in Phase 5), **not
+a defect** (a false positive, with the reason) or **rejected before** (the user
+rejected this fix earlier: name the entry in `~/.claude/retro/rejected-edits.md`
+or the record of the rejection, and do not propose it again). A disposition is
+set here or in Phases 5–7. Identical candidates of one signal may share one
+line with their count (`A1 ×35: duplicate of #3`). Phase 10 counts the
+decisions per signal.
 
 ### Friction findings
 
@@ -445,10 +447,12 @@ Per finding, generate prose:
 Group proposals by destination and rank them by severity (see
 `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/classification-heuristic.md` → "Severity inference").
 There is no fixed number of proposals: every candidate is a proposal or carries
-its disposition from Phase 2, so the count follows from the session. Do
-not cut the list to a round number, and do not pad it: a disposition is not a
-proposal. Number the proposals once (`#1`, `#2`, …) and use the same numbers
-in the chat and in the report file of Phase 10.
+a disposition (Phase 2), so the count follows from the session. Do not cut the
+list to a round number, and do not pad it: a disposition is not a proposal.
+Number the proposals once (`#1`, `#2`, …) and use the same numbers in the
+chat and in the report file of Phase 10. On a repeat run, a candidate that an
+earlier run of this session already proposed names that run's report file and
+number.
 
 **Do not let friction crowd out learnings.** Reusable-learning findings
 (B16–B21) are listed even when the friction list is long. A friction-free
@@ -525,18 +529,21 @@ Summary table:
 
 **Proposals in the chat.** Show every `critical` and `important` proposal,
 never shortened to fit. When the proposals and the disposition lines together
-are more than 10, write the full list to a report file and show in the chat the
-`critical` and `important` proposals, the number of `nice-to-have` proposals
-and of dispositions, and the file's path. The file holds every proposal with
-its Why and How to apply, and the disposition of every candidate, grouped by
-signal with counts. Write it outside any repository, to
-`~/.claude/retro/reports/<session-id>-<UTC time as YYYYMMDDTHHMMSSZ>.md`. When
-the write is refused, put the full list in the chat instead; never drop it.
-With 10 or fewer, the chat holds everything and no file is written. The closing
-question covers the proposals that are listed only in the file.
+are more than 10, write the full list to a report file. The chat then shows the
+`critical` and `important` proposals in full, one line per `nice-to-have`
+proposal (`#n · destination → target`), the number of candidates with a
+disposition, and the file's path. The file holds every proposal with its Why
+and How to apply, and every disposition line, grouped by signal with counts.
+Write it outside any repository, to
+`~/.claude/retro/reports/<session id>-<UTC time as YYYYMMDDTHHMMSSZ>.md`; the
+session id is the file stem of the transcript confirmed in Phase 1. When the
+write is refused, put the full list in the chat instead; never drop it. With 10
+or fewer, the chat holds everything and no file is written. The closing
+question covers every open proposal, the one-line ones included.
 
-**Coverage per signal.** For every signal the pre-pass reported, state how many
-candidates it found, how many were read and how each read one was decided:
+**Coverage per signal.** For every signal the pre-pass reported, and in one row
+`Review` for the Phase 1b findings, state how many candidates were found, how
+many were read and how each read one was decided:
 
 ```
 | Signal | Pre-pass | Read | Proposal | Duplicate | No action | Not a defect | Rejected before |
@@ -544,11 +551,15 @@ candidates it found, how many were read and how each read one was decided:
 | A1 | 37 | 37 | 1 | 29 | 6 | 0 | 1 |
 ```
 
-`Read` is the sum of the five outcome columns. A row whose `Read` is smaller
-than its `Pre-pass` gets one line naming the unread candidates and why they
-were not read: a stated coverage limit, never a silent sample. A finding that
-Phase 2 added without a pre-pass candidate (a B signal) is counted in a row
-whose `Pre-pass` is `–`. Full rules:
+`Read` is the sum of the five outcome columns. A proposal counts in the row of
+its first candidate; its candidates in other rows count as `Duplicate` of it.
+A row whose `Read` is smaller than its `Pre-pass` gets one line naming the
+unread candidates and why they were not read: a stated coverage limit, never a
+silent sample. A finding that Phase 2 added without a pre-pass candidate (a B
+signal) is counted in a row whose `Pre-pass` is `–`. These rules apply to the
+Sweep, also when Done chains it for gate 3, and to Spotlight, whose rows count
+the argument-matching candidates; Outcome, Audit, Promote and Done keep their
+own report form. Full rules:
 `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/workflow.md` § Proposal list and coverage.
 
 Every B21 item also gets a row in the documentation table: fact, starting point,
