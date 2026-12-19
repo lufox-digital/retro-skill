@@ -109,11 +109,12 @@ are (rule 1), so the same findings reappear on every run. Three binding rules:
    the number removed.
 
 A preamble or a file unit leaves as text, never as a file: Claude Code loads
-the global rules file in every session. When a preamble leaves, keep the
-frontmatter and the top-level title, and expect the section count to stay the
-same. A `unit: file` leaves the same way: remove the approved lines and keep
-the file with its title. A unit with `managed_block` is not edited by hand, as
-"Draining the personal stores" says.
+the global rules file in every session. Re-check its `content_sha256` over the
+whole slice first, as rule 3 says, then remove only the lines whose move was
+approved. Keep every other line of the slice, such as the frontmatter, the
+top-level title and a note that the sections refer to; the section count stays
+the same. A unit with `managed_block` is not edited by hand, as "Draining the
+personal stores" says.
 
 ### Draining the personal stores
 
