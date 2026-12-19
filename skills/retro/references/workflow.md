@@ -506,12 +506,16 @@ A Sweep that takes the fast exit (§ Sweep, ADR-004) skips Phases 2–9 with one
 deviation line; the Sweep column holds for every other Sweep.
 
 **Promote** substitutes Phase 1 with `${CLAUDE_SKILL_DIR}/scripts/scan-memory-inventory.py` (a
-filesystem inventory of every slug's `memory/`, not a transcript), skips Phases
+filesystem inventory of every slug's `memory/`, the global rules file and the
+other personal stores, not a transcript), skips Phases
 1b/2/2b/3/3b/3c/4b, runs Phases 4 and 4c–11 (4c for notes holding a fact about the team's
 own systems), and adds a verified **materialize-then-drain**
 post-step to Phase 9 — drain via `scan-memory-inventory.py drain <path>` only
 after actual target availability is confirmed (tombstone move, never `rm`; an
-inline unit of `MEMORY.md` drains by its `content_sha256`).
+inline unit of `MEMORY.md` drains by its `content_sha256`). A unit of the
+global rules file or of another personal store leaves its file as the agent
+edit `promote-mode.md` describes, a personal-store unit only after the user
+approved its removal.
 The low-level drain verifies the source hash, not target delivery; the agent
 must verify the latter. Keep the active note/index and bridge until then. The
 Phase-10 report gains availability and "Source drained?" columns.

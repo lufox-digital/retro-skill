@@ -92,6 +92,7 @@ def _load_sibling(filename: str):
 _masking = _load_sibling("mask-secrets.py")
 mask, squeeze = _masking.mask, _masking.squeeze
 fill_nested_result = _load_sibling("transcript-results.py").fill_nested_result
+_projects_root = _load_sibling("projects-root.py")
 
 # Line-start correction openers (EN + DE). Anchored so a mid-sentence "no" /
 # "nicht" inside ordinary prose does not trip the signal.
@@ -2803,28 +2804,7 @@ def _is_projects_root(directory: str) -> bool:
     Read from the file system of the machine the detector runs on: where the
     directory does not exist (another machine, a fixture path), it is not one.
     """
-    path = Path(directory)
-    try:
-        if not path.is_dir():
-            return False
-        # A bare-layout project (.bare beside its worktrees) is a repository too.
-        if any(
-            (p / marker).exists()
-            for p in (path, *path.parents)
-            for marker in (".git", ".bare")
-        ):
-            return False
-        repos = 0
-        for child in path.iterdir():
-            if child.is_dir() and any(
-                (child / marker).exists() for marker in (".git", ".bare")
-            ):
-                repos += 1
-                if repos >= 2:
-                    return True
-    except OSError:
-        return False
-    return False
+    return _projects_root.is_projects_root(Path(directory))
 
 
 def _personal_store(path: str) -> tuple[str, str, re.Match | None] | None:

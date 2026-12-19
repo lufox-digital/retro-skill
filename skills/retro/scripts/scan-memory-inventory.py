@@ -49,11 +49,22 @@ scan-only: the `drain` subcommand keeps refusing anything outside a
 removes the section only after the upward write is verified (see
 references/promote-mode.md).
 
+A third source, on by default, reads the other files that load for this user
+only: ~/.claude/rules/**/*.md, ~/.claude/docs/*.md, ~/.codex/AGENTS.md and the
+AGENTS.md or CLAUDE.md of a projects root (a directory outside any repository
+that holds several). Each `## ` section, the text before the first one, or a
+file without one as a whole, is a C2 finding whose current_location names the
+store and whose `unit` says which part it is; a unit that touches a block a
+tool manages carries `managed_block`. Pass
+--exclude-personal-stores to leave them out. Like the global rules file, this
+source is scan-only.
+
 Usage:
     uv run scan-memory-inventory.py [--project SLUG] [--memory-root PATH] \
         [--include-flagged-locations] [--project-dir PATH] \
         [--exclude-global-rules] [--global-rules-file PATH] \
-        [--output-format json|text]
+        [--exclude-personal-stores] [--claude-dir PATH] [--codex-rules-file PATH] \
+        [--projects-root PATH ...] [--output-format json|text]
     uv run scan-memory-inventory.py drain PATH [--memory-root PATH] [--expect-sha256 HEX]
         (PATH = MEMORY.md drains the one inline unit whose content_sha256 is HEX;
         --expect-sha256 is then required)
@@ -74,10 +85,10 @@ from pathlib import Path
 from typing import Any
 
 
-def _load_masking():
-    """mask-secrets.py, loaded by path: its name is hyphenated like ours."""
-    path = Path(__file__).resolve().parent / "mask-secrets.py"
-    spec = importlib.util.spec_from_file_location("mask_secrets", path)
+def _load_sibling(filename: str):
+    """A sibling script, loaded by path: its name is hyphenated like ours."""
+    path = Path(__file__).resolve().parent / filename
+    spec = importlib.util.spec_from_file_location(path.stem.replace("-", "_"), path)
     if spec is None or spec.loader is None:
         raise ImportError(f"cannot load {path}")
     module = importlib.util.module_from_spec(spec)
@@ -85,9 +96,12 @@ def _load_masking():
     return module
 
 
-_masking = _load_masking()
+_masking = _load_sibling("mask-secrets.py")
+_projects_root = _load_sibling("projects-root.py")
 
-DEFAULT_PROJECTS_DIR = Path.home() / ".claude" / "projects"
+CLAUDE_DIR_NAME = ".claude"
+CLAUDE_MD = "CLAUDE.md"
+DEFAULT_PROJECTS_DIR = Path.home() / CLAUDE_DIR_NAME / "projects"
 INDEX_FILE = "MEMORY.md"
 TOMBSTONE_DIR = ".promoted"
 WHY_MARKER = "**Why:**"
@@ -263,7 +277,7 @@ def _read_finding(
 def _flagged_findings(cwd: Path) -> list[dict[str, Any]]:
     """Opt-in B8 findings for deprecated project-local rule stores."""
     findings: list[dict[str, Any]] = []
-    candidates: list[tuple[Path, str]] = [(cwd / "CLAUDE.md", "project-CLAUDE.md")]
+    candidates: list[tuple[Path, str]] = [(cwd / CLAUDE_MD, "project-CLAUDE.md")]
     feedback_dir = cwd / "docs" / "feedback"
     if feedback_dir.is_dir():
         candidates += [(p, "docs/feedback") for p in sorted(feedback_dir.glob("*.md"))]
@@ -320,6 +334,182 @@ def _fence_step(line: str, fence: str) -> tuple[str, bool]:
     return "", True
 
 
+def _prose_lines(text: str) -> list[str]:
+    """Lines a reader reads: no leading frontmatter, no heading, no line that
+    opens or closes a fence, no HTML comment, no blank. Inside a fence every
+    other line is content, a `# ` comment or a shorter fence run too."""
+    found: list[str] = []
+    fence = ""
+    in_comment = False
+    for line in _without_frontmatter(text).splitlines(keepends=True):
+        was_open = bool(fence)
+        fence, _outside = _fence_step(line, fence)
+        stripped = line.strip()
+        if was_open != bool(fence) or not stripped:
+            continue
+        if was_open:
+            found.append(stripped)
+        elif in_comment or stripped.startswith("<!--"):
+            in_comment = "-->" not in (stripped if in_comment else stripped[4:])
+        elif not stripped.startswith("#"):
+            found.append(stripped)
+    return found
+
+
+def _without_frontmatter(text: str) -> str:
+    """The text after a leading `---` block, the frontmatter a rules file can
+    start with (`paths:` limits where it loads)."""
+    if not text.startswith("---\n"):
+        return text
+    end = text.find("\n---\n", 3)
+    return text if end < 0 else text[end + 5 :]
+
+
+# A block a tool writes and removes itself, as Plannotator does:
+# <!-- name:start ... --> ... <!-- name:end -->
+MANAGED_START = re.compile(r"<!--\s*([\w.-]+):start\b")
+MANAGED_END = re.compile(r"<!--\s*([\w.-]+):end\b")
+
+
+def _managed_block(text: str, start: int, end: int) -> str | None:
+    """The name of a tool-managed block that the unit [start, end) touches."""
+    open_at: dict[str, int] = {}
+    blocks: list[tuple[str, int, int]] = []
+    for m in sorted(
+        [*MANAGED_START.finditer(text), *MANAGED_END.finditer(text)],
+        key=lambda m: m.start(),
+    ):
+        if m.re is MANAGED_START:
+            # The block includes its marker lines: a unit that holds one,
+            # also at its end, is marked, so no removal cuts a marker pair.
+            open_at.setdefault(m.group(1), m.start())
+        elif m.group(1) in open_at:
+            blocks.append((m.group(1), open_at.pop(m.group(1)), m.end()))
+    blocks += [(name, at, len(text)) for name, at in open_at.items()]
+    for name, b_start, b_end in blocks:
+        if b_start < end and start < b_end:
+            return name
+    return None
+
+
+def _section_spans(text: str) -> list[tuple[str, int, int]]:
+    """(title, start, end) of each `## ` section; a `# ` heading ends one.
+    A heading line inside a code fence is a comment, not a heading."""
+    spans: list[tuple[str, int, int]] = []
+    section_start: int | None = None
+    title = ""
+    offset = 0
+    fence = ""  # the open ``` / ~~~ run
+    for line in text.splitlines(keepends=True):
+        fence, outside = _fence_step(line, fence)
+        if outside and line.startswith("## "):
+            if section_start is not None:
+                spans.append((title, section_start, offset))
+            section_start = offset
+            title = line[3:].strip()
+        elif outside and line.startswith("# ") and section_start is not None:
+            spans.append((title, section_start, offset))
+            section_start = None
+        offset += len(line)
+    if section_start is not None:
+        spans.append((title, section_start, offset))
+    return spans
+
+
+def _preamble_unit(
+    rules_file: Path, head: str, has_sections: bool, location: str
+) -> dict[str, Any] | None:
+    """The text before the first section, or a file without one, as a unit
+    when it holds more than headings and comments."""
+    prose = _prose_lines(head)
+    if not prose:
+        return None
+    first = next(
+        (ln[2:].strip() for ln in head.splitlines() if ln.startswith("# ")),
+        rules_file.name,
+    )
+    return {
+        "signal": "C2",
+        "name": "cross_project_pattern",
+        "source_path": str(rules_file),
+        "section_title": None,
+        "unit": "preamble" if has_sections else "file",
+        "content_sha256": hashlib.sha256(head.encode("utf-8")).hexdigest(),
+        "section_chars": len(head),
+        "title": first,
+        # Masked before it is cut, as in _section_unit.
+        "description": _masking.mask(prose[0])[:200],
+        "why": _extract_section(head, WHY_MARKER) or "",
+        "how_to_apply": _extract_section(head, HOWTO_MARKER) or "",
+        "current_location": location,
+    }
+
+
+def _section_unit(
+    rules_file: Path, title: str, raw_section: str, location: str
+) -> dict[str, Any] | None:
+    """One `## ` section as a finding, or None when it has no body."""
+    # Hash the exact slice, un-normalized — same race-check semantics as the
+    # raw-byte hashing of memory files (a whitespace-only edit is an edit).
+    body = raw_section.strip().partition("\n")[2].strip()
+    if not body:
+        return None
+    return {
+        "signal": "C2",
+        "name": "cross_project_pattern",
+        "source_path": str(rules_file),
+        "section_title": title,
+        "content_sha256": hashlib.sha256(raw_section.encode("utf-8")).hexdigest(),
+        "section_chars": len(raw_section),
+        "title": title,
+        # Masked before it is cut: a token cut short does not match
+        # its pattern, and its head would be printed.
+        "description": _masking.mask(body.splitlines()[0])[:200],
+        "why": _extract_section(body, WHY_MARKER) or "",
+        "how_to_apply": _extract_section(body, HOWTO_MARKER) or "",
+        "current_location": location,
+    }
+
+
+def _section_findings(
+    rules_file: Path, location: str, whole_file: bool = False
+) -> list[dict[str, Any]]:
+    """C2 findings: one per `## ` section of a rules file that loads for this
+    user only. `whole_file` also makes the text before the first section, or
+    a file without one, a finding of its own, and marks a unit that touches a
+    tool-managed block."""
+    if not rules_file.is_file():
+        return []
+    try:
+        text = rules_file.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    spans = _section_spans(text)
+    units: list[tuple[dict[str, Any], int, int]] = []
+    if whole_file:
+        head_end = spans[0][1] if spans else len(text)
+        pre = _preamble_unit(rules_file, text[:head_end], bool(spans), location)
+        if pre is not None:
+            units.append((pre, 0, head_end))
+    for title, start, end in spans:
+        finding = _section_unit(rules_file, title, text[start:end], location)
+        if finding is None:
+            continue
+        if whole_file:
+            finding["unit"] = "section"
+        units.append((finding, start, end))
+    if whole_file:
+        _mark_managed(text, units)
+    return [finding for finding, _start, _end in units]
+
+
+def _mark_managed(text: str, units: list[tuple[dict[str, Any], int, int]]) -> None:
+    """Name the tool-managed block a unit touches, as `managed_block`."""
+    for finding, start, end in units:
+        if managed := _managed_block(text, start, end):
+            finding["managed_block"] = managed
+
+
 def _global_rules_findings(rules_file: Path) -> list[dict[str, Any]]:
     """C2 findings, on by default: one per `## ` section of the global rules file.
 
@@ -334,59 +524,100 @@ def _global_rules_findings(rules_file: Path) -> list[dict[str, Any]]:
     every run. `section_chars` is the length of the slice `content_sha256`
     covers, so a run can rank sections by size.
     """
-    if not rules_file.is_file():
-        return []
+    return _section_findings(rules_file, "global-claude-md")
+
+
+# The other files that load for this user only (ADR-017, ADR-021): what A21
+# reports as a new write, Promote lists as stock. rules/ is read recursively and
+# docs/ one level deep, as A21 reads them.
+PERSONAL_STORE_LOCATIONS = {
+    "rules": "global-rules-dir",
+    "docs": "global-docs",
+    "codex": "codex-agents-md",
+    "projects-root": "projects-root-rules",
+}
+
+
+def _is_projects_root(path: Path) -> bool:
+    """A directory outside any git repository that holds two or more of them,
+    by the test that detect-mechanical.py's A21 uses too (projects-root.py)."""
+    return _projects_root.is_projects_root(path)
+
+
+def _owned_by_user(path: Path) -> bool:
+    """False for a directory that another user owns or anyone can write to,
+    such as /tmp: a file another user put there is not this user's rule."""
     try:
-        text = rules_file.read_text(encoding="utf-8", errors="replace")
+        st = path.stat()
     except OSError:
-        return []
-    findings: list[dict[str, Any]] = []
-    lines = text.splitlines(keepends=True)
-    section_start: int | None = None
-    title = ""
-    offset = 0
-    spans: list[tuple[str, int, int]] = []
-    fence = ""  # the open ``` / ~~~ run; a `# ` line inside is a comment
-    for line in lines:
-        fence, outside = _fence_step(line, fence)
-        if outside and line.startswith("## "):
-            if section_start is not None:
-                spans.append((title, section_start, offset))
-            section_start = offset
-            title = line[3:].strip()
-        elif outside and line.startswith("# ") and section_start is not None:
-            spans.append((title, section_start, offset))
-            section_start = None
-        offset += len(line)
-    if section_start is not None:
-        spans.append((title, section_start, offset))
-    for title, start, end in spans:
-        # Hash the exact slice, un-normalized — same race-check semantics as the
-        # raw-byte hashing of memory files (a whitespace-only edit is an edit).
-        raw_section = text[start:end]
-        section = raw_section.strip()
-        body = section.partition("\n")[2].strip()
-        if not body:
+        return False
+    if hasattr(os, "getuid") and st.st_uid != os.getuid():
+        return False
+    return not st.st_mode & 0o002
+
+
+def _projects_roots(memory_root: Path) -> list[Path]:
+    """Projects roots above the working directories the slugs encode.
+
+    A slug replaces each `/` of the directory with `-`, so a hyphen in a
+    directory name cannot be told apart; each ancestor of the decoded path is
+    tested instead, and a root with a hyphen anywhere in its path is missed
+    (pass it with --projects-root)."""
+    roots: list[Path] = []
+    if not memory_root.is_dir():
+        return roots
+    try:
+        slugs = sorted(memory_root.iterdir())
+    except OSError:
+        return roots
+    for slug in slugs:
+        if not slug.is_dir():
             continue
-        findings.append(
-            {
-                "signal": "C2",
-                "name": "cross_project_pattern",
-                "source_path": str(rules_file),
-                "section_title": title,
-                "content_sha256": hashlib.sha256(
-                    raw_section.encode("utf-8")
-                ).hexdigest(),
-                "section_chars": len(raw_section),
-                "title": title,
-                # Masked before it is cut: a token cut short no longer matches
-                # its pattern, and its head would be printed.
-                "description": _masking.mask(body.splitlines()[0])[:200],
-                "why": _extract_section(body, WHY_MARKER) or "",
-                "how_to_apply": _extract_section(body, HOWTO_MARKER) or "",
-                "current_location": "global-claude-md",
-            }
-        )
+        root = _nearest_root(Path("/" + slug.name[1:].replace("-", "/")))
+        if root is not None and root not in roots:
+            roots.append(root)
+    return roots
+
+
+def _nearest_root(guess: Path) -> Path | None:
+    """The nearest ancestor of `guess` (itself included) that is a projects
+    root this user owns, or None."""
+    for candidate in (guess, *guess.parents):
+        if candidate == candidate.parent:
+            return None
+        if _is_projects_root(candidate) and _owned_by_user(candidate):
+            return candidate
+    return None
+
+
+def _personal_store_findings(
+    claude_dir: Path | None, codex_rules: Path | None, roots: list[Path]
+) -> list[dict[str, Any]]:
+    files: list[tuple[Path, str]] = []
+    if claude_dir is not None:
+        rules = claude_dir / "rules"
+        if rules.is_dir():
+            files += [
+                (p, PERSONAL_STORE_LOCATIONS["rules"])
+                for p in sorted(rules.rglob("*.md"))
+                if p.is_file()
+            ]
+        docs = claude_dir / "docs"
+        if docs.is_dir():
+            files += [
+                (p, PERSONAL_STORE_LOCATIONS["docs"])
+                for p in sorted(docs.glob("*.md"))
+                if p.is_file()
+            ]
+    if codex_rules is not None and codex_rules.is_file():
+        files.append((codex_rules, PERSONAL_STORE_LOCATIONS["codex"]))
+    for root in roots:
+        for name in ("AGENTS.md", CLAUDE_MD):
+            if (root / name).is_file():
+                files.append((root / name, PERSONAL_STORE_LOCATIONS["projects-root"]))
+    findings: list[dict[str, Any]] = []
+    for path, location in files:
+        findings.extend(_section_findings(path, location, whole_file=True))
     return findings
 
 
@@ -565,6 +796,20 @@ def cmd_scan(args) -> int:
 
     if not getattr(args, "exclude_global_rules", False):
         findings.extend(_global_rules_findings(args.global_rules_file))
+
+    # Set by the argument parser; a caller that builds its own namespace
+    # without these fields reads no personal store.
+    if not getattr(args, "exclude_personal_stores", False):
+        roots = getattr(args, "projects_root", ())
+        if roots is None:
+            roots = _projects_roots(memory_root)
+        findings.extend(
+            _personal_store_findings(
+                getattr(args, "claude_dir", None),
+                getattr(args, "codex_rules_file", None),
+                list(roots),
+            )
+        )
 
     findings = [_masked_finding(f) for f in findings]
 
@@ -1043,8 +1288,34 @@ def main() -> int:
     parser.add_argument(
         "--global-rules-file",
         type=Path,
-        default=Path.home() / ".claude" / "CLAUDE.md",
+        default=Path.home() / CLAUDE_DIR_NAME / CLAUDE_MD,
         help="Global rules file scanned unless --exclude-global-rules is given",
+    )
+    parser.add_argument(
+        "--exclude-personal-stores",
+        action="store_true",
+        help="Do not emit the C2 findings for ~/.claude/rules/, ~/.claude/docs/, "
+        "~/.codex/AGENTS.md and the AGENTS.md or CLAUDE.md of a projects root "
+        "(scanned by default; scan-only, a drain stays an agent edit)",
+    )
+    parser.add_argument(
+        "--claude-dir",
+        type=Path,
+        default=Path.home() / CLAUDE_DIR_NAME,
+        help="Directory whose rules/ and docs/ are scanned",
+    )
+    parser.add_argument(
+        "--codex-rules-file",
+        type=Path,
+        default=Path.home() / ".codex" / "AGENTS.md",
+    )
+    parser.add_argument(
+        "--projects-root",
+        type=Path,
+        action="append",
+        default=None,
+        help="A directory outside any repository that holds several; repeatable. "
+        "Default: the projects roots above the directories the slugs encode",
     )
     parser.add_argument("--output-format", choices=["json", "text"], default="json")
 
