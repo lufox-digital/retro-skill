@@ -243,6 +243,20 @@ class PersonalStoreWriteTest(unittest.TestCase):
         self.assertEqual(out[0]["slug"], "-home-cybot-projects")
         self.assertIn("drain the note with /retro promote", out[0]["hint"])
 
+    def test_every_store_hint_hands_a_chat_decision_to_b25(self):
+        edits = (
+            REAL_EDIT,
+            {
+                "file_path": "/home/cybot/.claude/CLAUDE.md",
+                "old_string": "a",
+                "new_string": "b",
+            },
+        )
+        for inp in edits:
+            with self.subTest(path=inp["file_path"]):
+                out = a21(tool_use_pair("t1", "Edit", inp, "updated"))
+                self.assertIn("is B25", out[0]["hint"])
+
     def test_real_code_mode_edit_of_global_rules_fires_once(self):
         path = "/home/cybot/.claude/CLAUDE.md"
         events = code_mode_events(

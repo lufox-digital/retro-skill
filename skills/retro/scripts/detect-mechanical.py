@@ -2758,6 +2758,11 @@ CODE_MODE_WRITE = re.compile(
 )
 SHELL_WRITE_REDIRECTS = {">", ">>", ">|", "&>", "&>>"}
 PYTHON_PROGRAM = re.compile(r"python(?:3(?:\.\d+)?)?")
+# A write that records a decision the user stated in chat is B25's to route.
+A21_DECISION_NOTE = (
+    " A decision the user stated in chat that binds others is B25: route it "
+    "by its reach, and count this write as its Duplicate."
+)
 PERSONAL_STORE_HINTS = {
     "memory": (
         "Auto-memory is a silo: cwd-scoped and read by nobody else. "
@@ -2934,7 +2939,11 @@ def signal_memory_store_write(tool_uses) -> list[dict]:
             if kind == "memory":
                 entry["slug"] = mask(m.group("slug"))
                 entry["index"] = m.group("rel").replace("\\", "/") == "MEMORY.md"
-            entry.update(store=kind, turns=[], hint=PERSONAL_STORE_HINTS[kind])
+            entry.update(
+                store=kind,
+                turns=[],
+                hint=PERSONAL_STORE_HINTS[kind] + A21_DECISION_NOTE,
+            )
             by_file[key] = entry
         entry["turns"].append(i)
 
