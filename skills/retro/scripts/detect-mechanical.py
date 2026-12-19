@@ -41,8 +41,9 @@ Signals implemented (Schicht A — full catalog):
         enough to be a script)
     A20 Wait loop (wait_loop / wait_loop_terminal_condition — hand-rolled
         polling)
-    A21 Auto-memory write (memory_store_write — a note written into a
-        cwd-scoped ~/.claude/projects/<slug>/memory/ silo)
+    A21 Personal-store write (memory_store_write — a note written into a
+        store the team cannot read: auto-memory, ~/.claude rules and docs,
+        ~/.codex/AGENTS.md, the projects root; ADR-017)
     C6  Written rule violated repeatedly (written_rule_violated_repeatedly —
         a rule in CLAUDE.md that A11/A13/A14/A15 keep tripping)
 """
@@ -2716,57 +2717,215 @@ def signal_wait_loop_inefficiency(tool_uses) -> list[dict]:
     return out
 
 
-# A21 — a write into a cwd-scoped auto-memory store. The rule is old
+# A21 — a write into a personal store the team cannot read. The rule is old
 # (destination-taxonomy.md: never write to ~/.claude/projects/<slug>/memory/),
 # but only /retro promote looked at that directory, and only when someone ran
 # it. A note written during the session therefore left no trace in the normal
-# run. Write-class tools carry the path in their input, so the check is a path
-# match; a write through Bash is not covered here.
+# run. ADR-017 widens the scope from the auto-memory dirs to every file that
+# loads for this user only: ~/.claude/CLAUDE.md, ~/.claude/rules/*.md,
+# ~/.claude/docs/*.md, ~/.codex/AGENTS.md and the AGENTS.md or CLAUDE.md of the
+# projects root. Write-class tools carry the path in their input; a Bash
+# redirect, tee, sed -i or python names it in the command; a Code Mode script
+# names it in write("<path>", …) or edit("<path>", …). Only a literal path
+# counts: ~, $HOME and ${HOME} stand for the home directory, anything else
+# computed at run time is not read.
 # Either separator: native Windows Claude Code writes `C:\Users\…\.claude\…`.
 # Anchored to a home directory (/home/<u>, /Users/<u>, /root, a Windows or
 # WSL-mounted C:\Users\<u>): a fixture tree such as
 # /tmp/x/.claude/projects/-p/memory/ in retro's own tests is not a store.
-MEMORY_STORE_PATH = re.compile(
-    r"^(?:[A-Za-z]:|/mnt/[A-Za-z])?[/\\](?:(?:home|Users)[/\\][^/\\]+|root)"
-    r"[/\\]\.claude[/\\]projects[/\\](?P<slug>[^/\\]+)[/\\]memory[/\\](?P<rel>.+)$"
+HOME_ANCHOR = (
+    r"(?:~|\$HOME|\$\{HOME\}|(?:[A-Za-z]:|/mnt/[A-Za-z])?[/\\]"
+    r"(?:(?:home|Users)[/\\][^/\\]+|root))"
 )
+MEMORY_STORE_PATH = re.compile(
+    r"^" + HOME_ANCHOR + r"[/\\]\.claude[/\\]projects[/\\](?P<slug>[^/\\]+)"
+    r"[/\\]memory[/\\](?P<rel>.+)$"
+)
+GLOBAL_RULES_PATH = re.compile(
+    r"^" + HOME_ANCHOR + r"[/\\]\.claude[/\\]"
+    r"(?P<rel>CLAUDE\.md|(?:rules|docs)[/\\][^/\\]+\.md)$"
+)
+CODEX_RULES_PATH = re.compile(
+    r"^" + HOME_ANCHOR + r"[/\\]\.codex[/\\](?P<rel>AGENTS\.md)$"
+)
+ROOT_RULES_FILE = re.compile(r"^/(?:[^/]+/)*(?:AGENTS|CLAUDE)\.md$")
 MEMORY_WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
+# write("<path>", …) or edit("<path>", …) of a Code Mode script, never a method
+# such as fs.write(…); a template literal is literal only without ${…}.
+CODE_MODE_WRITE = re.compile(
+    r"(?<![\w.$])(?:write|edit)\(\s*(?P<q>[\"'`])(?P<path>(?:(?!(?P=q))[^\\\n$])+)(?P=q)"
+)
+SHELL_WRITE_REDIRECTS = {">", ">>", ">|", "&>", "&>>"}
+PYTHON_PROGRAM = re.compile(r"python(?:3(?:\.\d+)?)?")
+PERSONAL_STORE_HINTS = {
+    "memory": (
+        "Auto-memory is a silo: cwd-scoped and read by nobody else. "
+        "Route the content to its owner instead — the project's "
+        "AGENTS.md or docs, or the skill that owns the topic — and "
+        "drain the note with /retro promote."
+    ),
+    "global-rules": (
+        "~/.claude/CLAUDE.md, rules/ and docs/ load for this user only. Route "
+        "a project fact to the project's AGENTS.md or docs and a technique to "
+        "the skill that owns it; keep here only the user's own preference."
+    ),
+    "codex-rules": (
+        "~/.codex/AGENTS.md loads for this user's Codex only. Route a project "
+        "fact to the project's AGENTS.md or docs and a technique to the skill "
+        "that owns it; keep here only the user's own preference."
+    ),
+    "projects-root": (
+        "The projects root is no repository: nobody else clones its AGENTS.md "
+        "or CLAUDE.md. Route a project fact to that project's AGENTS.md or "
+        "docs and a technique to the skill that owns it; keep here only the "
+        "user's own preference."
+    ),
+}
 
 
-def signal_memory_store_write(tool_uses) -> list[dict]:
-    """One finding per memory file the session wrote with a write-class tool."""
-    by_file: dict[str, dict] = {}
-    for i, name, inp, _result, is_error in tool_uses:
-        # A rejected write left the note as it was.
-        if is_error or name not in MEMORY_WRITE_TOOLS:
-            continue
-        inp = inp or {}
-        path = inp.get("file_path") or inp.get("notebook_path") or ""
-        m = MEMORY_STORE_PATH.search(str(path))
-        if not m:
-            continue
+@functools.cache
+def _is_projects_root(directory: str) -> bool:
+    """A directory outside any git repository that holds two or more of them.
+
+    Read from the file system of the machine the detector runs on: where the
+    directory does not exist (another machine, a fixture path), it is not one.
+    """
+    path = Path(directory)
+    try:
+        if not path.is_dir():
+            return False
+        if any((p / ".git").exists() for p in (path, *path.parents)):
+            return False
+        repos = 0
+        for child in path.iterdir():
+            if child.is_dir() and any(
+                (child / marker).exists() for marker in (".git", ".bare")
+            ):
+                repos += 1
+                if repos >= 2:
+                    return True
+    except OSError:
+        return False
+    return False
+
+
+def _personal_store(path: str) -> tuple[str, str, re.Match | None] | None:
+    """(store kind, key, match) of a path in a personal store, else None.
+
+    The key ignores how the home directory was spelled, so ~/.claude/CLAUDE.md
+    in a Bash call and /home/<u>/.claude/CLAUDE.md in an Edit are one file.
+    """
+    m = MEMORY_STORE_PATH.search(path)
+    if m:
         rel = m.group("rel").replace("\\", "/")
         # A tombstone is what /retro promote leaves behind after draining.
         if rel.startswith(".promoted/"):
-            continue
-        entry = by_file.setdefault(
-            path,
-            {
-                "signal": "A21",
-                "name": "memory_store_write",
-                "file": mask(path),
-                "slug": mask(m.group("slug")),
-                "index": rel == "MEMORY.md",
-                "turns": [],
-                "hint": (
-                    "Auto-memory is a silo: cwd-scoped and read by nobody else. "
-                    "Route the content to its owner instead — the project's "
-                    "AGENTS.md or docs, or the skill that owns the topic — and "
-                    "drain the note with /retro promote."
-                ),
-            },
-        )
+            return None
+        return "memory", f"memory:{m.group('slug')}/{rel}", m
+    for kind, pattern in (
+        ("global-rules", GLOBAL_RULES_PATH),
+        ("codex-rules", CODEX_RULES_PATH),
+    ):
+        m = pattern.search(path)
+        if m:
+            rel = m.group("rel").replace("\\", "/")
+            return kind, f"{kind}:{rel}", m
+    if ROOT_RULES_FILE.match(path) and _is_projects_root(str(Path(path).parent)):
+        return "projects-root", f"projects-root:{path}", None
+    return None
+
+
+def _shell_word(node, data: bytes) -> str | None:
+    """The word a shell node stands for, quotes removed; None if not one word."""
+    text = data[node.start_byte : node.end_byte].decode("utf-8", "surrogatepass")
+    try:
+        words = shlex.split(text)
+    except ValueError:
+        return None
+    return words[0] if len(words) == 1 else None
+
+
+def _bash_write_targets(command: str) -> list[str]:
+    """Paths a Bash command may write: redirect targets and the operands of
+    tee, sed -i and python. A python that only reads its operand counts too."""
+    data = command.encode("utf-8", "surrogatepass")
+    root = _bash_parser().parse(data).root_node
+    out: list[str] = []
+    for node in _walk_shell(root):
+        if node.type == "file_redirect":
+            op = next((c.type for c in node.children if not c.is_named), None)
+            dest = node.child_by_field_name("destination")
+            if op in SHELL_WRITE_REDIRECTS and dest is not None:
+                out.append(_shell_word(dest, data) or "")
+        elif node.type == "command":
+            name = node.child_by_field_name("name")
+            prog = (_shell_word(name, data) or "") if name is not None else ""
+            prog = prog.rsplit("/", 1)[-1]
+            words = [
+                _shell_word(arg, data) or ""
+                for arg in node.children_by_field_name("argument")
+            ]
+            in_place = any(
+                w == "--in-place"
+                or w.startswith("--in-place=")
+                or (w.startswith("-") and not w.startswith("--") and "i" in w[1:])
+                for w in words
+            )
+            runs_python = PYTHON_PROGRAM.fullmatch(prog) or (
+                prog == "uv" and any(PYTHON_PROGRAM.fullmatch(w) for w in words)
+            )
+            if prog == "tee" or (prog == "sed" and in_place) or runs_python:
+                out += [w for w in words if not w.startswith("-")]
+    return [p for p in out if p]
+
+
+def _write_paths(name: str, inp: dict) -> list[str]:
+    if name in MEMORY_WRITE_TOOLS:
+        return [str(inp.get("file_path") or inp.get("notebook_path") or "")]
+    if name == "Bash" and isinstance(inp.get("command"), str):
+        return _bash_write_targets(inp["command"])
+    return []
+
+
+def signal_memory_store_write(tool_uses) -> list[dict]:
+    """One finding per personal-store file the session wrote.
+
+    Claude Code records each call of a Code Mode script as a call of its own;
+    a path in a script's code counts only for a file no recorded call names.
+    """
+    by_file: dict[str, dict[str, Any]] = {}
+    recorded: set[str] = set()
+    scripts: list[tuple[int, str]] = []
+
+    def add(i: int, path: str, store) -> None:
+        kind, key, m = store
+        entry: dict[str, Any] | None = by_file.get(key)
+        if entry is None:
+            entry = {"signal": "A21", "name": "memory_store_write", "file": mask(path)}
+            if kind == "memory":
+                entry["slug"] = mask(m.group("slug"))
+                entry["index"] = m.group("rel").replace("\\", "/") == "MEMORY.md"
+            entry.update(store=kind, turns=[], hint=PERSONAL_STORE_HINTS[kind])
+            by_file[key] = entry
         entry["turns"].append(i)
+
+    for i, name, inp, _result, is_error in tool_uses:
+        inp = inp or {}
+        for path in _write_paths(name, inp):
+            store = _personal_store(path)
+            if store:
+                recorded.add(store[1])
+                # A rejected write left the file as it was.
+                if not is_error:
+                    add(i, path, store)
+        code = inp.get("code")
+        if name == CODE_MODE_TOOL and not is_error and isinstance(code, str):
+            scripts.append((i, code))
+    for i, code in scripts:
+        for m in CODE_MODE_WRITE.finditer(code):
+            store = _personal_store(m.group("path"))
+            if store and store[1] not in recorded:
+                add(i, m.group("path"), store)
     return list(by_file.values())
 
 

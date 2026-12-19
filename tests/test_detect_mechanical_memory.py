@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: Lufox Digital GmbH
 
-"""A21 (a write into an auto-memory store) and the request-log events that
+"""A21 (a write into a personal store) and the request-log events that
 replay earlier messages in a Claude Code transcript."""
 
 from __future__ import annotations
@@ -127,6 +127,166 @@ class MemoryStoreWriteTest(unittest.TestCase):
         self.assertEqual(
             a21(tool_use_pair("t1", "Read", {"file_path": REAL_EDIT["file_path"]}, "")),
             [],
+        )
+
+
+# Case 1 of the wider scope: a Code Mode script that edited ~/.claude/CLAUDE.md,
+# shaped as a real session recorded it on 2026-12 (dispatched script, a Poll,
+# then the script's own call as an isVirtual Edit). The rule text is replaced.
+def code_mode_events(code, inner=None, inner_error=False):
+    events = tool_use_pair("toolu_01", "REPL", {"code": code}, "(dispatched #1)")
+    events += tool_use_pair("toolu_02", "Poll", {}, "settled")
+    if inner is not None:
+        name, input_ = inner
+        for event in tool_use_pair(
+            "repl_068b2eef",
+            name,
+            input_,
+            "denied" if inner_error else "ok",
+            is_error=inner_error,
+        ):
+            event["isVirtual"] = True
+            events.append(event)
+    return events
+
+
+class PersonalStoreWriteTest(unittest.TestCase):
+    def stores(self, events):
+        return [(f["store"], f["file"]) for f in a21(events)]
+
+    def test_memory_finding_keeps_its_fields(self):
+        out = a21(tool_use_pair("t1", "Edit", REAL_EDIT, "updated"))
+        self.assertEqual(out[0]["store"], "memory")
+        self.assertEqual(out[0]["name"], "memory_store_write")
+        self.assertEqual(out[0]["slug"], "-home-cybot-projects")
+        self.assertIn("drain the note with /retro promote", out[0]["hint"])
+
+    def test_real_code_mode_edit_of_global_rules_fires_once(self):
+        path = "/home/cybot/.claude/CLAUDE.md"
+        events = code_mode_events(
+            f"await edit('{path}', 'old rule', 'new rule');",
+            ("Edit", {"file_path": path, "old_string": "a", "new_string": "b"}),
+        )
+        out = a21(events)
+        self.assertEqual(
+            [(f["store"], len(f["turns"])) for f in out], [("global-rules", 1)]
+        )
+        self.assertNotIn("slug", out[0])
+
+    def test_refused_code_mode_write_does_not_fire(self):
+        path = "/home/cybot/.claude/CLAUDE.md"
+        events = code_mode_events(
+            f"await write('{path}', text);",
+            ("Write", {"file_path": path, "content": "x"}),
+            inner_error=True,
+        )
+        self.assertEqual(a21(events), [])
+
+    def test_code_mode_literal_without_recorded_call_fires(self):
+        events = code_mode_events('await write("~/.claude/rules/inbox.md", text);')
+        self.assertEqual(
+            self.stores(events), [("global-rules", "~/.claude/rules/inbox.md")]
+        )
+
+    def test_code_mode_path_built_at_runtime_does_not_fire(self):
+        events = code_mode_events(
+            "await write(`${DA}/claude/CLAUDE.md`, text); log.write('/home/u/.claude/CLAUDE.md');"
+            " await edit(`${HOME}/.claude/CLAUDE.md`, a, b);"
+        )
+        self.assertEqual(a21(events), [])
+
+    def test_write_tools_on_rule_files_fire_with_their_store(self):
+        paths = {
+            "/home/u/.claude/CLAUDE.md": "global-rules",
+            "/home/u/.claude/rules/plannotator-inbox.md": "global-rules",
+            "/home/u/.claude/docs/timetracker.md": "global-rules",
+            "/home/u/.codex/AGENTS.md": "codex-rules",
+        }
+        events = []
+        for n, path in enumerate(paths):
+            events += tool_use_pair(f"t{n}", "Write", {"file_path": path}, "ok")
+        self.assertEqual(self.stores(events), [(s, p) for p, s in paths.items()])
+
+    def test_other_files_under_the_home_dirs_do_not_fire(self):
+        events = []
+        for n, path in enumerate(
+            (
+                "/home/u/.claude/settings.json",
+                "/home/u/.claude/rules/sub/x.md",
+                "/home/u/.codex/config.toml",
+                "/tmp/x/.claude/CLAUDE.md",
+            )
+        ):
+            events += tool_use_pair(f"t{n}", "Write", {"file_path": path}, "ok")
+        self.assertEqual(a21(events), [])
+
+    def test_bash_writes_with_a_literal_path_fire(self):
+        commands = {
+            "cat >> ~/.claude/CLAUDE.md <<'EOF'\n- a rule\nEOF": "global-rules",
+            'echo x | tee -a "$HOME/.claude/rules/a.md" >/dev/null': "global-rules",
+            "sed -i 's/a/b/' ~/.claude/docs/a.md": "global-rules",
+            "python3 fix.py /home/u/.codex/AGENTS.md": "codex-rules",
+            "printf x > /home/u/.claude/projects/-p/memory/n.md": "memory",
+        }
+        events = []
+        for n, command in enumerate(commands):
+            events += tool_use_pair(f"t{n}", "Bash", {"command": command}, "")
+        self.assertEqual([f["store"] for f in a21(events)], list(commands.values()))
+
+    def test_bash_reads_and_runtime_paths_do_not_fire(self):
+        events = []
+        for n, command in enumerate(
+            (
+                "cat ~/.claude/CLAUDE.md > /tmp/x",
+                "grep -n rule ~/.claude/rules/a.md",
+                "sed -n 1p ~/.claude/docs/a.md",
+                'echo x > "$DIR/.claude/CLAUDE.md"',
+                "diff ~/.codex/AGENTS.md /tmp/y 2>&1",
+            )
+        ):
+            events += tool_use_pair(f"t{n}", "Bash", {"command": command}, "")
+        self.assertEqual(a21(events), [])
+
+    def test_one_finding_per_file_across_spellings(self):
+        events = tool_use_pair(
+            "t1", "Bash", {"command": "echo x >> ~/.claude/CLAUDE.md"}, ""
+        )
+        events += tool_use_pair(
+            "t2", "Edit", {"file_path": "/home/u/.claude/CLAUDE.md"}, "ok"
+        )
+        out = a21(events)
+        self.assertEqual(
+            [(f["store"], len(f["turns"])) for f in out], [("global-rules", 2)]
+        )
+
+    def test_projects_root_rules_file_fires(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a" / ".git").mkdir(parents=True)
+            (root / "b" / ".bare").mkdir(parents=True)
+            (root / "lonely").mkdir()
+            (root / "single" / "r" / ".git").mkdir(parents=True)
+            for name in ("x", "y"):  # a repository holding two checkouts
+                (root / "mono" / name / ".git").mkdir(parents=True)
+            (root / "mono" / ".git").mkdir()
+            events = []
+            for n, path in enumerate(
+                (
+                    root / "AGENTS.md",  # the projects root
+                    root / "CLAUDE.md",
+                    root / "a" / "AGENTS.md",  # a repository's own file
+                    root / "lonely" / "AGENTS.md",  # holds no repositories
+                    root / "single" / "AGENTS.md",  # holds one
+                    root / "mono" / "AGENTS.md",  # is a repository itself
+                )
+            ):
+                events += tool_use_pair(
+                    f"t{n}", "Write", {"file_path": str(path)}, "ok"
+                )
+            out = a21(events)
+        self.assertEqual(
+            [(f["store"], Path(f["file"]).name) for f in out],
+            [("projects-root", "AGENTS.md"), ("projects-root", "CLAUDE.md")],
         )
 
 

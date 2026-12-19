@@ -1,0 +1,77 @@
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: Lufox Digital GmbH -->
+
+# ADR-017: A21 covers every personal store, not only auto-memory
+
+**Status:** Proposed
+**Date:** 2026-12-19
+**Touches:** `skills/retro/scripts/detect-mechanical.py`, `tests/test_detect_mechanical_memory.py`, `skills/retro/references/friction-catalog.md`, `skills/retro/references/classification-heuristic.md`
+
+## Context
+
+A21 fired only for `Write`, `Edit`, `MultiEdit` and `NotebookEdit` on
+`~/.claude/projects/<slug>/memory/`. An audit of 102 past retro runs found
+writes to `~/.claude/CLAUDE.md`, `~/.claude/docs/` and `~/.claude/rules/`
+through Edit, Write and Code Mode that A21 did not report. Those files load for
+one user on one machine, like the memory store, and a team fact parked there
+is lost to everyone else.
+
+Seventeen literal `write("<path>")` / `edit("<path>")` calls in Code Mode
+scripts of twelve transcripts on this machine were checked: every one has a
+recorded call of its own (an `isVirtual` Write or Edit with a `repl_` id,
+after the script's Poll). One of them was refused by a hook; its recorded Write
+carries `is_error`. A21 missed these writes because of their path, not
+because of the tool.
+
+## Decision
+
+A21 reports a write into a personal store, one finding per file, with a
+`store` field:
+
+- `memory`: `~/.claude/projects/<slug>/memory/`, as before. The finding
+  keeps `name: memory_store_write`, `slug`, `index` and its hint.
+- `global-rules`: `~/.claude/CLAUDE.md`, `~/.claude/rules/*.md`,
+  `~/.claude/docs/*.md` (one level).
+- `codex-rules`: `~/.codex/AGENTS.md`.
+- `projects-root`: an `AGENTS.md` or `CLAUDE.md` whose directory is
+  inside no git repository (no `.git` in it or above it) and holds two or more
+  repositories (children with `.git` or `.bare`).
+
+The finding `name` stays `memory_store_write` for every store, so a
+consumer that reads it keeps working; the kind is in `store`.
+
+A path counts when it is literal. `~`, `$HOME` and `${HOME}` stand for the
+home directory, and the file key ignores their spelling, so one file written
+through Bash and Edit is one finding. The sources are the write tools'
+`file_path`, a Bash redirect target (`>`, `>>`, `>|`, `&>`), the
+operands of `tee`, of `sed` with `-i` and of `python` (also through
+`uv run`), read with the tree-sitter parser A20 uses, and a Code Mode
+`write("<path>", …)` or `edit("<path>", …)`. The code of a script counts
+only for a file that no recorded call in the session names, because the
+recorded call is the one that shows whether the write ran.
+
+## Ruled out
+
+- **A projects root by name** (`~/projects`): the directory is called
+  differently on every machine.
+- **"An AGENTS.md outside any repository"** alone: a fresh directory before
+  `git init` and a temporary fixture tree would fire.
+- **`git rev-parse` per path**: a subprocess per finding, and the same
+  machine dependence as the file-system check.
+- **Parsing every Code Mode script and counting its literals as writes**:
+  measured above, each such write is recorded as its own call, and a refused
+  write would be reported as done.
+- **A new finding name** (`personal_store_write`): breaks the field a
+  consumer of the memory finding reads, for no information `store` lacks.
+
+## Consequences
+
+The `projects-root` kind depends on the machine the detector runs on: a
+transcript read where the directory does not exist misses it, it never fires
+falsely there. A `python` command that only reads a personal-store file
+fires too; the detector proposes, the classifier decides. A heredoc body
+passed to `python` and a path built at run time (`${DA}/claude/CLAUDE.md`)
+are not read, and Codex's `Patch` tool is not covered. If findings show a
+projects root that this rule misses, the signature is a session that wrote the
+root `AGENTS.md` without an A21 finding; widen the repository test, not the
+path list.
