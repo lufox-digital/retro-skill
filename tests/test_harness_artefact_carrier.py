@@ -58,7 +58,10 @@ class TaxonomyNamesTheCarrier(unittest.TestCase):
     def test_shared_carriers_come_first(self) -> None:
         rule = [b for b in blocks(self.text) if b.startswith("**Carrier")]
         self.assertEqual(len(rule), 1, "section 6 has no '**Carrier' rule")
-        carrier = self.text[self.text.index("**Carrier") :]
+        start = self.text.index("**Carrier")
+        # The rule paragraph and its bullet list, not the paragraphs after it.
+        end = self.text.index("\n\n", self.text.index("\n\n", start) + 2)
+        carrier = self.text[start:end]
         self.assertIn("hooks/hooks.json", carrier)
         self.assertIn("pre-commit", carrier)
         self.assertIn("CI", carrier)
@@ -100,6 +103,9 @@ class PhaseSevenAsksForTheCarrier(unittest.TestCase):
             r"For \*\*harness-artefact\*\* proposals, also name the \*\*Carrier\*\*",
         )
         self.assertIn("**Audience**", phase)
+        # Both reasons for a personal carrier, as destination-taxonomy.md states.
+        self.assertIn("own preference", phase)
+        self.assertIn("no shared carrier", phase)
 
 
 if __name__ == "__main__":
