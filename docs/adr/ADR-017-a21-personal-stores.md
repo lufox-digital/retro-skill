@@ -3,7 +3,7 @@
 
 # ADR-017: A21 covers every personal store, not only auto-memory
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-19
 **Touches:** `skills/retro/scripts/detect-mechanical.py`, `tests/test_detect_mechanical_memory.py`, `skills/retro/references/friction-catalog.md`, `skills/retro/references/classification-heuristic.md`
 
