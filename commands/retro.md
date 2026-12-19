@@ -832,7 +832,7 @@ is confirmed. Full detail in `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/prom
   tombstone move to `.promoted/` plus a `MEMORY.md` prune, **never** `rm`. An
   inline unit of `MEMORY.md` drains with `drain <slug>/memory/MEMORY.md
   --expect-sha256 <its content_sha256>`, which moves only that unit. A
-  global-rules section (`current_location: global-claude-md`) and a unit of
+  global-rules unit (`current_location: global-claude-md`) and a unit of
   another personal store (`global-rules-dir`, `global-docs`, `codex-agents-md`,
   `projects-root-rules`) are not drained by the subcommand, which refuses those
   paths: remove one as the agent edit `references/promote-mode.md` describes,

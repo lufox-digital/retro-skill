@@ -809,9 +809,15 @@ def cmd_scan(args) -> int:
     # without these fields reads no personal store.
     if not getattr(args, "exclude_personal_stores", False):
         # A root named on the command line is added to the derived ones, so
-        # naming a root with a hyphen in its path drops none of the others.
-        roots: list[Path] = list(getattr(args, "projects_root", None) or ())
-        roots += [r for r in _projects_roots(memory_root) if r not in roots]
+        # naming a root with a hyphen in its path drops none of the others. It is
+        # made absolute, so `--projects-root .` and its derived twin are one.
+        named = [
+            Path(os.path.abspath(r)) for r in getattr(args, "projects_root", None) or ()
+        ]
+        roots: list[Path] = []
+        for root in [*named, *_projects_roots(memory_root)]:
+            if root not in roots:
+                roots.append(root)
         findings.extend(
             _personal_store_findings(
                 getattr(args, "claude_dir", None),

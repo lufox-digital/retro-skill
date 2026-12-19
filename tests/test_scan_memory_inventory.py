@@ -10,6 +10,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -1223,7 +1224,9 @@ class PersonalStoresTest(unittest.TestCase):
 
     def test_a_root_named_and_derived_is_read_once(self):
         self.assertEqual(
-            self._rooted_titles(self._hyphen_root(), self.root),
+            self._rooted_titles(
+                self._hyphen_root(), self.root, Path(os.path.relpath(self.root))
+            ),
             ["Other", "Worktrees", "Root"],
         )
 
