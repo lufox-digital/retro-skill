@@ -2794,7 +2794,12 @@ def _is_projects_root(directory: str) -> bool:
     try:
         if not path.is_dir():
             return False
-        if any((p / ".git").exists() for p in (path, *path.parents)):
+        # A bare-layout project (.bare beside its worktrees) is a repository too.
+        if any(
+            (p / marker).exists()
+            for p in (path, *path.parents)
+            for marker in (".git", ".bare")
+        ):
             return False
         repos = 0
         for child in path.iterdir():
@@ -2890,11 +2895,11 @@ def _write_paths(name: str, inp: dict) -> list[str]:
 def signal_memory_store_write(tool_uses) -> list[dict]:
     """One finding per personal-store file the session wrote.
 
-    Claude Code records each call of a Code Mode script as a call of its own;
-    a path in a script's code counts only for a file no recorded call names.
+    Claude Code records each call of a Code Mode script as a call of its own
+    (`isVirtual`), and that record shows whether the write ran. The paths in
+    a script's code count only in a session that holds no such record.
     """
     by_file: dict[str, dict[str, Any]] = {}
-    recorded: set[str] = set()
     scripts: list[tuple[int, str]] = []
 
     def add(i: int, path: str, store) -> None:
@@ -2913,18 +2918,18 @@ def signal_memory_store_write(tool_uses) -> list[dict]:
         inp = inp or {}
         for path in _write_paths(name, inp):
             store = _personal_store(path)
-            if store:
-                recorded.add(store[1])
-                # A rejected write left the file as it was.
-                if not is_error:
-                    add(i, path, store)
+            # A rejected write left the file as it was.
+            if store and not is_error:
+                add(i, path, store)
         code = inp.get("code")
         if name == CODE_MODE_TOOL and not is_error and isinstance(code, str):
             scripts.append((i, code))
+    if any(getattr(use, "virtual", False) for use in tool_uses):
+        scripts = []
     for i, code in scripts:
         for m in CODE_MODE_WRITE.finditer(code):
             store = _personal_store(m.group("path"))
-            if store and store[1] not in recorded:
+            if store:
                 add(i, m.group("path"), store)
     return list(by_file.values())
 

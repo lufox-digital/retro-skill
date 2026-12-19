@@ -34,8 +34,8 @@ A21 reports a write into a personal store, one finding per file, with a
   `~/.claude/docs/*.md` (one level).
 - `codex-rules`: `~/.codex/AGENTS.md`.
 - `projects-root`: an `AGENTS.md` or `CLAUDE.md` whose directory is
-  inside no git repository (no `.git` in it or above it) and holds two or more
-  repositories (children with `.git` or `.bare`).
+  inside no git repository (no `.git` or `.bare` in it or above it) and holds
+  two or more repositories (children with `.git` or `.bare`).
 
 The finding `name` stays `memory_store_write` for every store, so a
 consumer that reads it keeps working; the kind is in `store`.
@@ -47,8 +47,9 @@ through Bash and Edit is one finding. The sources are the write tools'
 operands of `tee`, of `sed` with `-i` and of `python` (also through
 `uv run`), read with the tree-sitter parser A20 uses, and a Code Mode
 `write("<path>", …)` or `edit("<path>", …)`. The code of a script counts
-only for a file that no recorded call in the session names, because the
-recorded call is the one that shows whether the write ran.
+only in a session that holds no recorded Code Mode call (`isVirtual`): where
+such records exist, they show whether a write ran, and a literal in the code
+may be text the script only carries.
 
 ## Ruled out
 
@@ -59,16 +60,22 @@ recorded call is the one that shows whether the write ran.
 - **`git rev-parse` per path**: a subprocess per finding, and the same
   machine dependence as the file-system check.
 - **Parsing every Code Mode script and counting its literals as writes**:
-  measured above, each such write is recorded as its own call, and a refused
-  write would be reported as done.
+  measured above, each such write is recorded as its own call; a refused
+  write would be reported as done, and so would a literal the script only
+  carries as text.
 - **A new finding name** (`personal_store_write`): breaks the field a
   consumer of the memory finding reads, for no information `store` lacks.
 
 ## Consequences
 
+On the twelve transcripts above the detector reports 17 findings (13
+`global-rules`, 4 `memory`); one turn comes from a Bash `python` call with the
+literal path, none from the code of a script.
+
 The `projects-root` kind depends on the machine the detector runs on: a
 transcript read where the directory does not exist misses it, it never fires
-falsely there. A `python` command that only reads a personal-store file
+falsely there. A home directory that holds repositories qualifies too; its
+`AGENTS.md` or `CLAUDE.md` is equally personal. A `python` command that only reads a personal-store file
 fires too; the detector proposes, the classifier decides. A heredoc body
 passed to `python` and a path built at run time (`${DA}/claude/CLAUDE.md`)
 are not read, and Codex's `Patch` tool is not covered. If findings show a

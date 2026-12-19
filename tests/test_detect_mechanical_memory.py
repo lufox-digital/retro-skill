@@ -188,6 +188,14 @@ class PersonalStoreWriteTest(unittest.TestCase):
             self.stores(events), [("global-rules", "~/.claude/rules/inbox.md")]
         )
 
+    def test_literal_in_a_recorded_script_is_text_not_a_write(self):
+        # The script's own Write went elsewhere; the rule path is in its text.
+        events = code_mode_events(
+            'await write("/tmp/t.py", \'await write("~/.claude/rules/inbox.md", x)\');',
+            ("Write", {"file_path": "/tmp/t.py", "content": "x"}),
+        )
+        self.assertEqual(a21(events), [])
+
     def test_code_mode_path_built_at_runtime_does_not_fire(self):
         events = code_mode_events(
             "await write(`${DA}/claude/CLAUDE.md`, text); log.write('/home/u/.claude/CLAUDE.md');"
@@ -226,6 +234,7 @@ class PersonalStoreWriteTest(unittest.TestCase):
             'echo x | tee -a "$HOME/.claude/rules/a.md" >/dev/null': "global-rules",
             "sed -i 's/a/b/' ~/.claude/docs/a.md": "global-rules",
             "python3 fix.py /home/u/.codex/AGENTS.md": "codex-rules",
+            "uv run python fix.py ~/.claude/rules/b.md": "global-rules",
             "printf x > /home/u/.claude/projects/-p/memory/n.md": "memory",
         }
         events = []
@@ -269,6 +278,10 @@ class PersonalStoreWriteTest(unittest.TestCase):
             for name in ("x", "y"):  # a repository holding two checkouts
                 (root / "mono" / name / ".git").mkdir(parents=True)
             (root / "mono" / ".git").mkdir()
+            for name in (".bare", "main", "feat"):  # a bare-layout project
+                (root / "proj" / name).mkdir(parents=True)
+            for name in ("main", "feat"):
+                (root / "proj" / name / ".git").write_text("gitdir: ../.bare\n")
             events = []
             for n, path in enumerate(
                 (
@@ -278,6 +291,7 @@ class PersonalStoreWriteTest(unittest.TestCase):
                     root / "lonely" / "AGENTS.md",  # holds no repositories
                     root / "single" / "AGENTS.md",  # holds one
                     root / "mono" / "AGENTS.md",  # is a repository itself
+                    root / "proj" / "AGENTS.md",  # a bare-layout project
                 )
             ):
                 events += tool_use_pair(
