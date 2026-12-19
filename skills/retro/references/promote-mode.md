@@ -109,7 +109,7 @@ findings reappear on every run. Three binding rules:
 ### Draining the personal stores
 
 The other files that load for this user only are read like the global rules
-file, and its three rules apply to each unit, with three additions:
+file, and its three rules apply to each unit, with four additions:
 
 - **Remove a unit only after the user approved removing that unit.** These
   are the user's own files, and the move makes their content visible to the
@@ -118,7 +118,9 @@ file, and its three rules apply to each unit, with three additions:
 - **A file without a `##` section is one unit** (`unit: file`). Removing it
   removes the file; a link to it from `~/.claude/CLAUDE.md` is removed in the
   same edit. The text before the first `##` section is a unit of its own
-  (`unit: preamble`) when it holds more than headings and HTML comments.
+  (`unit: preamble`) when it holds more than headings and HTML comments. Its
+  slice starts with the file's top-level title: when such a unit leaves, keep
+  that title line in the file.
 - **A unit with `managed_block`** touches a block that a tool writes and
   removes itself (`<!-- name:start … -->` to `<!-- name:end -->`, as
   Plannotator writes), or holds one of its marker lines, also at its end, as
