@@ -560,7 +560,12 @@ that Phases 2, 2b, 3, 4b and 4c add: a proposal, or a one-line disposition —
   `~/.claude/retro/rejected-edits.md` or the record of the rejection, and do
   not propose it again.
 
-A disposition is set in Phases 2–7. Identical candidates of one
+Phase 2b adds two outcomes of its own: an install recommendation is a
+proposal whose destination reads `install (user)`, numbered like the others,
+which no closing word carries out, for a skill that is not installed; an
+installed skill the listing omitted or showed without its description is a
+**no action** line whose text is what the listing showed, in place of a cost,
+unless its own frontmatter sets `disable-model-invocation: true`. A disposition is set in Phases 2–7. Identical candidates of one
 signal may share one line with their count. A short list that leaves
 candidates undecided is a sample, not a retrospective: one Sweep over a session
 with 31 user messages, 4283 tool calls and 422 pre-pass candidates reported 6
@@ -626,6 +631,11 @@ what each one does:
   per proposal.
 - The answer is the Phase-8 mandate for those proposals. `complete` includes
   the merge in repositories the team owns; do not ask again per PR.
+- A recommendation to install a skill (Phase 2b, B7) changes the user's
+  configuration, so no word carries it out: the report names the exact
+  command for the user to run (Claude Code:
+  `claude plugin install <plugin>@<marketplace>`; another host: plugin and
+  marketplace for that host's own installer).
 - A proposal that does not become a PR (a personal rule, a memory, a ticket)
   follows its own destination. Under `complete` it is written and read back.
   Under `propose` the report shows the exact text and target, unwritten. Under
@@ -668,8 +678,10 @@ Phase 4 is not optional in any mode that runs it (a Sweep that takes the fast
 exit does not), and least of all when the
 owning skill seems obvious: opening the skills you expect by path is a
 substitute for `find-org-skills.py`, not the phase, and needs its deviation
-line. The catalogue is what shows a second owner or a better-fitting skill;
-the routing being right afterwards does not make the skip harmless.
+line. The `find-org-skills.py` call of Phase 2b in the same run is that call,
+so Phase 4 matches against its output without a second call. The catalogue is
+what shows a second owner or a better-fitting skill; the routing being right
+afterwards does not make the skip harmless.
 
 ## Phase 11: Self-check
 

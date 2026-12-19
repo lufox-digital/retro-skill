@@ -224,16 +224,54 @@ See `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/friction-catalog.md` Schicht 
 
 ## Phase 2b: Trigger Coverage (B15)
 
-List every installed skill with its `description`:
+List every skill in every configured marketplace, installed or not, with its
+`description`, and the installed skills outside any marketplace
+(`~/.claude/skills/`, the project's `.claude/skills/`):
 
 ```bash
-bash ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/find-installed-skills.sh
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_PLUGIN_ROOT}/skills/retro" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/find-org-skills.py
+bash ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/find-installed-skills.sh --project "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 ```
 
+Keep the `find-org-skills.py` output: Phase 4 reads the same catalogue and
+does not need a second call in this run.
+
 Given what this session did, name the skills that should have triggered and
-were never invoked. A miss whose cause is weak or missing trigger words in the
-description is a `skill-update` to that description. Without a miss, the
-report carries `Phase 2b (trigger coverage): nothing — <n> descriptions read`.
+were never invoked. The entry's `installed` field and the session's skill
+listing decide the outcome:
+
+- **Installed, never invoked.** A miss whose cause is weak or missing trigger
+  words in the description is a `skill-update` to that description.
+- **Should have triggered, not installed.** The skill could not load, so its
+  description is not the cause. Recommend installing it, as for B7, naming its
+  `plugin` and `marketplace` (Claude Code:
+  `claude plugin install <plugin>@<marketplace>`). Installing changes the
+  user's configuration: the user decides, retro does not materialize it. It is
+  a proposal with the destination `install (user)`.
+- **Installed, but not described to the model.** `installed` says the
+  plugin is on disk, not what the model saw. Read the session's skill listing
+  (in Claude Code, the system reminder that lists the available skills). An
+  installed skill that the listing omits, or names without its description,
+  was not missed for its description: no `skill-update`. Report it in one
+  line with what the listing showed; it counts as a **no action** disposition. Retro does not name the cause: a disabled
+  plugin, a `skillOverrides` entry and the listing's size budget all look
+  the same in the listing. A skill whose own frontmatter sets
+  `disable-model-invocation: true` is user-only by design: no line. In
+  Audit, read each audited session's own listing; a transcript without one
+  makes this outcome not assessable for that session. That listing, not the
+  current `installed` field, decides whether a skill could load in the
+  audited session: a skill it describes was available then, so a miss is a
+  description miss, and an install recommendation rests on the current
+  inventory only.
+
+An entry with `description_source: "catalogue"`, installed or not, carries a
+listing summary that can under-describe what the skill routes; read the skill
+at `repo_url` before calling a no-match conclusive.
+
+Without a miss, the report carries
+`Phase 2b (trigger coverage): nothing — <n> descriptions read (<i> installed, <c> catalogue-only)`.
+`<i>` counts each installed skill once, whichever list or cached copy names it;
+`<c>` counts the entries with `installed: false`; `<n>` is their sum.
 
 ## Phase 3: Cross-Session
 
@@ -319,7 +357,10 @@ For an audit, four modes read the whole window (see the Schicht C section of
 Run up front, for **every** candidate learning (not only once a destination is
 chosen), and also when the owning skill seems obvious — discover the full
 catalogue. Opening the skills you expect by path is not this phase; if you do
-that instead, say so in a deviation line (Phase 10):
+that instead, say so in a deviation line (Phase 10). When Phase 2b of this run
+already called `find-org-skills.py`, its output is this call: match the
+candidates against that catalogue without a second call. Modes that skip
+Phase 2b run the command here:
 
 ```bash
 PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_PLUGIN_ROOT}/skills/retro" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/find-org-skills.py
