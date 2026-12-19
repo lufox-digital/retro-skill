@@ -121,8 +121,9 @@ file, and its three rules apply to each unit, with three additions:
   (`unit: preamble`) when it holds more than headings and HTML comments.
 - **A unit with `managed_block`** touches a block that a tool writes and
   removes itself (`<!-- name:start … -->` to `<!-- name:end -->`, as
-  Plannotator writes). Do not edit such a unit by hand: change it through the
-  tool that the field names, or leave it.
+  Plannotator writes), or holds one of its marker lines, also at its end, as
+  the section right above such a block does. Do not edit such a unit by hand:
+  change it through the tool that the field names, or leave it.
 - **A projects root** is a directory outside any repository that holds two or
   more, the same test A21 uses. The scanner finds one above the working
   directories the slugs encode and skips a directory that another user owns

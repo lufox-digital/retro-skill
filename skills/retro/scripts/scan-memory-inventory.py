@@ -362,15 +362,11 @@ def _managed_block(text: str, start: int, end: int) -> str | None:
         key=lambda m: m.start(),
     ):
         if m.re is MANAGED_START:
-            # The block starts after its marker line and the blank lines that
-            # follow, so a marker before a `## ` heading belongs to that section.
-            line_end = text.find("\n", m.start())
-            line_end = len(text) if line_end < 0 else line_end + 1
-            while line_end < len(text) and text[line_end] in " \t\r\n":
-                line_end += 1
-            open_at.setdefault(m.group(1), line_end)
+            # The block includes its marker lines: a unit that holds one,
+            # also at its end, is marked, so no removal cuts a marker pair.
+            open_at.setdefault(m.group(1), m.start())
         elif m.group(1) in open_at:
-            blocks.append((m.group(1), open_at.pop(m.group(1)), m.start() + 1))
+            blocks.append((m.group(1), open_at.pop(m.group(1)), m.end()))
     blocks += [(name, at, len(text)) for name, at in open_at.items()]
     for name, b_start, b_end in blocks:
         if b_start < end and start < b_end:

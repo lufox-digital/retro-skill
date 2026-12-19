@@ -17,8 +17,8 @@ those files already held was read by no retro mode: `/retro promote` read the
 memory stores and the sections of `~/.claude/CLAUDE.md` only. On the machine
 this was measured on, the other stores held 1 file in `rules/` (5 KB), 5 files
 in `docs/` (30 KB), `~/.codex/AGENTS.md` (32 lines) and the projects root's
-`AGENTS.md` (105 lines): 28 sections and 4 texts before a first section, 32
-units in all.
+`AGENTS.md` (105 lines): 26 sections, 4 texts before a first section and 2
+files without sections, 32 units in all.
 
 ## Decision
 
@@ -37,7 +37,9 @@ than headings and HTML comments (a line inside a code fence counts), because the
 (the Vault paragraph of `docs/vault.md`, 1080 characters, is one). A unit that
 touches a block a tool writes and removes itself (`<!-- name:start … -->` to
 `<!-- name:end -->`, as Plannotator writes) carries `managed_block` with the
-tool's name; such a unit is changed through that tool, never edited by hand.
+tool's name, also when the unit only holds one of the block's marker lines;
+such a unit is changed through that tool, never edited by hand, so no removal
+cuts a marker pair.
 
 The `drain` subcommand keeps refusing these paths. A unit leaves its file as
 an agent edit, after the destination is accepted and reachable, and only after
@@ -61,6 +63,11 @@ move makes their content visible to the destination's readers.
   because a preference of the user belongs in these files.
 - A projects root whose name holds a hyphen is found only with
   `--projects-root`.
+- A section whose text ends with a block's start marker is marked as
+  managed, although its own text is the user's: in `~/.codex/AGENTS.md` this
+  holds the `@main` rule, which `~/projects/AGENTS.md` also holds. Attaching
+  the marker to the section it opens was tried and left the marker in the
+  slice of the section above.
 - A home directory that holds two git clones (for example `~/.nvm` and
   `~/.rbenv`) counts as a projects root, as it does for A21; its `AGENTS.md`
   or `CLAUDE.md`, when one exists, is listed as `projects-root-rules`.

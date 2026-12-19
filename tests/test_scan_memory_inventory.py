@@ -1108,7 +1108,8 @@ class PersonalStoresTest(unittest.TestCase):
             if f["source_path"] == str(path)
         ]
 
-    def test_a_marker_before_a_heading_belongs_to_that_section(self):
+    def test_a_unit_that_holds_a_marker_line_is_marked(self):
+        # Removing either unit would cut the marker pair, so both are marked.
         path = self.claude / "rules" / "later.md"
         path.write_text(
             "## Own\n\nx\n\n<!-- t:start v1 -->\n\n## Asked\n\ny\n<!-- t:end -->\n"
@@ -1117,13 +1118,13 @@ class PersonalStoresTest(unittest.TestCase):
         )
         self.assertEqual(
             {u["title"]: u.get("managed_block") for u in self._units_of(path)},
-            {"Own": None, "Asked": "t", "After": None},
+            {"Own": "t", "Asked": "t", "After": None},
         )
 
     def test_an_unclosed_block_runs_to_the_end_and_a_lone_end_is_none(self):
         path = self.claude / "rules" / "open.md"
         path.write_text(
-            "## A\n\nx <!-- u:end -->\n\n<!-- t:start -->\n## B\n\ny\n",
+            "## A\n\nx <!-- u:end -->\n\n## B\n\n<!-- t:start -->\ny\n",
             encoding="utf-8",
         )
         self.assertEqual(
@@ -1152,6 +1153,12 @@ class PersonalStoresTest(unittest.TestCase):
         self.assertEqual(units[0]["unit"], "preamble")
         self.assertEqual(units[0]["description"], "# key: value")
         self.assertEqual([u["unit"] for u in self._units_of(only)], ["file"])
+
+    def test_a_root_another_user_owns_is_skipped(self):
+        slug = str(self.root / "alpha" / "main").replace("/", "-")
+        (self.memory_root / slug / "memory").mkdir(parents=True)
+        with mock.patch.object(smi.os, "getuid", return_value=smi.os.getuid() + 1):
+            self.assertEqual(smi._projects_roots(self.memory_root), [])
 
     def test_a_root_anyone_can_write_to_is_skipped(self):
         slug = str(self.root / "alpha" / "main").replace("/", "-")
