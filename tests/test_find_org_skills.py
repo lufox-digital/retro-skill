@@ -685,7 +685,10 @@ class OwnershipTest(unittest.TestCase):
         def empty(argv, **kwargs):
             return subprocess.CompletedProcess(argv, 0, "", "")
 
-        for run in (missing, failing, garbage, empty):
+        def keyless(argv, **kwargs):
+            return subprocess.CompletedProcess(argv, 0, '{"message": "x"}', "")
+
+        for run in (missing, failing, garbage, empty, keyless):
             with self.subTest(run=run.__name__):
                 ids = fos.runner_identities({"github.com", "example.com"}, run=run)
                 self.assertEqual(ids, {"github.com": None, "example.com": None})

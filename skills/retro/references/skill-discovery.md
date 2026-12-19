@@ -61,7 +61,9 @@ of their organisations (`gh api user`, `gh api user/orgs`; on a GitLab host
 when the identity was read and the owner is not in it, `null` when it could
 not be read (no CLI, a failed call, no network, or a GitLab host for which
 `glab` stores no token of its own: a catalogue names the host, so retro sends
-no call and no environment token there). These identity calls are the
+no call and no environment token there). On github.com an empty organisation
+list (a fine-grained token) keeps the login and gives `null` for every other
+owner. These identity calls are the
 script's only network access of its own; `--offline` skips them and leaves `owned`
 `null`. On Codex, `codex plugin list --json` can still contact a remote
 marketplace (`partial-cli` below), and `--offline` does not stop it. Owned
