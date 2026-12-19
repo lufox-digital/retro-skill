@@ -68,9 +68,12 @@ may be text the script only carries.
 
 ## Consequences
 
-On the twelve transcripts above the detector reports 17 findings (13
-`global-rules`, 4 `memory`); one turn comes from a Bash `python` call with the
-literal path, none from the code of a script.
+On the twelve transcripts above the detector reported 17 findings (13
+`global-rules`, 4 `memory`) when this record was written; one turn came from a
+Bash `python` call with the literal path, none from the code of a script. On
+the 86 transcripts of retro runs that the audit behind this change read, it
+reports 41 findings (35 `global-rules`, 6 `memory`), the same before and after
+the two later fixes for a failed Bash call and for Claude Code's refusals.
 
 The `projects-root` kind depends on the machine the detector runs on: a
 transcript read where the directory does not exist misses it, it never fires
