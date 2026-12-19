@@ -78,10 +78,15 @@ class TriggerCoverageReadsTheCatalogue(unittest.TestCase):
         # `installed` says the plugin is on disk; the session's skill list says
         # whether the model could use it. A plugin that no settings file names
         # is disabled too, so the settings files do not decide.
-        self.assertIn("offered the model", self.section)
-        self.assertIn("claude plugin enable <plugin>@<marketplace>", self.section)
-        self.assertIn("skillOverrides", self.section)
+        self.assertIn("names without its description", self.section)
+        self.assertIn("Retro does not name the cause", self.section)
         self.assertIn("disable-model-invocation", self.section)
+        self.assertIn("each audited session's own listing", self.section)
+
+    def test_the_report_counts_are_defined(self):
+        self.assertIn(
+            "counts each installed skill once", " ".join(self.section.split())
+        )
 
     def test_not_installed_is_its_own_outcome(self):
         self.assertIn("should have triggered, not installed", self.section.lower())
@@ -135,8 +140,8 @@ class TriggerCoverageReadsTheCatalogue(unittest.TestCase):
         self.assertIn("not installed", catalog)
         self.assertIn("recommend installing it", b15_row(ROUTING))
         for row in (catalog, b15_row(ROUTING)):
-            self.assertIn("recommend turning it on", row)
-            self.assertIn("offered to the model", row)
+            self.assertIn("no description change", row)
+            self.assertIn("without its description", row)
             self.assertIn("disable-model-invocation", row)
 
     def test_phase_4_reuses_the_phase_2b_catalogue(self):

@@ -237,8 +237,8 @@ Keep the `find-org-skills.py` output: Phase 4 reads the same catalogue and
 does not need a second call in this run.
 
 Given what this session did, name the skills that should have triggered and
-were never invoked. The entry's `installed` field and the session's own
-list of skills offered to the model decide the outcome:
+were never invoked. The entry's `installed` field and the session's skill
+listing decide the outcome:
 
 - **Installed, never invoked.** A miss whose cause is weak or missing trigger
   words in the description is a `skill-update` to that description.
@@ -247,18 +247,17 @@ list of skills offered to the model decide the outcome:
   `plugin` and `marketplace` (Claude Code:
   `claude plugin install <plugin>@<marketplace>`). Installing changes the
   user's configuration: the user decides, retro does not materialize it.
-- **Installed, but not offered to the model.** `installed` says the plugin
-  is on disk, not that the session could use the skill. Read the list of
-  skills the session offered the model (in Claude Code, the system reminder
-  that lists the available skills). An installed skill missing from it could
-  not trigger, so its description is not the cause. `claude plugin list`
-  shows a disabled plugin, also one that no settings file names: recommend
-  `claude plugin enable <plugin>@<marketplace>`. A `skillOverrides` entry
-  (`"off"`, `"user-invocable-only"`) hides one skill: recommend removing
-  it. With `"name-only"` the skill is listed without its description: the
-  same recommendation. A skill whose own frontmatter sets
-  `disable-model-invocation: true` is user-only by design: no action. The
-  user decides, as for an install.
+- **Installed, but not described to the model.** `installed` says the
+  plugin is on disk, not what the model saw. Read the session's skill listing
+  (in Claude Code, the system reminder that lists the available skills). An
+  installed skill that the listing omits, or names without its description,
+  was not missed for its description: no `skill-update`. Report it in one
+  line with what the listing showed. Retro does not name the cause: a disabled
+  plugin, a `skillOverrides` entry and the listing's size budget all look
+  the same in the listing. A skill whose own frontmatter sets
+  `disable-model-invocation: true` is user-only by design: no line. In
+  Audit, read each audited session's own listing; a transcript without one
+  makes this outcome not assessable for that session.
 
 An entry with `description_source: "catalogue"`, installed or not, carries a
 listing summary that can under-describe what the skill routes; read the skill
