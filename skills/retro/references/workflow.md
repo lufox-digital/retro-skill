@@ -748,7 +748,9 @@ report holds a `Fast exit:` line needs only Phases 1 and 1b. On a Codex run,
 earlier in the session counts, since the catalogue is cached per session
 (`skill-discovery.md`). A call is a command of the shell syntax tree that
 runs the script, in a Bash command or in a `$` template literal of a Code
-Mode (REPL) script; a command that only names it (`grep`, `cat`, a report
+Mode (REPL) script. The script text is read only in a session where Claude
+Code recorded no call made inside a script, and always for the script that
+runs this self-check, whose records are written only when it ends; a command that only names it (`grep`, `cat`, a report
 line, `python3 -m`) is no call. A22 also reports a run whose report holds neither a
 `B21: none` line nor a B21 table (`b21_statement_missing`); a report file
 under `~/.claude/retro/reports/` counts. Each A22 finding answers question 2:

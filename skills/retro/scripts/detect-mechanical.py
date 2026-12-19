@@ -3206,14 +3206,17 @@ def _shell_calls(text: str, script: str) -> list[list[str]]:
 def _script_calls(inp: dict, script: str, read_code: bool = True) -> list[list[str]]:
     """The argument lists of the calls of script in a Bash or Code Mode input.
 
-    The JavaScript of a Code Mode script is read only where read_code holds.
+    The JavaScript of a Code Mode script is read only where read_code holds,
+    and always for the script that runs the self-check (--since-command).
     Where Claude Code recorded the calls made inside the session's Code Mode
     scripts, those records are the calls, and reading the script text adds only
     misreadings.
     """
     code = inp.get("code")
     if isinstance(code, str):
-        if not read_code:
+        # Claude Code writes a script's call records when the script ends, so
+        # the script that runs the self-check has none yet: read its text.
+        if not read_code and "--since-command" not in code:
             return []
         texts = [
             m.group(1) if m.group(1) is not None else m.group(3)

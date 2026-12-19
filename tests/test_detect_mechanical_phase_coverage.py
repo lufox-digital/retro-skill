@@ -514,6 +514,40 @@ class CallReading(unittest.TestCase):
         )
         self.assertEqual(_missing(_findings(events)), ["find-org-skills.py"])
 
+    def test_the_self_check_script_text_is_read_before_its_records(self):
+        # The Phase 11 script runs steering-size.py beside the self-check; its
+        # records do not exist yet, while an earlier script's do.
+        code = (
+            "await Promise.all([$"
+            + BACKTICK
+            + UV
+            + SCRIPTS
+            + "/detect-mechanical.py --since-command retro"
+            + BACKTICK
+            + ", $"
+            + BACKTICK
+            + UV
+            + SCRIPTS
+            + "/steering-size.py --repo /r"
+            + BACKTICK
+            + "]);\n"
+        )
+        earlier = _call(
+            "repl_1", {"command": "bash " + SCRIPTS + "/find-installed-skills.sh"}
+        )
+        for ev in earlier:
+            ev["isVirtual"] = True
+        events = (
+            [_command()]
+            + PHASE_1
+            + PHASE_1B
+            + earlier
+            + PHASE_4
+            + _call("c9", {"code": code}, name="REPL")
+            + [_text("B21: none")]
+        )
+        self.assertEqual(_missing(_findings(events)), [])
+
     def test_a_report_that_names_the_script_is_no_call(self):
         heredoc = _bash(
             "h",

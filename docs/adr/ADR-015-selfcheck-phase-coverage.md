@@ -42,7 +42,8 @@ Phase 11 selects it with `--signals A1,A2,A22`.
   `/` and at a Windows `\`. It counts in a Bash command, and in a `$` template
   literal of a Code Mode (REPL) script only in a session where Claude Code
   recorded no call made inside a script: where it did, those records are the
-  calls. An
+  calls. The script that runs the self-check (`--since-command`) is read in
+  any case, because Claude Code writes a script's records when it ends. An
   argument, a string or a heredoc body is no command, so a `grep`, a `cat`, an
   interpreter run with `-m` or `-c` and a report line that names the script
   are no call, and the self-check's own `--since-command` pre-pass is not
