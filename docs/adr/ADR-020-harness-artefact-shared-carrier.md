@@ -3,7 +3,7 @@
 
 # ADR-020: A harness artefact prefers a carrier the team shares
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-19
 **Touches:** `skills/retro/references/destination-taxonomy.md`, `skills/retro/references/classification-heuristic.md`, `skills/retro/references/patch-workflow.md`, `skills/retro/references/workflow.md`, `commands/retro.md`, `tests/test_harness_artefact_carrier.py`
 
