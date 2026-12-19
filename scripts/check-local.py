@@ -17,6 +17,10 @@
    hooks (trailing-whitespace, end-of-file-fixer, ruff-format) rewrite files.
 3. Untracked files fail the run: pre-commit does not see them.
 
+--tests PATTERN runs only the unittest line of that test command, with its
+pins, on the test files that match PATTERN (unittest discover -p), and skips
+steps 2 and 3. It takes several patterns.
+
 Every step runs even when an earlier one failed; the exit code is 1 when any
 did. Not covered: the hooks run at the revisions pinned in
 .pre-commit-config.yaml, while CI calls the reusable workflows at @main. The
@@ -29,6 +33,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -83,6 +88,18 @@ def clean_env() -> dict[str, str]:
     return env
 
 
+def tests_command(command: str, pattern: str) -> str:
+    """The unittest line of the test command, narrowed to the files of pattern."""
+    lines = command.replace("\\\n", " ").splitlines()
+    hits = [line for line in lines if " -m unittest " in f"{line} "]
+    if len(hits) != 1:
+        raise SystemExit(
+            f"lint.yml test command: {len(hits)} unittest lines, --tests needs one"
+        )
+    head = hits[0].split(" -m unittest", 1)[0]
+    return f"{head} -m unittest discover -s tests -p {shlex.quote(pattern)} -v\n"
+
+
 def run_test_command(command: str, version: str, repo: Path) -> bool:
     env = clean_env() | {
         "PYTHON_VERSION": version,
@@ -122,6 +139,21 @@ def no_untracked(repo: Path) -> bool:
     return not listed
 
 
+def run_tests(
+    patterns: list[str], command: str, version: str, repo: Path
+) -> list[tuple[str, bool]]:
+    """--tests: the unittest line once per pattern; a pattern without a file fails."""
+    results = []
+    for pattern in patterns:
+        if not any((repo / "tests").glob(pattern)):
+            print(f"--tests {pattern}: no file in tests/ matches", flush=True)
+            results.append((f"{pattern}, Python {version}", False))
+            continue
+        passed = run_test_command(tests_command(command, pattern), version, repo)
+        results.append((f"{pattern}, Python {version}", passed))
+    return results
+
+
 def main(argv: list[str] | None = None, repo: Path = REPO_ROOT) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -129,14 +161,24 @@ def main(argv: list[str] | None = None, repo: Path = REPO_ROOT) -> int:
     parser.add_argument(
         "--all-pythons", action="store_true", help="every Python version of the matrix"
     )
+    parser.add_argument(
+        "--tests",
+        nargs="+",
+        metavar="PATTERN",
+        help="only the unittest line, on the test files matching PATTERN",
+    )
     args = parser.parse_args(argv)
     command, versions = read_lint(repo)
     results = []
     for version in versions if args.all_pythons else versions[:1]:
+        if args.tests:
+            results += run_tests(args.tests, command, version, repo)
+            continue
         passed = run_test_command(command, version, repo)
         results.append((f"lint.yml test command, Python {version}", passed))
-    results.append(("pre-commit run --all-files", run_pre_commit(repo)))
-    results.append(("no untracked files", no_untracked(repo)))
+    if not args.tests:
+        results.append(("pre-commit run --all-files", run_pre_commit(repo)))
+        results.append(("no untracked files", no_untracked(repo)))
     print()
     for name, passed in results:
         print(f"{'PASS' if passed else 'FAIL'}  {name}")
