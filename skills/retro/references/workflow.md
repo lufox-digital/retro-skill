@@ -605,7 +605,8 @@ instead of deciding each one (ADR-014).
   outcome columns. A proposal counts in the row of its first candidate, unless
   another signal's row claims that candidate (B25 claims an A6, A21 or B8
   candidate that states a decision); its candidates in other rows count as
-  `Duplicate` of it. A row whose `Read` is
+  `Duplicate` of it. A B8 proposal for the instruction behind such a write is
+  its own candidate in the B8 row. A row whose `Read` is
   smaller than its `Pre-pass` gets one line naming the unread candidates and
   the reason, so a sample shows as one. Findings that a later phase added
   without a pre-pass candidate are counted in their signal's row with

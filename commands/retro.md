@@ -192,7 +192,10 @@ Phase 10 counts the decisions per signal.
   only in a personal file, or in a shared record other than the one its reach
   and kind name. Name who decided; a team or organisation scope needs a decider
   who owns it, else the proposal goes to that owner. An A6, A21 or B8 candidate
-  that states such a decision is routed here. Route it by reach and kind. For one repository, a standing convention → its
+  that states such a decision is routed here and counts as `Duplicate` in its
+  own row. B8 keeps a separate candidate in its row for the instruction that
+  made the agent write there. Route it by reach and kind. For one repository, a
+  standing convention → its
   `AGENTS.md` (`project-rule`); a choice between options, with what was ruled
   out → the place the root `AGENTS.md` declares for decisions
   (`PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_PLUGIN_ROOT}/skills/retro" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/check-decision-records.py --repo <repo>`): `yes` → a new record in that directory, `no`
@@ -636,7 +639,8 @@ candidates were found, how many were read and how each read one was decided:
 `Read` is the sum of the five outcome columns. A proposal counts in the row of
 its first candidate, unless another signal's row claims that candidate (B25
 claims an A6, A21 or B8 candidate that states a decision); its candidates in
-other rows count as `Duplicate` of it.
+other rows count as `Duplicate` of it. A B8 proposal for the instruction behind
+such a write is its own candidate in the B8 row.
 A row whose `Read` is smaller than its `Pre-pass` gets one line naming the
 unread candidates and why they were not read: a stated coverage limit, never a
 silent sample. A finding that a later phase added without a pre-pass candidate
