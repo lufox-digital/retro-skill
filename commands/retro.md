@@ -189,9 +189,12 @@ Phase 10 counts the decisions per signal.
   conversation that binds work beyond this session (a convention, a policy, a
   choice between options, "from now on", "always", "never", "we keep X"), and
   the session recorded it nowhere shared, or only in a personal file. Route it
-  by reach: one repository's decision → its decision record where the root
-  `AGENTS.md` declares one (`check-decision-records.py`), else its `AGENTS.md`;
-  a team or organisation convention → the owning skill (`find-org-skills.py`)
+  by reach and kind. For one repository, a standing convention → its
+  `AGENTS.md` (`project-rule`); a choice between options, with what was ruled
+  out → the place the root `AGENTS.md` declares for decisions
+  (`check-decision-records.py`): `yes` → a new record in that directory, `no`
+  → where the declaration says, missing or inconsistent → report E7 and name
+  the project owner. A team or organisation convention → the owning skill (`find-org-skills.py`)
   or the team's record (wiki, ticket); `personal-rule` only for the user's own
   working preference. A rule written on the session's PRs or tickets stays
   B20. One report line per item:
@@ -216,7 +219,9 @@ Phase 1b is the one bounded exception.
   ticket sent back from QA. Ask which check would have caught it, and route the
   learning to that check. → `skill-update` (or a gate).
 - **Maintainer request (B20):** a human states how work is done in this
-  repository or team. → `project-rule` (the repo's `AGENTS.md`), or
+  repository or team, on the session's PRs, MRs or tickets as
+  `collect-review-findings.py` reads them; a statement in a chat turn is B25.
+  → `project-rule` (the repo's `AGENTS.md`), or
   `skill-update` for a cross-repository convention.
 - **Dug-out knowledge (B21):** a fact the session had to find out with effort, or
   that a person had to supply, and that a reader of the team's documentation

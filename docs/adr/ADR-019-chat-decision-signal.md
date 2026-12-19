@@ -32,10 +32,11 @@ session records it nowhere shared, or only in a personal file.
 - **Boundary to B20 by source, not by person.** A chat turn is B25; forge and
   tracker feedback the collector reads is B20. The user is often the
   maintainer, so a boundary by role would leave the same sentence in both.
-- **Routing by reach.** One repository's decision goes to the decision record
-  its root `AGENTS.md` declares (the existing *Decision records* rules in
-  `destination-taxonomy.md`, E7 when none is declared), else its
-  `AGENTS.md`; a team or organisation convention goes to the owning skill
+- **Routing by reach and kind.** For one repository, a standing convention
+  goes to its `AGENTS.md`, and a choice between options goes to the place
+  its root `AGENTS.md` declares for decisions, under the existing *Decision
+  records* rules in `destination-taxonomy.md` (E7 when the declaration is
+  missing or inconsistent); a team or organisation convention goes to the owning skill
   (`find-org-skills.py`) or the team's record; `personal-rule` keeps only the
   user's own working preference.
 - **Placement and grade.** B25 sits after B24 in the main Schicht B table and
