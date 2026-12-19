@@ -185,6 +185,42 @@ class CheckLocalTest(unittest.TestCase):
         versions = [c.args[1] for c in started["run_test_command"].call_args_list]
         self.assertEqual(versions, ["3.11", "3.12"])
 
+    def test_tests_keeps_the_pins_and_narrows_discovery_to_the_pattern(self):
+        command, _ = check_local.read_lint(REPO_ROOT)
+        narrowed = check_local.tests_command(command, "test_check_local.py")
+        self.assertEqual(narrowed.count("\n"), 1)
+        for part in (
+            "--with tree-sitter==",
+            "--with markdown-it-py==",
+            "--with PyYAML==",
+        ):
+            self.assertIn(part, narrowed)
+        self.assertIn(
+            "-m unittest discover -s tests -p test_check_local.py -v", narrowed
+        )
+        for gone in ("py_compile", "validate-evals.py", "\\"):
+            self.assertNotIn(gone, narrowed)
+
+    def test_tests_refuses_a_command_without_one_unittest_line(self):
+        for command in (
+            "uv run python x.py\n",
+            "python -m unittest a\npython -m unittest b\n",
+        ):
+            with self.subTest(command=command), self.assertRaises(SystemExit):
+                check_local.tests_command(command, "test_x.py")
+
+    def test_tests_runs_each_pattern_and_skips_pre_commit_and_untracked(self):
+        with mock.patch.object(
+            check_local, "tests_command", side_effect=lambda c, p: p
+        ):
+            code, out, started = self.run_main(["--tests", "test_a.py", "test_b.py"])
+        self.assertEqual(code, 0)
+        ran = [c.args[0] for c in started["run_test_command"].call_args_list]
+        self.assertEqual(ran, ["test_a.py", "test_b.py"])
+        started["run_pre_commit"].assert_not_called()
+        started["no_untracked"].assert_not_called()
+        self.assertIn("PASS  test_a.py, Python 3.11", out)
+
 
 if __name__ == "__main__":
     unittest.main()
