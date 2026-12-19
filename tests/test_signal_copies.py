@@ -105,6 +105,14 @@ class SignalCopies(unittest.TestCase):
         self.assertIn("**Decision stated in chat (B25):**", command)
         # Promote mode drains the personal copy; B25 states no removal rule.
         self.assertIn("B25 does not remove the personal copy", command)
+        # Promote reads only these two personal stores.
+        self.assertIn("in an auto-memory note or in `~/.claude/CLAUDE.md`", command)
+
+    def test_b25_claims_turns_where_a_run_counts(self):
+        for path in (COMMAND, SKILL / "references" / "workflow.md"):
+            with self.subTest(file=path.name):
+                flat = " ".join(read(path).split())
+                self.assertIn("B25 claims turns, not whole findings", flat)
 
     def test_done_mode_knows_every_not_assessable_line(self):
         lines = set(NOT_ASSESSABLE.findall(read(COMMAND)))

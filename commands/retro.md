@@ -203,8 +203,10 @@ Phase 10 counts the decisions per signal.
   the project owner. A team or organisation convention → the owning skill (`find-org-skills.py`)
   or the team's record (wiki, ticket); `personal-rule` only for the user's own
   working preference. A rule written on the session's PRs or tickets stays
-  B20. B25 does not remove the personal copy: `/retro promote` drains it
-  under its own rules. One report line per item:
+  B20. B25 does not remove the personal copy. `/retro promote` drains a copy
+  in an auto-memory note or in `~/.claude/CLAUDE.md` under its own rules; a
+  copy in another personal file stays, and the B25 line names that file. One
+  report line per item:
   `B25: <decision> — decided by <who> — user turn <n> — <where it lives now>`.
 
 ### Reusable-learning findings (scan even when nothing went wrong)
@@ -640,7 +642,10 @@ candidates were found, how many were read and how each read one was decided:
 its first candidate, unless another signal's row claims that candidate (B25
 claims an A6, A21 or B8 candidate that states a decision); its candidates in
 other rows count as `Duplicate` of it. A B8 proposal for the instruction behind
-such a write is its own candidate in the B8 row.
+such a write is its own candidate in the B8 row. B25 claims turns, not
+whole findings: when one A21 or B8 finding holds several turns, B25 claims
+those that state a decision, and the finding's row keeps a disposition line
+for each other turn.
 A row whose `Read` is smaller than its `Pre-pass` gets one line naming the
 unread candidates and why they were not read: a stated coverage limit, never a
 silent sample. A finding that a later phase added without a pre-pass candidate

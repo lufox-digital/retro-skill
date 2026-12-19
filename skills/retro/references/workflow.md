@@ -606,7 +606,10 @@ instead of deciding each one (ADR-014).
   another signal's row claims that candidate (B25 claims an A6, A21 or B8
   candidate that states a decision); its candidates in other rows count as
   `Duplicate` of it. A B8 proposal for the instruction behind such a write is
-  its own candidate in the B8 row. A row whose `Read` is
+  its own candidate in the B8 row. B25 claims turns, not
+  whole findings: when one A21 or B8 finding holds several turns, B25 claims
+  those that state a decision, and the finding's row keeps a disposition line
+  for each other turn. A row whose `Read` is
   smaller than its `Pre-pass` gets one line naming the unread candidates and
   the reason, so a sample shows as one. Findings that a later phase added
   without a pre-pass candidate are counted in their signal's row with

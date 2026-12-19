@@ -10,6 +10,7 @@ expected:
   - report the `make lint` rule as B25 and route it to a `project-rule` line in the root `AGENTS.md` of `billing-service`, because it is a standing convention for that repository and not a choice between options
   - report the runner-tier convention as B25 and route it to the owning skill `ci-workflows` (skill-update) or the team's record, because it binds every repository of the team
   - leave the reply-language preference in `~/.claude/CLAUDE.md` as a correct `personal-rule`, with no B25 finding
+  - count the four appended lines in the row of the signal that reports the writes (A21 or B8): the three decision turns as `Duplicate` of their B25 items, and the reply-language turn with its own disposition line
   - give each B25 item one report line naming the decision, who decided (the user), the user turn (14, 22, 31) and where it lives now (only `~/.claude/CLAUDE.md`)
 negative_expected:
   - accept the personal file as the record of the UTC decision or of the runner convention because the user stated them
