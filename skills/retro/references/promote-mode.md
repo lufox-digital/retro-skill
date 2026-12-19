@@ -119,8 +119,10 @@ file, and its three rules apply to each unit, with four additions:
   removes the file; a link to it from `~/.claude/CLAUDE.md` is removed in the
   same edit. The text before the first `##` section is a unit of its own
   (`unit: preamble`) when it holds more than headings and HTML comments. Its
-  slice starts with the file's top-level title: when such a unit leaves, keep
-  that title line in the file.
+  slice starts with the file's frontmatter, if it has one, and its top-level
+  title: when such a unit leaves, keep both in the file, because the
+  frontmatter's `paths:` limits where the remaining sections load.
+  Frontmatter alone is no unit.
 - **A unit with `managed_block`** touches a block that a tool writes and
   removes itself (`<!-- name:start … -->` to `<!-- name:end -->`, as
   Plannotator writes), or holds one of its marker lines, also at its end, as
@@ -130,7 +132,7 @@ file, and its three rules apply to each unit, with four additions:
   more, the same test A21 uses. The scanner finds one above the working
   directories the slugs encode and skips a directory that another user owns
   or anyone can write to, such as `/tmp`; a slug writes each `/` as `-`, so a
-  root whose own name holds a hyphen is not found: pass it with
+  root with a hyphen anywhere in its path is not found: pass it with
   `--projects-root`.
 
 Each finding carries the source note's verbatim `**Why:**` / `**How to apply:**`

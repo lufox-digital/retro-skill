@@ -1179,6 +1179,35 @@ class PersonalStoresTest(unittest.TestCase):
         self.assertNotIn("unit", finding)
         self.assertNotIn("managed_block", finding)
 
+    def test_frontmatter_alone_is_no_preamble(self):
+        path = self.claude / "rules" / "scoped.md"
+        path.write_text(
+            "---\npaths: src/**\n---\n\n# Scoped\n\n## A\n\nx\n", encoding="utf-8"
+        )
+        self.assertEqual([u["unit"] for u in self._units_of(path)], ["section"])
+
+    def test_a_shorter_fence_run_inside_a_block_is_content(self):
+        path = self.claude / "docs" / "nested.md"
+        path.write_text("````\n```\n````\n\n## A\n\nx\n", encoding="utf-8")
+        units = self._units_of(path)
+        self.assertEqual(units[0]["unit"], "preamble")
+        self.assertEqual(units[0]["description"], "```")
+
+    def test_a_comment_over_several_lines_is_no_content(self):
+        path = self.claude / "docs" / "noted.md"
+        path.write_text("<!--\nGenerated notice.\n-->\n\n## A\n\nx\n", encoding="utf-8")
+        self.assertEqual([u["unit"] for u in self._units_of(path)], ["section"])
+        after = self.claude / "docs" / "after.md"
+        after.write_text("<!-- one line -->\nLead.\n\n## A\n\nx\n", encoding="utf-8")
+        units = self._units_of(after)
+        self.assertEqual(units[0]["description"], "Lead.")
+
+    def test_an_unreadable_memory_root_gives_no_root(self):
+        with mock.patch.object(
+            smi.Path, "iterdir", side_effect=PermissionError("denied")
+        ):
+            self.assertEqual(smi._projects_roots(self.memory_root), [])
+
     def test_projects_root_agrees_with_detect_mechanical(self):
         spec = importlib.util.spec_from_file_location(
             "detect_mechanical_for_root",

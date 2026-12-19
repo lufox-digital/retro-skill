@@ -5,7 +5,7 @@
 
 **Status:** Accepted
 **Date:** 2026-12-19
-**Touches:** `skills/retro/scripts/scan-memory-inventory.py`, `tests/test_scan_memory_inventory.py`, `skills/retro/references/promote-mode.md`, `commands/retro.md`, `skills/retro/SKILL.md`, `skills/retro/references/workflow.md`
+**Touches:** `skills/retro/scripts/scan-memory-inventory.py`, `tests/test_scan_memory_inventory.py`, `skills/retro/references/promote-mode.md`, `commands/retro.md`, `skills/retro/SKILL.md`, `skills/retro/references/workflow.md`, `skills/retro/scripts/projects-root.py`, `skills/retro/scripts/detect-mechanical.py`
 
 ## Context
 
@@ -55,7 +55,7 @@ move makes their content visible to the destination's readers.
   file would stop loading at once, before the user approved the removal.
 - **Decode the slug exactly.** A slug writes each `/` as `-`, so a hyphen in
   a directory name cannot be recovered. Testing each ancestor of the decoded
-  path finds every root whose own name has no hyphen.
+  path finds every root whose path has no hyphen.
 
 ## Consequences
 
@@ -71,6 +71,5 @@ move makes their content visible to the destination's readers.
 - A home directory that holds two git clones (for example `~/.nvm` and
   `~/.rbenv`) counts as a projects root, as it does for A21; its `AGENTS.md`
   or `CLAUDE.md`, when one exists, is listed as `projects-root-rules`.
-- `_is_projects_root` exists in `detect-mechanical.py` and in
-  `scan-memory-inventory.py`, which has no dependencies; a test checks that
-  both give the same answer.
+- Text after a later top-level heading belongs to no unit; no store on the
+  measured machine holds such text.

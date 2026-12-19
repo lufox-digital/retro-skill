@@ -335,19 +335,34 @@ def _fence_step(line: str, fence: str) -> tuple[str, bool]:
 
 
 def _prose_lines(text: str) -> list[str]:
-    """Lines a reader reads: no heading, no fence line, no HTML comment, no
-    blank. Inside a fence every other line is content, a `# ` comment too."""
+    """Lines a reader reads: no leading frontmatter, no heading, no line that
+    opens or closes a fence, no HTML comment, no blank. Inside a fence every
+    other line is content, a `# ` comment or a shorter fence run too."""
     found: list[str] = []
     fence = ""
-    for line in text.splitlines(keepends=True):
+    in_comment = False
+    for line in _without_frontmatter(text).splitlines(keepends=True):
         was_open = bool(fence)
         fence, _outside = _fence_step(line, fence)
         stripped = line.strip()
-        if not stripped or stripped.startswith(("```", "~~~")):
+        if was_open != bool(fence) or not stripped:
             continue
-        if was_open or not stripped.startswith(("#", "<!--")):
+        if was_open:
+            found.append(stripped)
+        elif in_comment or stripped.startswith("<!--"):
+            in_comment = "-->" not in (stripped if in_comment else stripped[4:])
+        elif not stripped.startswith("#"):
             found.append(stripped)
     return found
+
+
+def _without_frontmatter(text: str) -> str:
+    """The text after a leading `---` block, the frontmatter a rules file can
+    start with (`paths:` limits where it loads)."""
+    if not text.startswith("---\n"):
+        return text
+    end = text.find("\n---\n", 3)
+    return text if end < 0 else text[end + 5 :]
 
 
 # A block a tool writes and removes itself, as Plannotator does:
@@ -546,12 +561,16 @@ def _projects_roots(memory_root: Path) -> list[Path]:
 
     A slug replaces each `/` of the directory with `-`, so a hyphen in a
     directory name cannot be told apart; each ancestor of the decoded path is
-    tested instead, and a root whose own name holds a hyphen is missed
+    tested instead, and a root with a hyphen anywhere in its path is missed
     (pass it with --projects-root)."""
     roots: list[Path] = []
     if not memory_root.is_dir():
         return roots
-    for slug in sorted(memory_root.iterdir()):
+    try:
+        slugs = sorted(memory_root.iterdir())
+    except OSError:
+        return roots
+    for slug in slugs:
         if not slug.is_dir():
             continue
         root = _nearest_root(Path("/" + slug.name[1:].replace("-", "/")))
