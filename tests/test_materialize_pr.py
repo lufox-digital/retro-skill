@@ -40,10 +40,28 @@ echo '[GNUPG:] SIG_CREATED ' >&2
 printf -- '-----BEGIN PGP SIGNATURE-----\\n\\nfake\\n-----END PGP SIGNATURE-----\\n'
 """
 
+# `gh api user` and `gh api user/orgs` answer with the identity the test sets
+# (FAKE_GH_LOGIN, FAKE_GH_ORGS); FAKE_GH_FAIL=1 makes them fail. They log
+# nothing, so GH_LOG still holds the `gh pr create` call.
 FAKE_GH = """\
 #!/bin/sh
+if [ "$1" = api ]; then
+    [ -z "$FAKE_GH_FAIL" ] || exit 1
+    case "$2" in
+        user) printf '{"login": "%s"}\\n' "${FAKE_GH_LOGIN:-tester}" ;;
+        user/orgs) printf '%s\\n' "${FAKE_GH_ORGS:-[]}" ;;
+        *) exit 1 ;;
+    esac
+    exit 0
+fi
 { echo "cwd=$(pwd)"; for a in "$@"; do echo "arg=$a"; done; } > "$GH_LOG"
 echo "https://github.com/example/demo/pull/1"
+"""
+
+# No GitLab host is reachable from a test.
+FAKE_GLAB = """\
+#!/bin/sh
+exit 1
 """
 
 
@@ -65,7 +83,11 @@ class MaterializePrTest(unittest.TestCase):
         self.tmp = Path(tmp.name)
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
-        for name, body in (("fake-gpg", FAKE_GPG), ("gh", FAKE_GH)):
+        for name, body in (
+            ("fake-gpg", FAKE_GPG),
+            ("gh", FAKE_GH),
+            ("glab", FAKE_GLAB),
+        ):
             path = self.bin / name
             path.write_text(body, encoding="utf-8")
             path.chmod(0o755)
@@ -599,7 +621,8 @@ class MaterializePrTest(unittest.TestCase):
         self.last_stderr = result.stderr
         return worktree, body, calls
 
-    def test_hooks_of_a_lufox_digital_origin_run_without_the_opt_in(self):
+    def test_hooks_of_an_owned_origin_run_without_the_opt_in(self):
+        self.env["FAKE_GH_ORGS"] = '[{"login": "lufox-digital"}]'
         urls = (
             "https://github.com/lufox-digital/demo.git",
             "https://github.com/lufox-digital/demo/",
@@ -631,6 +654,53 @@ class MaterializePrTest(unittest.TestCase):
                 self.assertEqual(calls, [])
                 self.assertEqual(body, BODY)
                 # The skip is visible, never silent.
+                self.assertIn("pre-commit hooks not run", self.last_stderr)
+
+    def test_ownership_follows_the_runner_not_a_fixed_organisation(self):
+        """The trusted owner is whoever the runner's gh identity belongs to."""
+        self.env["FAKE_GH_ORGS"] = '[{"login": "acme"}]'
+        _, _, calls = self._finish_with_hooks(
+            "feat/ho1", "exit 0\n", "https://github.com/acme/demo.git", "own1", hooks=""
+        )
+        self.assertEqual(calls, ["run --files a.txt"])
+        self.env["FAKE_GH_LOGIN"] = "solo"
+        _, _, calls = self._finish_with_hooks(
+            "feat/ho2", "exit 0\n", "git@github.com:solo/demo.git", "own2", hooks=""
+        )
+        self.assertEqual(calls, ["run --files a.txt"])
+        # lufox-digital is trusted only when the runner belongs to it.
+        _, body, calls = self._finish_with_hooks(
+            "feat/ho3",
+            "exit 1\n",
+            "https://github.com/lufox-digital/demo.git",
+            "own3",
+            hooks="",
+        )
+        self.assertEqual(calls, [])
+        self.assertEqual(body, BODY)
+
+    def test_an_unknown_identity_does_not_run_the_hooks(self):
+        """A failed identity lookup is unknown, and unknown is untrusted."""
+        cases = (
+            ({"FAKE_GH_FAIL": "1"}, "https://github.com/acme/demo.git"),
+            # The glab stub fails: the GitLab lookup is unknown.
+            ({}, "https://git.example/acme/demo.git"),
+            # An SSH host other than github.com may be an alias: untrusted.
+            ({}, "git@git.example:acme/demo.git"),
+        )
+        self.env["FAKE_GH_ORGS"] = '[{"login": "acme"}]'
+        for k, (extra, url) in enumerate(cases):
+            with self.subTest(url=url, env=extra):
+                self.env.update(extra)
+                try:
+                    _, body, calls = self._finish_with_hooks(
+                        f"feat/hu{k}x", "exit 1\n", url, f"unknown{k}", hooks=""
+                    )
+                finally:
+                    for key in extra:
+                        self.env.pop(key, None)
+                self.assertEqual(calls, [])
+                self.assertEqual(body, BODY)
                 self.assertIn("pre-commit hooks not run", self.last_stderr)
 
     def test_a_credential_in_the_hook_output_is_masked_in_the_body(self):

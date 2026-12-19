@@ -275,14 +275,18 @@ with cause. "No owning skill" must be confirmed by inspecting the top candidate
 skills' **contents** (`SKILL.md` + `references/`), not just their one-line
 descriptions — descriptions under-state ownership; memory is the last resort.
 
-Whether an owning skill is **editable** is decided by the marketplace it comes
-from (the `marketplace` field of the `find-org-skills.py` output), not by its
-name or prefix. A skill from a marketplace the user or their org does not
-maintain (for example `addy-agent-skills`, which ships the `agent-skills:`
-skills) is not theirs to patch: settle this before proposing a `skill-update`,
-and either propose an upstream PR — an outward-facing artefact in a foreign
+Whether an owning skill is **editable** is decided by the `owned` field of the
+`find-org-skills.py` output, not by its name, prefix or marketplace name.
+`owned` compares the owner of the skill's `repo_url` (the marketplace's
+source repository when the entry names none) with the account and
+organisations of the person running retro. `false` (for example the
+`agent-skills:` skills of `addy-agent-skills`, whose repository belongs to
+someone else) means the skill is not theirs to patch: settle this before
+proposing a `skill-update`, and either propose an upstream PR — an outward-facing artefact in a foreign
 project, see `destination-taxonomy.md` — or route to an owned skill that can
-carry the lesson. Before proposing a skill
+carry the lesson. `null` means the identity could not be read (no `gh` or
+`glab`, no network, `--offline`): ask the user whether they maintain the
+repository before treating the skill as editable. Before proposing a skill
 *feature*, grep that skill's **source repo** — its `scripts/` and
 `references/` — for the capability you believe is missing; the plugin cache
 can hold an older build that lacks it (see `skill-discovery.md`). The same

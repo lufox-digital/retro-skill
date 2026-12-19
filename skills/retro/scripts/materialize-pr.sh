@@ -26,8 +26,10 @@
 #       `samples` (check-eval-samples.py). Then stages ONLY the named files
 #       (never -A). When the worktree has a .pre-commit-config.yaml, runs the
 #       target repository's pre-commit hooks on those files - by itself
-#       only for a github.com/lufox-digital/* origin, elsewhere (an SSH host
-#       alias included) with MATERIALIZE_PR_HOOKS=1
+#       only for an origin the runner owns (find-org-skills.py --owned-url:
+#       the owner is the runner's gh/glab account or one of their
+#       organisations; an SSH host other than github.com counts as an
+#       alias and is never owned), elsewhere with MATERIALIZE_PR_HOOKS=1
 #       (MATERIALIZE_PR_HOOKS=0 turns it off) - (pre-commit, or
 #       `uv tool run pre-commit` when it is not installed) and keeps what
 #       the fixer hooks changed; a hook that still fails does not stop the
@@ -123,17 +125,23 @@ shutil.copyfile(plan, target)
     # reports what they could not fix. A failure never stops the PR: the
     # retro run is a contribution, and a barrier here would lose it.
     # pre-commit fetches and runs the code the config names, so it runs by
-    # itself only for a target of our own organisation; for any other
-    # target MATERIALIZE_PR_HOOKS=1 is the user's explicit opt-in.
+    # itself only for a target the runner owns; for any other target
+    # MATERIALIZE_PR_HOOKS=1 is the user's explicit opt-in.
     origin_url=$(git -C "$wt" remote get-url origin)
     # owner/repo from the last two path segments, for `gh --repo` and the notice.
     repo_slug=$(printf '%s\n' "$origin_url" | sed -E 's#/+$##; s#\.git$##; s#^.*[:/]([^/:]+/[^/:]+)$#\1#')
-    # Trusted only with the host checked too: a path ending in netresearch/x
-    # on another host, or an SSH alias that may point anywhere, needs the opt-in.
-    trusted='^(https://github\.com/|ssh://git@github\.com/|git@github\.com:)lufox-digital/[A-Za-z0-9._-]+/?$'
+    # Trusted only with the host checked too: an SSH host other than
+    # github.com may be an alias that points anywhere, so it needs the
+    # opt-in. The owner check reads the runner's identity on that host; an
+    # unknown answer (no CLI, no network) is untrusted.
+    known_host='^(https://[^/@]+/|ssh://git@github\.com/|git@github\.com:)'
     run_hooks=${MATERIALIZE_PR_HOOKS:-}
     if [[ -z "$run_hooks" ]]; then
-        if [[ "$origin_url" =~ $trusted ]]; then run_hooks=1; else run_hooks=0; fi
+        run_hooks=0
+        if [[ -f "$wt/.pre-commit-config.yaml" && "$origin_url" =~ $known_host ]]; then
+            owned=$("$py" -I "$(dirname "$0")/find-org-skills.py" --owned-url "$origin_url" 2>/dev/null || true)
+            if [[ "$owned" == true ]]; then run_hooks=1; fi
+        fi
     fi
     if [[ -f "$wt/.pre-commit-config.yaml" && "$run_hooks" != 1 ]]; then
         printf 'materialize-pr: pre-commit hooks not run for %s; set MATERIALIZE_PR_HOOKS=1 to run them\n' "$repo_slug" >&2

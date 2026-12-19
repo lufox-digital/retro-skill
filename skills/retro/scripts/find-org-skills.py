@@ -33,13 +33,28 @@ entry per skill carrying the routing description (`description_source:
 entry carries the catalogue text and says so (`description_source:
 "catalogue"`). `catalogue_description` is always present.
 
-Offline by design: the catalogue manifests are kept in sync on disk by Claude
-Code, so no network or `gh` auth is required. Generic by design: it reads
+The catalogue itself is read from disk: Claude Code keeps the manifests in
+sync, so listing skills needs no network. Generic by design: it reads
 whatever marketplaces are configured, never a hardcoded org.
 
+`owned` says whether the person running this may patch the entry's
+repository: `true` when the owner of its `repo_url` (which falls back to the
+marketplace's source repository) is the runner's own account or one of their
+organisations, `false` when the runner's identity on that host was read and
+the owner is not in it, `null` when it could not be read. Identities come
+from `gh api user` and `gh api user/orgs` for github.com, and from
+`glab api user` and `glab api groups?min_access_level=30` with
+`GITLAB_HOST` set for every other host the catalogue names. A missing CLI,
+a failed call or no network gives `null`, never `false`. These calls are
+the only network access; `--offline` skips them. Entries sort owned first,
+then unknown, then not owned, and installed before not installed within each.
+`--owned-url URL` prints only the verdict for one URL (`true`, `false` or
+`null`); `materialize-pr.sh` decides from it whether to run a target's hooks.
+
 Usage:
-    uv run find-org-skills.py [--host auto|claude|codex] \
+    uv run find-org-skills.py [--host auto|claude|codex] [--offline] \
         [--claude-home PATH | --codex-home PATH] [--output-format json|text]
+    uv run find-org-skills.py [--offline] --owned-url URL
 """
 
 from __future__ import annotations
@@ -50,6 +65,7 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -351,7 +367,161 @@ def _repo_url(source: Any) -> str:
     return url if isinstance(url, str) else ""
 
 
-def collect(claude_home: Path) -> list[dict[str, Any]]:
+_SCP_URL = re.compile(r"^(?:[^@/]+@)?([^:/]+):(.+)$")
+_SCHEME_URL = re.compile(
+    r"^[a-z][a-z0-9+.-]*://(?:[^@/]+@)?([^/:]+)(?::\d+)?/(.*)$", re.IGNORECASE
+)
+
+
+def _host_owner(url: str) -> tuple[str, str] | None:
+    """(host, owner path) of a repository URL, lower-cased, or None.
+
+    The owner is every path segment but the last: one login on GitHub, a
+    group path (`grp/sub`) on GitLab. `owner/name` alone is GitHub
+    shorthand. A local path, a `file://` URL or a GitHub path that is not
+    exactly owner/name names no owner.
+    """
+    url = url.strip().rstrip("/")
+    url = url.removesuffix(".git")
+    if not url or url.startswith(("/", ".", "file:")):
+        return None
+    # scp-style `[user@]host:path` only when the URL has no scheme.
+    m = _SCHEME_URL.match(url) or ("://" not in url and _SCP_URL.match(url))
+    if m:
+        host, path = m.group(1), m.group(2)
+    elif url.count("/") == 1 and ":" not in url:
+        host, path = "github.com", url
+    else:
+        return None
+    segments = [p for p in path.split("/") if p]
+    host = host.lower()
+    if len(segments) < 2 or (host == "github.com" and len(segments) != 2):
+        return None
+    return host, "/".join(segments[:-1]).lower()
+
+
+def owned(url: str, identities: dict[str, set[str] | None]) -> bool | None:
+    """Whether the runner owns the repository at `url`; None when unknown.
+
+    `identities` maps a host to the runner's account and organisation names
+    there, or to None when they could not be read. A host missing from it is
+    unknown too. On a GitLab host a subgroup of an owned group is owned.
+    """
+    parsed = _host_owner(url)
+    if parsed is None:
+        return None
+    host, owner = parsed
+    names = identities.get(host)
+    if names is None:
+        return None
+    if host == "github.com":
+        return owner in names
+    return any(owner == n or owner.startswith(n + "/") for n in names)
+
+
+def _json_values(text: str) -> list[Any]:
+    """Every JSON value in `text`: `--paginate` prints one array per page."""
+    decoder, values, pos = json.JSONDecoder(), [], 0
+    text = text.strip()
+    while pos < len(text):
+        value, pos = decoder.raw_decode(text, pos)
+        values.append(value)
+        while pos < len(text) and text[pos].isspace():
+            pos += 1
+    return values
+
+
+def _names(values: list[Any], key: str) -> set[str]:
+    """The `key` field of every object in the values (objects or arrays)."""
+    out: set[str] = set()
+    for value in values:
+        for item in value if isinstance(value, list) else [value]:
+            name = item.get(key) if isinstance(item, dict) else None
+            if not isinstance(name, str) or not name:
+                raise ValueError(f"no {key} in identity answer")
+            out.add(name.lower())
+    return out
+
+
+def runner_identities(
+    hosts: Iterable[str], run: Callable[..., Any] = subprocess.run
+) -> dict[str, set[str] | None]:
+    """{host: the runner's account and organisation names} per host.
+
+    github.com is read with `gh`, every other host with `glab` and
+    `GITLAB_HOST` set to it. Any failure leaves that host None (unknown).
+    """
+    out: dict[str, set[str] | None] = {}
+    for host in sorted(set(hosts)):
+        if host == "github.com":
+            cli, env = "gh", dict(os.environ)
+            calls = (
+                (["api", "user"], "login"),
+                (["api", "user/orgs", "--paginate"], "login"),
+            )
+        else:
+            cli, env = "glab", {**os.environ, "GITLAB_HOST": host}
+            calls = (
+                (["api", "user"], "username"),
+                (["api", "groups?min_access_level=30", "--paginate"], "full_path"),
+            )
+        names: set[str] | None = set()
+        for args, key in calls:
+            try:
+                result = run(
+                    [cli, *args],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    timeout=30,
+                    env=env,
+                )
+                if result.returncode != 0:
+                    raise ValueError(f"{cli} exited {result.returncode}")
+                values = _json_values(result.stdout)
+                if not values:
+                    raise ValueError("empty identity answer")
+                # An account in no organisation answers `[]`: no names, no error.
+                names |= _names(values, key)
+            except (OSError, subprocess.SubprocessError, ValueError):
+                names = None
+                break
+        out[host] = names
+    return out
+
+
+_OWNED_ORDER = {True: 0, None: 1, False: 2}
+
+
+def with_owned(
+    entries: list[dict[str, Any]], identities: dict[str, set[str] | None]
+) -> list[dict[str, Any]]:
+    """Set `owned` on every entry and sort owned first, then installed."""
+    for entry in entries:
+        entry["owned"] = owned(entry.get("repo_url") or "", identities)
+    return sorted(
+        entries,
+        key=lambda s: (
+            _OWNED_ORDER[s["owned"]],
+            not s["installed"],
+            s["marketplace"],
+            s["name"],
+        ),
+    )
+
+
+def catalogue_hosts(entries: list[dict[str, Any]]) -> set[str]:
+    """The hosts of every entry's repository, for `runner_identities`."""
+    return {
+        parsed[0]
+        for entry in entries
+        if (parsed := _host_owner(entry.get("repo_url") or ""))
+    }
+
+
+def collect(
+    claude_home: Path, identities: dict[str, set[str] | None] | None = None
+) -> list[dict[str, Any]]:
     known = _load_json(claude_home / "plugins" / "known_marketplaces.json")
     if not isinstance(known, dict):
         return []
@@ -413,8 +583,7 @@ def collect(claude_home: Path) -> list[dict[str, Any]]:
                         **base,
                     }
                 )
-    out.sort(key=lambda s: (not s["installed"], s["marketplace"], s["name"]))
-    return out
+    return with_owned(out, identities or {})
 
 
 def collect_codex(
@@ -572,7 +741,19 @@ def main() -> int:
     parser.add_argument("--claude-home", type=Path)
     parser.add_argument("--codex-home", type=Path)
     parser.add_argument("--output-format", choices=["json", "text"], default="json")
+    parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="skip the gh/glab identity calls; owned stays null",
+    )
+    parser.add_argument("--owned-url", metavar="URL")
     args = parser.parse_args()
+
+    if args.owned_url is not None:
+        parsed = _host_owner(args.owned_url)
+        ids = runner_identities({parsed[0]}) if parsed and not args.offline else {}
+        print(json.dumps(owned(args.owned_url, ids)))
+        return 0
 
     host = args.host
     if host == "auto":
@@ -593,6 +774,9 @@ def main() -> int:
         )
         if host == "codex"
         else collect(args.claude_home or Path.home() / ".claude")
+    )
+    skills = with_owned(
+        skills, {} if args.offline else runner_identities(catalogue_hosts(skills))
     )
 
     if args.output_format == "text":
