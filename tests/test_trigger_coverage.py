@@ -171,6 +171,12 @@ class TriggerCoverageReadsTheCatalogue(unittest.TestCase):
         self.assertIn(
             "is a **no action** line whose text is what the listing", flat_workflow
         )
+        self.assertIn(
+            "unless its own frontmatter sets `disable-model-invocation: true`",
+            flat_workflow,
+        )
+        flat_command = " ".join(read(COMMAND).split())
+        self.assertIn("That listing, not the current `installed` field", flat_command)
         self.assertIn("so no word carries it out", flat_workflow)
 
 

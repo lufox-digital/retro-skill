@@ -562,9 +562,10 @@ that Phases 2, 2b, 3, 4b and 4c add: a proposal, or a one-line disposition —
 
 Phase 2b adds two outcomes of its own: an install recommendation is a
 proposal whose destination reads `install (user)`, numbered like the others,
-which no closing word carries out; a skill the listing omitted or showed
-without its description is a **no action** line whose text is what the listing
-showed, in place of a cost. A disposition is set in Phases 2–7. Identical candidates of one
+which no closing word carries out, for a skill that is not installed; an
+installed skill the listing omitted or showed without its description is a
+**no action** line whose text is what the listing showed, in place of a cost,
+unless its own frontmatter sets `disable-model-invocation: true`. A disposition is set in Phases 2–7. Identical candidates of one
 signal may share one line with their count. A short list that leaves
 candidates undecided is a sample, not a retrospective: one Sweep over a session
 with 31 user messages, 4283 tool calls and 422 pre-pass candidates reported 6

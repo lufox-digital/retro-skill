@@ -258,7 +258,11 @@ listing decide the outcome:
   the same in the listing. A skill whose own frontmatter sets
   `disable-model-invocation: true` is user-only by design: no line. In
   Audit, read each audited session's own listing; a transcript without one
-  makes this outcome not assessable for that session.
+  makes this outcome not assessable for that session. That listing, not the
+  current `installed` field, decides whether a skill could load in the
+  audited session: a skill it describes was available then, so a miss is a
+  description miss, and an install recommendation rests on the current
+  inventory only.
 
 An entry with `description_source: "catalogue"`, installed or not, carries a
 listing summary that can under-describe what the skill routes; read the skill

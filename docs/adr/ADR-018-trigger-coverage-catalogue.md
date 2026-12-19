@@ -41,7 +41,9 @@ read `~/.claude/skills/` or a project's `.claude/skills/`, which only
    found a wrong cause in a rule that named one (a plugin that no settings file
    names is disabled too; `skillOverrides` does not reach a marketplace
    plugin's skill; the listing drops descriptions over its size budget), so
-   the outcome reports the observation only.
+   the outcome reports the observation only. A skill whose own frontmatter
+   sets `disable-model-invocation: true` is user-only by design and gets no
+   line.
 3. An entry with `description_source: "catalogue"`, installed or not,
    carries catalogue text that can under-describe what the skill routes. A
    no-match against it is not conclusive until the skill at `repo_url` was
