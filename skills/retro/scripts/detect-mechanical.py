@@ -2987,28 +2987,28 @@ def signal_memory_store_write(tool_uses) -> list[dict]:
 # calls per mode are those of commands/retro.md; a mode it does not list here
 # is not checked. The deviation line explains a skip, it does not replace the
 # call, so a named skip is still a finding.
+A22_DETECT = "detect-mechanical.py"
+A22_COLLECT = "collect-review-findings.py"
+A22_INSTALLED = "find-installed-skills.sh"
+A22_CATALOGUE = "find-org-skills.py"
+A22_STEERING = "steering-size.py"
 RETRO_SCRIPT_PHASES = {
-    "detect-mechanical.py": "Phase 1",
-    "collect-review-findings.py": "Phase 1b",
-    "find-installed-skills.sh": "Phase 2b",
-    "find-org-skills.py": "Phase 4",
-    "steering-size.py": "Phase 4b",
+    A22_DETECT: "Phase 1",
+    A22_COLLECT: "Phase 1b",
+    A22_INSTALLED: "Phase 2b",
+    A22_CATALOGUE: "Phase 4",
+    A22_STEERING: "Phase 4b",
 }
 A22_REQUIRED = {
     "sweep": tuple(RETRO_SCRIPT_PHASES),
     # The fast exit skips Phases 2-9.
-    "sweep (fast exit)": ("detect-mechanical.py", "collect-review-findings.py"),
+    "sweep (fast exit)": (A22_DETECT, A22_COLLECT),
     # Spotlight skips Phase 1 and runs Phases 2b and 4b on its argument's area.
-    "spotlight": (
-        "collect-review-findings.py",
-        "find-installed-skills.sh",
-        "find-org-skills.py",
-        "steering-size.py",
-    ),
+    "spotlight": (A22_COLLECT, A22_INSTALLED, A22_CATALOGUE, A22_STEERING),
 }
 # skill-discovery.md: "Cache the catalogue per session" — an earlier call of
 # the session serves this run.
-A22_SESSION_CACHED = {"find-org-skills.py"}
+A22_SESSION_CACHED = {A22_CATALOGUE}
 A22_OWN_FORM_MODES = {"outcome", "audit", "promote", "done"}
 # An interpreter in the same command, or the script path at the start of one
 # (also inside a Code Mode template literal); a grep or cat of it is no call.
@@ -3078,7 +3078,7 @@ def _calls_script(text: str, script: str) -> bool:
         tail = re.match(r"(?:\\\n|[^\n])*", text[m.end() :])
         rest = tail.group(0) if tail else ""
         # The self-check's own pre-pass is not Phase 1.
-        if script == "detect-mechanical.py" and "--since-command" in rest:
+        if script == A22_DETECT and "--since-command" in rest:
             continue
         return True
     return False
