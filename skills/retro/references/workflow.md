@@ -708,8 +708,11 @@ a test that failed in the target repository — belongs to that target, not here
 
 ```bash
 PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/detect-mechanical.py" \
-  --transcript-file <same transcript> --signals A1,A2 --since-command retro
+  --transcript-file <same transcript> --signals A1,A2,A22 --since-command retro
 ```
+
+Run it once the report is written up to its Phase 11 line, so that A22 can
+read the B21 statement.
 
 The transcript is the session's own, located as in § Shared pipeline. Promote
 and Done skip that location step in Phase 1, so they locate it here; when no
@@ -731,6 +734,22 @@ transcript is unsupported (that one prints `"findings": []` with
 `"findings_total": null`). Read an empty list as "none found" only after exit
 0 and a supported `coverage.status`. Keep only the errors whose call ran a
 retro script or read its output; drop the materialization work.
+
+**Phase coverage (A22, ADR-015).** For a Sweep and a Spotlight, A22 lists
+each required script with no call in the run (`retro_script_not_called`,
+with `script` and `phase`): `detect-mechanical.py` (Phase 1, not the
+self-check's own call), `collect-review-findings.py` (1b),
+`find-installed-skills.sh` (2b), `find-org-skills.py` (4) and
+`steering-size.py` (4b). Spotlight skips Phase 1; a Sweep whose report holds
+a `Fast exit:` line needs only Phases 1 and 1b. A `find-org-skills.py` call
+earlier in the session counts, since the catalogue is cached per session
+(`skill-discovery.md`). A call counts in a Bash command and in the code of a
+Code Mode (REPL) script. A22 also reports a run whose report holds neither a
+`B21: none` line nor a B21 table (`b21_statement_missing`); a report file
+under `~/.claude/retro/reports/` counts. Each A22 finding answers question 2:
+a deviation line explains a skip, it does not replace the call. Outcome,
+Audit, Promote and Done are not checked, and A22 reports nothing without
+`--since-command`.
 
 **Three closed questions**, each answered from the transcript, never from
 recollection:

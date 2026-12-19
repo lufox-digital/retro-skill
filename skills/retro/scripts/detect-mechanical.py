@@ -44,6 +44,8 @@ Signals implemented (Schicht A — full catalog):
     A21 Personal-store write (memory_store_write — a note written into a
         store the team cannot read: auto-memory, ~/.claude rules and docs,
         ~/.codex/AGENTS.md, the projects root; ADR-017)
+    A22 Retro phase coverage (retro_script_not_called / b21_statement_missing —
+        Phase 11 only, needs --since-command)
     C6  Written rule violated repeatedly (written_rule_violated_repeatedly —
         a rule in CLAUDE.md that A11/A13/A14/A15 keep tripping)
 """
@@ -2978,6 +2980,171 @@ def signal_memory_store_write(tool_uses) -> list[dict]:
     return list(by_file.values())
 
 
+# A22 — the phase coverage of a retro run, for Phase 11. A run reported a
+# skipped Phase 4 in a deviation line, or not at all, and no instrument noticed:
+# in 101 Sweep and Spotlight runs find-org-skills.py had no call in 35, and
+# Phase 11 flagged one. 43 of 100 reports held no B21 statement. The required
+# calls per mode are those of commands/retro.md; a mode it does not list here
+# is not checked. The deviation line explains a skip, it does not replace the
+# call, so a named skip is still a finding.
+RETRO_SCRIPT_PHASES = {
+    "detect-mechanical.py": "Phase 1",
+    "collect-review-findings.py": "Phase 1b",
+    "find-installed-skills.sh": "Phase 2b",
+    "find-org-skills.py": "Phase 4",
+    "steering-size.py": "Phase 4b",
+}
+A22_REQUIRED = {
+    "sweep": tuple(RETRO_SCRIPT_PHASES),
+    # The fast exit skips Phases 2-9.
+    "sweep (fast exit)": ("detect-mechanical.py", "collect-review-findings.py"),
+    # Spotlight skips Phase 1 and runs Phases 2b and 4b on its argument's area.
+    "spotlight": (
+        "collect-review-findings.py",
+        "find-installed-skills.sh",
+        "find-org-skills.py",
+        "steering-size.py",
+    ),
+}
+# skill-discovery.md: "Cache the catalogue per session" — an earlier call of
+# the session serves this run.
+A22_SESSION_CACHED = {"find-org-skills.py"}
+A22_OWN_FORM_MODES = {"outcome", "audit", "promote", "done"}
+# An interpreter in the same command, or the script path at the start of one
+# (also inside a Code Mode template literal); a grep or cat of it is no call.
+_A22_CALL = (
+    r"(?:\b(?:uv\s+run|python3?|bash|sh)\b[^\n;&|`]*?|(?:^|[;&|(`]|\$\()\s*)"
+    r"[^\s;&|`]*?(?<![\w.-]){}(?![\w.-])"
+)
+A22_FAST_EXIT = re.compile(r"(?m)^[\s>*`-]*Fast exit:")
+A22_B21_NONE = re.compile(r"(?m)^[\s>*`-]*B21:(?:\*\*)? none\b")
+A22_B21_TABLE = re.compile(r"(?im)^\s*\|\s*Fact\s*\|\s*Starting point\s*\|")
+A22_REPORT_FILE = "retro/reports/"
+
+
+def _invocation_args(ev: dict) -> str:
+    """The arguments of a /retro invocation event (see last_command_event)."""
+    if ev.get("type") == "assistant":
+        for b in _message(ev).get("content") or []:
+            if (
+                isinstance(b, dict)
+                and b.get("type") == "tool_use"
+                and b.get("name") == "Skill"
+            ):
+                args = (b.get("input") or {}).get("args")
+                return args if isinstance(args, str) else ""
+        return ""
+    text = _command_text(ev)
+    if m := re.search(r"<command-args>(.*?)</command-args>", text, re.DOTALL):
+        return m.group(1)
+    if "<command-name>" in text:
+        return ""
+    if m := re.match(r"\A\s*[/$](?:[\w.-]+:)?retro(?=\s|\Z)(.*)", text, re.DOTALL):
+        return m.group(1)
+    # A Codex skill link: the arguments follow its closing parenthesis.
+    if m := re.match(r"\A\s*\[\$[^\]]*\]\(", text):
+        depth = 1
+        for i in range(m.end(), len(text)):
+            depth += {"(": 1, ")": -1}.get(text[i], 0)
+            if depth == 0:
+                return text[i + 1 :]
+    return ""
+
+
+def retro_mode(args: str) -> str:
+    """The mode commands/retro.md selects for these arguments."""
+    toks = args.split()
+    rest = [t for t in toks if t != "--full"]
+    if not toks:
+        return "sweep"
+    if rest and rest[0].strip("\"'").lower() in A22_OWN_FORM_MODES:
+        return rest[0].strip("\"'").lower()
+    if "--full" in toks and len(rest) <= 1:
+        return "sweep"  # --full plus an answer word
+    return "spotlight"
+
+
+def _calls_script(text: str, script: str) -> bool:
+    for m in re.finditer(_A22_CALL.format(re.escape(script)), text, re.MULTILINE):
+        # The rest of the command, continuation lines included.
+        tail = re.match(r"(?:\\\n|[^\n])*", text[m.end() :])
+        rest = tail.group(0) if tail else ""
+        # The self-check's own pre-pass is not Phase 1.
+        if script == "detect-mechanical.py" and "--since-command" in rest:
+            continue
+        return True
+    return False
+
+
+def _shell_text(inp: dict) -> str:
+    value = inp.get("command") or inp.get("code") or inp.get("cmd") or ""
+    return value if isinstance(value, str) else ""
+
+
+def signal_phase_coverage(
+    events: list[dict], since_event: int | None = None
+) -> list[dict]:
+    """A22: required retro scripts without a call, and a report with no B21 form.
+
+    Reads the run from since_event (the last /retro invocation) on; without it
+    there is no run to check. events is the whole session.
+    """
+    if since_event is None:
+        return []
+    mode = retro_mode(_invocation_args(events[since_event]))
+    if mode in A22_OWN_FORM_MODES:
+        return []
+    uses = extract_tool_uses(events)
+    run = [u for u in uses if u[0] >= since_event]
+    texts = [t for i, t in extract_assistant_texts(events) if i >= since_event]
+    if mode == "sweep" and any(A22_FAST_EXIT.search(t) for t in texts):
+        mode = "sweep (fast exit)"
+    found = []
+    for script in A22_REQUIRED[mode]:
+        pool = uses if script in A22_SESSION_CACHED else run
+        if any(
+            _calls_script(_shell_text(inp or {}), script)
+            for _i, _n, inp, _r, _e in pool
+        ):
+            continue
+        found.append(
+            {
+                "signal": "A22",
+                "name": "retro_script_not_called",
+                "mode": mode,
+                "script": script,
+                "phase": RETRO_SCRIPT_PHASES[script],
+                "turn": since_event,
+                "hint": (
+                    f"{RETRO_SCRIPT_PHASES[script]} of this {mode} has no call of "
+                    f"{script}. A deviation line explains a skip; it does not "
+                    "replace the call."
+                ),
+            }
+        )
+    report = list(texts)
+    for _i, name, inp, _r, _e in run:
+        inp = inp or {}
+        if name == "Write" and A22_REPORT_FILE in str(inp.get("file_path") or ""):
+            report.append(str(inp.get("content") or ""))
+        elif A22_REPORT_FILE in (shell := _shell_text(inp)):
+            report.append(shell)
+    if not any(A22_B21_NONE.search(t) or A22_B21_TABLE.search(t) for t in report):
+        found.append(
+            {
+                "signal": "A22",
+                "name": "b21_statement_missing",
+                "mode": mode,
+                "turn": since_event,
+                "hint": (
+                    "The report holds neither the line 'B21: none' nor a B21 "
+                    "table (| Fact | Starting point | ...)."
+                ),
+            }
+        )
+    return found
+
+
 # How many of a signal's keywords a denial set must hit before it counts as
 # THIS rule's gate. One is not enough: the keywords were written to find a rule
 # in prose, where a generic word like "verification" is surrounded by context,
@@ -3091,6 +3258,7 @@ SIGNAL_FUNCS: dict[str, Callable[..., list[dict]]] = {
     "A19": signal_repeated_probe,
     "A20": signal_wait_loop_inefficiency,
     "A21": signal_memory_store_write,
+    "A22": signal_phase_coverage,
     "C6": signal_rule_exists_but_violated,
 }
 
@@ -3158,6 +3326,7 @@ def main() -> int:
             print(f"Transcript: {args.transcript_file}")
             print(f"Analysis not run: {coverage['reason']}")
         return 2
+    session_events = events
     since_event = None
     if args.since_command:
         if not COMMAND_NAME.fullmatch(args.since_command):
@@ -3226,6 +3395,8 @@ def main() -> int:
             findings.extend(f for f in func(all_tool_uses) if events[f["turn"]])
         elif func is signal_wrong_tool_choice:
             findings.extend(func(tool_uses, bypass_from))
+        elif func is signal_phase_coverage:
+            findings.extend(func(session_events, since_event))
         elif func is signal_rule_exists_but_violated:
             continue  # runs last, needs the other findings
         else:

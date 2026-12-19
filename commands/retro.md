@@ -680,11 +680,16 @@ deviation line):
 
 ```bash
 PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_PLUGIN_ROOT}/skills/retro" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/detect-mechanical.py \
-  --transcript-file <this session's transcript> --signals A1,A2 --since-command retro
+  --transcript-file <this session's transcript> --signals A1,A2,A22 --since-command retro
 ```
 
-Exit 2 means there is no list to read; an empty list means "none found" only
-after exit 0 and a supported `coverage.status`. Answer three closed questions
+Run it once the report is written up to its Phase 11 line. Exit 2 means there
+is no list to read; an empty list means "none found" only after exit 0 and a
+supported `coverage.status`. A22 lists each script this
+mode requires that the run never called (`retro_script_not_called`, with its
+`phase`) and a report with neither `B21: none` nor a B21 table
+(`b21_statement_missing`); each is a finding for the second question below,
+also when a deviation line names the skip. Answer three closed questions
 from the transcript: did a retro script fail or need its output guessed; did a
 phase run other than prescribed (reported or not); did the invocation leave a
 decision open that the run settled without asking. A finding names its

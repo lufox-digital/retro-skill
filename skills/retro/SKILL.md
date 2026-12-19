@@ -128,7 +128,8 @@ decisions. Process critique grants no new authority.
     in one word: `complete`, `noted` or `propose` (`references/workflow.md`
     § Closing question).
 11. Self-check — the retro's own scripts, phases and reading of the invocation:
-    `detect-mechanical.py --since-command retro`, three closed questions, a
+    `detect-mechanical.py --signals A1,A2,A22 --since-command retro` (A22: a
+    required script never called, no B21 statement), three closed questions, a
     finding only with evidence, at most two `skill-update`s against retro-skill,
     otherwise one "nothing found" line. See `references/workflow.md` § Phase 11.
 

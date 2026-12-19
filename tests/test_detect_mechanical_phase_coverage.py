@@ -1,0 +1,425 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: Lufox Digital GmbH
+"""A22: the retro run's phase coverage, checked by Phase 11.
+
+An audit of 102 retro runs found find-org-skills.py uncalled in 35 of 101
+Sweep and Spotlight runs, and Phase 11 flagged it once; 43 of 100 reports
+held neither "B21: none" nor a B21 table. A22 reads both from the transcript
+of the run that starts at the last /retro invocation.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = (
+    Path(__file__).resolve().parent.parent
+    / "skills"
+    / "retro"
+    / "scripts"
+    / "detect-mechanical.py"
+)
+BACKTICK = chr(96)
+SCRIPTS = "$" + "{CLAUDE_PLUGIN_ROOT}/skills/retro/scripts"
+UV = 'env -u VIRTUAL_ENV uv run --python "$PY" '
+
+
+def _command(args: str = "") -> dict:
+    """A /retro expansion as Claude Code records it."""
+    text = "<command-message>retro:retro</command-message>\n<command-name>/retro:retro</command-name>"
+    if args:
+        text += f"\n<command-args>{args}</command-args>"
+    return {"type": "user", "message": {"role": "user", "content": text}}
+
+
+def _text(text: str) -> dict:
+    return {
+        "type": "assistant",
+        "message": {"role": "assistant", "content": [{"type": "text", "text": text}]},
+    }
+
+
+def _call(
+    tool_id: str, inp: dict, name: str = "Bash", result: str = "ok"
+) -> list[dict]:
+    return [
+        {
+            "type": "assistant",
+            "message": {
+                "role": "assistant",
+                "content": [
+                    {"type": "tool_use", "id": tool_id, "name": name, "input": inp}
+                ],
+            },
+        },
+        {
+            "type": "user",
+            "message": {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": tool_id,
+                        "content": result,
+                        "is_error": False,
+                    }
+                ],
+            },
+        },
+    ]
+
+
+def _bash(tool_id: str, command: str) -> list[dict]:
+    return _call(tool_id, {"command": command})
+
+
+def _script(tool_id: str, script: str, args: str = "") -> list[dict]:
+    runner = "bash " if script.endswith(".sh") else UV
+    return _bash(tool_id, f"{runner}{SCRIPTS}/{script} {args}".strip())
+
+
+PHASE_1 = _script(
+    "p1", "detect-mechanical.py", "--transcript-file t.jsonl --output-format json"
+)
+PHASE_1B = _script(
+    "p1b",
+    "collect-review-findings.py",
+    "--transcript-file t.jsonl --output-format json",
+)
+PHASE_2B = _script("p2b", "find-installed-skills.sh")
+PHASE_4 = _script("p4", "find-org-skills.py")
+PHASE_4B = _script("p4b", "steering-size.py", "--repo /r")
+SWEEP_CALLS = PHASE_1 + PHASE_1B + PHASE_2B + PHASE_4 + PHASE_4B
+WORK = _bash("w1", "make build")
+
+
+def _run(events: list[dict], *extra: str) -> subprocess.CompletedProcess:
+    tmp = tempfile.NamedTemporaryFile(mode="w", suffix=".jsonl", delete=False)  # noqa: SIM115 -- path returned; unlinked below
+    tmp.write("\n".join(json.dumps(e) for e in events) + "\n")
+    tmp.close()
+    try:
+        return subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "--transcript-file",
+                tmp.name,
+                "--signals",
+                "A22",
+                *extra,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+    finally:
+        Path(tmp.name).unlink(missing_ok=True)
+
+
+def _findings(events: list[dict], *extra: str) -> list[dict]:
+    out = _run(events, "--since-command", "retro", *extra)
+    if out.returncode != 0:
+        raise AssertionError(out.stderr)
+    report = json.loads(out.stdout)
+    assert report["coverage"]["status"] == "supported", report["coverage"]
+    return report["findings"]
+
+
+def _missing(findings: list[dict]) -> list[str]:
+    return sorted(
+        f["script"] for f in findings if f["name"] == "retro_script_not_called"
+    )
+
+
+def _b21(findings: list[dict]) -> bool:
+    return any(f["name"] == "b21_statement_missing" for f in findings)
+
+
+class PhaseCoverage(unittest.TestCase):
+    def test_a_complete_sweep_has_no_finding(self):
+        events = WORK + [_command()] + SWEEP_CALLS + [_text("Report\n\nB21: none\n")]
+        self.assertEqual(_findings(events), [])
+
+    def test_each_finding_names_signal_mode_phase_and_the_run_start(self):
+        events = (
+            WORK
+            + [_command()]
+            + PHASE_1
+            + PHASE_1B
+            + PHASE_2B
+            + PHASE_4B
+            + [_text("B21: none")]
+        )
+        (finding,) = _findings(events)
+        self.assertEqual(finding["signal"], "A22")
+        self.assertEqual(finding["mode"], "sweep")
+        self.assertEqual(finding["script"], "find-org-skills.py")
+        self.assertEqual(finding["phase"], "Phase 4")
+        self.assertEqual(finding["turn"], len(WORK))
+
+    def test_a_named_phase_4_skip_is_still_a_finding(self):
+        # The deviation line explains the skip; it does not replace the catalogue.
+        report = "Phase 4 (skill discovery): skipped - owning skill obvious\nB21: none"
+        events = (
+            [_command()] + PHASE_1 + PHASE_1B + PHASE_2B + PHASE_4B + [_text(report)]
+        )
+        self.assertEqual(_missing(_findings(events)), ["find-org-skills.py"])
+
+    def test_every_sweep_script_is_required(self):
+        events = [_command()] + [_text("B21: none")]
+        self.assertEqual(
+            _missing(_findings(events)),
+            [
+                "collect-review-findings.py",
+                "detect-mechanical.py",
+                "find-installed-skills.sh",
+                "find-org-skills.py",
+                "steering-size.py",
+            ],
+        )
+
+    def test_the_catalogue_of_an_earlier_call_in_the_session_counts(self):
+        # skill-discovery.md: "Cache the catalogue per session".
+        events = (
+            PHASE_4
+            + WORK
+            + [_command()]
+            + PHASE_1
+            + PHASE_1B
+            + PHASE_2B
+            + PHASE_4B
+            + [_text("B21: none")]
+        )
+        self.assertEqual(_findings(events), [])
+
+    def test_only_the_catalogue_may_come_from_earlier_in_the_session(self):
+        events = (
+            PHASE_1B
+            + PHASE_4B
+            + [_command()]
+            + PHASE_1
+            + PHASE_2B
+            + PHASE_4
+            + [_text("B21: none")]
+        )
+        self.assertEqual(
+            _missing(_findings(events)),
+            ["collect-review-findings.py", "steering-size.py"],
+        )
+
+    def test_the_fast_exit_skips_phases_2_to_9(self):
+        report = (
+            "Fast exit: t.jsonl; findings_total 0, complete true, 2 user messages, 6 tool uses.\n"
+            "Phases 2-9: skipped - fast exit (ADR-004).\n"
+            "B21: none (fast exit)\n"
+        )
+        events = [_command()] + PHASE_1 + PHASE_1B + [_text(report)]
+        self.assertEqual(_findings(events), [])
+
+    def test_a_failed_fast_exit_condition_is_no_fast_exit(self):
+        report = "No fast exit: tool_uses - 31\nB21: none"
+        events = [_command()] + PHASE_1 + PHASE_1B + [_text(report)]
+        self.assertEqual(
+            _missing(_findings(events)),
+            ["find-installed-skills.sh", "find-org-skills.py", "steering-size.py"],
+        )
+
+    def test_the_fast_exit_still_needs_phases_1_and_1b(self):
+        events = (
+            [_command()]
+            + PHASE_1
+            + [_text("Fast exit: t.jsonl; ...\nB21: none (fast exit)")]
+        )
+        self.assertEqual(_missing(_findings(events)), ["collect-review-findings.py"])
+
+    def test_a_report_without_a_b21_form_is_a_finding(self):
+        events = [_command()] + SWEEP_CALLS + [_text("Phase 4b (harness): nothing")]
+        findings = _findings(events)
+        self.assertTrue(_b21(findings))
+        self.assertEqual(len(findings), 1)
+
+    def test_a_b21_line_quoted_in_prose_does_not_count(self):
+        events = (
+            [_command()]
+            + SWEEP_CALLS
+            + [_text("The report should state B21: none here.")]
+        )
+        self.assertTrue(_b21(_findings(events)))
+
+    def test_a_b21_table_counts(self):
+        table = "| Fact | Starting point | Searched | Content / usage | Action |\n|---|---|---|---|---|\n| x | y | z | w | v |"
+        events = [_command()] + SWEEP_CALLS + [_text(table)]
+        self.assertEqual(_findings(events), [])
+
+    def test_list_and_bold_forms_of_the_line_count(self):
+        for line in (
+            "- B21: none. Nothing was dug out.",
+            "**B21:** none",
+            "> B21: none (fast exit)",
+        ):
+            with self.subTest(line=line):
+                events = [_command()] + SWEEP_CALLS + [_text("Report\n" + line)]
+                self.assertEqual(_findings(events), [])
+
+    def test_a_quoted_script_path_is_a_call(self):
+        quoted = _bash(
+            "q",
+            "bash '/home/u/.claude/plugins/cache/m/retro/3.8.0/skills/retro'/scripts/find-installed-skills.sh",
+        )
+        events = (
+            [_command()]
+            + PHASE_1
+            + PHASE_1B
+            + PHASE_4
+            + PHASE_4B
+            + quoted
+            + [_text("B21: none")]
+        )
+        self.assertEqual(_findings(events), [])
+
+    def test_a_b21_statement_in_the_report_file_counts(self):
+        write = _call(
+            "rw",
+            {
+                "file_path": "/home/u/.claude/retro/reports/s-20261219T080000Z.md",
+                "content": "# Report\n\nB21: none\n",
+            },
+            name="Write",
+        )
+        events = (
+            [_command()]
+            + SWEEP_CALLS
+            + write
+            + [_text("Report: /home/u/.claude/retro/reports/s.md")]
+        )
+        self.assertEqual(_findings(events), [])
+
+    def test_a_b21_statement_before_the_run_does_not_count(self):
+        events = [_text("B21: none")] + [_command()] + SWEEP_CALLS + [_text("done")]
+        self.assertTrue(_b21(_findings(events)))
+
+    def test_a_spotlight_skips_phase_1_only(self):
+        events = (
+            [_command('"the assistant kept using npm"')]
+            + PHASE_1B
+            + PHASE_4
+            + PHASE_4B
+            + [_text("B21: none")]
+        )
+        findings = _findings(events)
+        self.assertEqual(_missing(findings), ["find-installed-skills.sh"])
+        self.assertTrue(all(f["mode"] == "spotlight" for f in findings))
+
+    def test_a_spotlight_report_needs_a_b21_form(self):
+        events = (
+            [_command("why did the push fail")]
+            + PHASE_1B
+            + PHASE_2B
+            + PHASE_4
+            + PHASE_4B
+            + [_text("report")]
+        )
+        self.assertTrue(_b21(_findings(events)))
+
+    def test_full_with_an_answer_word_is_a_sweep(self):
+        events = (
+            [_command("--full komplett")]
+            + PHASE_1B
+            + PHASE_2B
+            + PHASE_4
+            + PHASE_4B
+            + [_text("B21: none")]
+        )
+        self.assertEqual(_missing(_findings(events)), ["detect-mechanical.py"])
+
+    def test_other_modes_are_not_checked(self):
+        for args in (
+            "done",
+            "outcome abc",
+            "audit --scope skill",
+            "promote --project=-x",
+        ):
+            with self.subTest(args=args):
+                self.assertEqual(_findings([_command(args)] + [_text("report")]), [])
+
+    def test_a_skill_call_without_arguments_is_a_sweep(self):
+        skill = _call("sk", {"skill": "retro:retro"}, name="Skill")
+        findings = _findings(WORK + skill + SWEEP_CALLS)
+        self.assertTrue(_b21(findings))
+        self.assertEqual(_missing(findings), [])
+
+    def test_a_skill_call_with_a_mode_argument_is_that_mode(self):
+        skill = _call("sk", {"skill": "retro", "args": "done"}, name="Skill")
+        self.assertEqual(_findings(WORK + skill + [_text("gates")]), [])
+
+    def test_the_phase_11_call_is_not_the_phase_1_call(self):
+        selfcheck = _script(
+            "p11",
+            "detect-mechanical.py",
+            "--transcript-file t.jsonl --signals A1,A2,A22 --since-command retro",
+        )
+        events = (
+            [_command()]
+            + PHASE_1B
+            + PHASE_2B
+            + PHASE_4
+            + PHASE_4B
+            + [_text("B21: none")]
+            + selfcheck
+        )
+        self.assertEqual(_missing(_findings(events)), ["detect-mechanical.py"])
+
+    def test_a_command_that_only_names_the_script_is_no_call(self):
+        mention = _bash(
+            "m",
+            f"grep -n main {SCRIPTS}/find-org-skills.py; cat {SCRIPTS}/find-org-skills.py",
+        )
+        events = (
+            [_command()]
+            + PHASE_1
+            + PHASE_1B
+            + PHASE_2B
+            + PHASE_4B
+            + mention
+            + [_text("B21: none")]
+        )
+        self.assertEqual(_missing(_findings(events)), ["find-org-skills.py"])
+
+    def test_a_code_mode_script_counts(self):
+        # Code Mode: the shell commands sit in input.code of a REPL call.
+        code = (
+            "const a = await $"
+            + BACKTICK
+            + UV
+            + SCRIPTS
+            + "/find-org-skills.py"
+            + BACKTICK
+            + ".text();\n"
+            "const b = await $"
+            + BACKTICK
+            + "bash $"
+            + "{R}/skills/retro/scripts/find-installed-skills.sh"
+            + BACKTICK
+            + ".text();\n"
+        )
+        repl = _call("c1", {"code": code}, name="REPL")
+        events = (
+            [_command()] + PHASE_1 + PHASE_1B + PHASE_4B + repl + [_text("B21: none")]
+        )
+        self.assertEqual(_findings(events), [])
+
+    def test_without_since_command_a22_reports_nothing(self):
+        # Phase 1 runs every signal; the run it would check has not happened yet.
+        out = _run([_command()] + [_text("x")])
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(json.loads(out.stdout)["findings"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

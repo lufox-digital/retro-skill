@@ -28,7 +28,7 @@ Ingestion of error trackers, monitoring and chat is out of scope — see "Future
 
 | Schicht | Catalog signals | Implemented in code |
 |---|---|---|
-| A — Mechanical | 21 | 21 (all of A1–A21) |
+| A — Mechanical | 22 | 22 (all of A1–A22) |
 | B — LLM inference | 25 | LLM-driven; B16–B21 are reusable-learning signals, B18–B20 read the output of `collect-review-findings.py`, B22 judges one decision point, B23 and B24 judge an instruction against the work it governed, B25 judges a decision the user stated in chat against the record it reached |
 | C — Cross-session | 7 | Partial (script `scan-cross-session.py`: C1, C2, C5, C7) |
 | D — Outcome | 12 | D4 and D6 read `collect-review-findings.py`; the others are LLM-driven. D11 (codify-success) and D12 (prune-superseded-copy) are the positive signals |
@@ -63,6 +63,7 @@ Fast, deterministic, regex/count-based, with Bash syntax parsing for A20 polling
 | A19 | Repeated command shape | One program+subcommand shape of a shell command invoked >=8x (plumbing excluded, remote calls flagged) | The same derived answer recomputed by hand — script candidate |
 | A20 | Wait-loop inefficiency | Bash `until`/`while` syntax containing a literal `sleep` command; quoted search text, comments and heredoc prose are excluded. The stronger terminal-condition candidate also requires backlog/zero comparison text inside that loop | A syntactic polling candidate to inspect, not execution or reachability proof; waiting for every check may delay an actionable failure |
 | A21 | Personal-store write | A write into a file that loads for this user only, one finding per file with every turn and a `store` field: `memory` (`~/.claude/projects/<slug>/memory/`, any slug; `.promoted/` tombstones excluded), `global-rules` (`~/.claude/CLAUDE.md`, `~/.claude/rules/**/*.md` at any depth, `~/.claude/docs/*.md`), `codex-rules` (`~/.codex/AGENTS.md`), `projects-root` (`AGENTS.md` or `CLAUDE.md` of a directory outside any repository, `.git` or `.bare`, that holds two or more repositories, read on the machine the detector runs on). Seen through `Write`/`Edit`/`MultiEdit`/`NotebookEdit`, a Bash redirect, `tee`, `sed -i` or `python` with the literal path, and, in a session with no recorded Code Mode call, a Code Mode `write("<path>", …)` / `edit("<path>", …)`. A path computed at run time is not read ([ADR-017](../../../docs/adr/ADR-017-a21-personal-stores.md)) | Knowledge parked in a store the team cannot read instead of the project docs or the owning skill — the normal run sees it, not only `/retro promote`. A write that records a decision the user stated in chat and that binds others is B25's: A21 counts it as `Duplicate` |
+| A22 | Retro phase coverage | Phase 11 only (`--since-command retro`): a script the Sweep or Spotlight requires with no Bash or Code Mode call in the run (`find-org-skills.py` may come from earlier in the session; Phase 1 is skipped in Spotlight, Phases 2–9 after a fast exit), and a report with neither `B21: none` nor a B21 table. A deviation line naming the skip does not cancel it (ADR-015) | A phase the run skipped, reported or not — Phase 11, question 2 |
 
 ## Schicht B — LLM Inference
 
