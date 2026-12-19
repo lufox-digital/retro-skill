@@ -2743,7 +2743,7 @@ MEMORY_STORE_PATH = re.compile(
 )
 GLOBAL_RULES_PATH = re.compile(
     r"^" + HOME_ANCHOR + r"[/\\]\.claude[/\\]"
-    r"(?P<rel>CLAUDE\.md|(?:rules|docs)[/\\][^/\\]+\.md)$"
+    r"(?P<rel>CLAUDE\.md|rules[/\\](?:[^/\\]+[/\\])*[^/\\]+\.md|docs[/\\][^/\\]+\.md)$"
 )
 CODEX_RULES_PATH = re.compile(
     r"^" + HOME_ANCHOR + r"[/\\]\.codex[/\\](?P<rel>AGENTS\.md)$"
@@ -2891,13 +2891,20 @@ def _bash_write_targets(command: str) -> list[str]:
     return [p for p in out if p]
 
 
-# A Bash call that never ran: a PreToolUse hook or the user refused it.
+# A Bash call that never ran: a PreToolUse hook or the user refused it, or
+# Claude Code did not start it.
 BASH_NOT_RUN_RE = re.compile(
     HOOK_DENIAL_RE.pattern + r"|doesn't want to proceed with this tool use"
     r"|permission to use \w+ has been denied"
-    r"|permission for this (?:tool use|command|action) was denied",
+    r"|permission for this (?:tool use|command|action) was denied"
+    r"|The command was not started"
+    r"|No such tool available"
+    r"|command contains control characters"
+    r"|is missing or not a directory, so the command did not",
     re.IGNORECASE,
 )
+# A result that opens with the exit code ran, whatever its output quotes.
+BASH_RAN_RE = re.compile(r"^\s*Exit code\b")
 
 
 def _write_paths(name: str, inp: dict) -> list[str]:
@@ -2936,7 +2943,12 @@ def signal_memory_store_write(tool_uses) -> list[dict]:
         # non-zero exit, though: a redirect or tee before the failing command
         # has already written, so only a call that never ran is skipped.
         if name == "Bash":
-            skipped = bool(is_error and BASH_NOT_RUN_RE.search(str(result or "")))
+            text = str(result or "")
+            skipped = bool(
+                is_error
+                and not BASH_RAN_RE.match(text)
+                and BASH_NOT_RUN_RE.search(text)
+            )
         else:
             skipped = bool(is_error)
         for path in _write_paths(name, inp):

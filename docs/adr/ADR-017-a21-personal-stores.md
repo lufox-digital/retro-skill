@@ -30,7 +30,8 @@ A21 reports a write into a personal store, one finding per file, with a
 
 - `memory`: `~/.claude/projects/<slug>/memory/`, as before. The finding
   keeps `name: memory_store_write`, `slug`, `index` and its hint.
-- `global-rules`: `~/.claude/CLAUDE.md`, `~/.claude/rules/*.md`,
+- `global-rules`: `~/.claude/CLAUDE.md`, `~/.claude/rules/**/*.md` (any
+  depth, since Claude Code reads rule files recursively),
   `~/.claude/docs/*.md` (one level).
 - `codex-rules`: `~/.codex/AGENTS.md`.
 - `projects-root`: an `AGENTS.md` or `CLAUDE.md` whose directory is

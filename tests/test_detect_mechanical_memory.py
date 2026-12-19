@@ -135,6 +135,33 @@ class MemoryStoreWriteTest(unittest.TestCase):
         )
         self.assertEqual(out, [])
 
+    def test_bash_write_claude_code_did_not_start_does_not_fire(self):
+        command = "printf x >> ~/.claude/CLAUDE.md"
+        events = []
+        for n, result in enumerate(
+            (
+                "The command was not started: this computer's disk is full (ENOSPC)",
+                "<tool_use_error>No such tool available: Bash.</tool_use_error>",
+                "command contains control characters that would be hidden",
+                (
+                    "the directory the REPL call started in, /x, is missing or"
+                    " not a directory, so the command did not run"
+                ),
+            )
+        ):
+            events += tool_use_pair(
+                f"t{n}", "Bash", {"command": command}, result, is_error=True
+            )
+        self.assertEqual(a21(events), [])
+
+    def test_bash_write_that_ran_and_failed_fires_whatever_it_quotes(self):
+        command = "printf x >> ~/.claude/CLAUDE.md; false"
+        result = "Exit code 1\nPreToolUse:Bash hook error: quoted in the output"
+        out = a21(
+            tool_use_pair("t1", "Bash", {"command": command}, result, is_error=True)
+        )
+        self.assertEqual([f["store"] for f in out], ["global-rules"])
+
     def test_bash_write_claude_code_refused_does_not_fire(self):
         command = "printf x >> ~/.claude/CLAUDE.md"
         refusals = (
@@ -271,7 +298,6 @@ class PersonalStoreWriteTest(unittest.TestCase):
         for n, path in enumerate(
             (
                 "/home/u/.claude/settings.json",
-                "/home/u/.claude/rules/sub/x.md",
                 "/home/u/.codex/config.toml",
                 "/tmp/x/.claude/CLAUDE.md",
             )
@@ -287,6 +313,14 @@ class PersonalStoreWriteTest(unittest.TestCase):
             "python3 fix.py /home/u/.codex/AGENTS.md": "codex-rules",
             "uv run python fix.py ~/.claude/rules/b.md": "global-rules",
             "printf x > /home/u/.claude/projects/-p/memory/n.md": "memory",
+            "echo x &> ~/.claude/rules/c.md": "global-rules",
+            "echo x &>> ~/.claude/rules/d.md": "global-rules",
+            "echo x >| ~/.claude/rules/e.md": "global-rules",
+            "sed --in-place 's/a/b/' ~/.claude/docs/f.md": "global-rules",
+            "sed --in-place=.bak 's/a/b/' ~/.claude/docs/g.md": "global-rules",
+            "echo x | /usr/bin/tee ~/.claude/rules/h.md": "global-rules",
+            "python3.12 fix.py ~/.claude/docs/i.md": "global-rules",
+            "printf x > /home/u/.claude/rules/sub/j.md": "global-rules",
         }
         events = []
         for n, command in enumerate(commands):
@@ -324,15 +358,24 @@ class PersonalStoreWriteTest(unittest.TestCase):
             root = Path(tmp)
             for name in ("a", "b"):
                 (root / name / ".git").mkdir(parents=True)
-            events = tool_use_pair(
-                "t0", "Bash", {"command": "printf x >> ~/AGENTS.md"}, "ok"
-            ) + tool_use_pair(
-                "t1", "Write", {"file_path": str(root / "AGENTS.md")}, "ok"
+            events = (
+                tool_use_pair(
+                    "t0", "Bash", {"command": "printf x >> ~/AGENTS.md"}, "ok"
+                )
+                + tool_use_pair(
+                    "t1", "Write", {"file_path": str(root / "AGENTS.md")}, "ok"
+                )
+                + tool_use_pair(
+                    "t2", "Bash", {"command": "printf x >> $HOME/AGENTS.md"}, "ok"
+                )
+                + tool_use_pair(
+                    "t3", "Bash", {"command": "printf x >> ${HOME}/AGENTS.md"}, "ok"
+                )
             )
             with mock.patch.dict(os.environ, {"HOME": tmp}):
                 out = a21(events)
         self.assertEqual(
-            [(f["store"], len(f["turns"])) for f in out], [("projects-root", 2)]
+            [(f["store"], len(f["turns"])) for f in out], [("projects-root", 4)]
         )
 
     def test_projects_root_rules_file_fires(self):
