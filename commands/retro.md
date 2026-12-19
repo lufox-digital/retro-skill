@@ -514,8 +514,8 @@ For **skill-update** proposals, also include a **Skill instruction delta**:
 - **Why bounded:** what the edit does *not* touch.
 
 For **harness-artefact** proposals, also name the **Carrier** (the owning
-skill's plugin, the CI or pre-commit configuration of the guarded repository,
-or the user's personal configuration with the reason that holds: the user's
+skill's plugin, the guarded repository's CI, pre-commit, analyzer
+configuration, ruleset, branch protection or template, or the user's personal configuration with the reason that holds: the user's
 own preference, or no shared carrier can run it)
 and its **Audience** (who runs the artefact once it lands); see
 `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/destination-taxonomy.md` → "Carrier".

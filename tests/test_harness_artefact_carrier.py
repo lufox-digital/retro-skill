@@ -62,6 +62,8 @@ class TaxonomyNamesTheCarrier(unittest.TestCase):
         # The rule paragraph and its bullet list, not the paragraphs after it.
         end = self.text.index("\n\n", self.text.index("\n\n", start) + 2)
         carrier = self.text[start:end]
+        flat = " ".join(carrier.split())
+        self.assertIn("Prefer a carrier the team shares", flat)
         self.assertIn("hooks/hooks.json", carrier)
         self.assertIn("pre-commit", carrier)
         self.assertIn("CI", carrier)
