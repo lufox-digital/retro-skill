@@ -78,7 +78,9 @@ class TriggerCoverageReadsTheCatalogue(unittest.TestCase):
         # `installed` does not read enabledPlugins; a disabled plugin's skill
         # could not load, so its description is not the cause.
         self.assertIn("enabledPlugins", self.section)
-        self.assertRegex(self.section, r"recommend enabling it")
+        # A single skill set to "off" in skillOverrides could not load either.
+        self.assertIn("skillOverrides", self.section)
+        self.assertRegex(self.section, r"recommend turning it back on")
 
     def test_not_installed_is_its_own_outcome(self):
         self.assertIn("should have triggered, not installed", self.section.lower())

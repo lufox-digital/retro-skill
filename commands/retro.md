@@ -237,8 +237,9 @@ Keep the `find-org-skills.py` output: Phase 4 reads the same catalogue and
 does not need a second call in this run.
 
 Given what this session did, name the skills that should have triggered and
-were never invoked. The entry's `installed` field and the plugin's
-`enabledPlugins` value decide the outcome:
+were never invoked. The entry's `installed` field and the settings
+`enabledPlugins` (per plugin) and `skillOverrides` (per skill) decide the
+outcome:
 
 - **Installed, never invoked.** A miss whose cause is weak or missing trigger
   words in the description is a `skill-update` to that description.
@@ -247,13 +248,14 @@ were never invoked. The entry's `installed` field and the plugin's
   `plugin` and `marketplace` (Claude Code:
   `claude plugin install <plugin>@<marketplace>`). Installing changes the
   user's configuration: the user decides, retro does not materialize it.
-- **Installed, but its plugin is disabled.** `installed` does not read
-  `enabledPlugins`. Of the settings files that name `<plugin>@<marketplace>`
-  in `enabledPlugins`, the one with the highest precedence decides: the
-  project's `.claude/settings.local.json`, then its `.claude/settings.json`,
-  then `~/.claude/settings.json`. When that file sets it to `false`, the
-  skill could not load either: recommend enabling it, and the user decides,
-  as for an install.
+- **Installed, but turned off.** `installed` reads neither setting. Of the
+  settings files that name the plugin `<plugin>@<marketplace>` in
+  `enabledPlugins`, or the skill in `skillOverrides`, the one with the
+  highest precedence decides: the project's `.claude/settings.local.json`,
+  then its `.claude/settings.json`, then `~/.claude/settings.json`. When that
+  file sets the plugin to `false` or the skill to `"off"`, the skill could
+  not load either: recommend turning it back on, and the user decides, as for
+  an install.
 
 An entry with `description_source: "catalogue"`, installed or not, carries a
 listing summary that can under-describe what the skill routes; read the skill

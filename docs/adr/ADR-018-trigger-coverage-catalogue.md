@@ -5,7 +5,7 @@
 
 **Status:** Accepted
 **Date:** 2026-12-19
-**Touches:** `commands/retro.md`, `skills/retro/references/friction-catalog.md`, `skills/retro/references/classification-heuristic.md`, `README.md`, `tests/test_trigger_coverage.py`
+**Touches:** `commands/retro.md`, `skills/retro/SKILL.md`, `skills/retro/references/workflow.md`, `skills/retro/references/friction-catalog.md`, `skills/retro/references/classification-heuristic.md`, `README.md`, `tests/test_trigger_coverage.py`
 
 ## Context
 
@@ -26,7 +26,7 @@ read `~/.claude/skills/` or a project's `.claude/skills/`, which only
    skill, installed or not, and `find-installed-skills.sh --project <repo>` for
    installed skills outside any marketplace, the project's own included.
 2. A miss has one of three outcomes, read from the entry's `installed` field
-   and the plugin's `enabledPlugins` value.
+   and the `enabledPlugins` and `skillOverrides` settings.
    An installed skill whose description lacks the trigger words stays a
    `skill-update` to that description. A skill that should have triggered
    but is not installed is "should have triggered, not installed": the
@@ -34,9 +34,9 @@ read `~/.claude/skills/` or a project's `.claude/skills/`, which only
    already routes a missing skill that exists in the catalogue. It is not a
    description change, and it is not one of the seven destinations: installing
    changes the user's configuration, so the user decides and retro does not
-   materialize it. An installed skill whose plugin a settings file disables
-   could not load either: the recommendation is to enable it, on the same
-   terms.
+   materialize it. An installed skill whose plugin a settings file disables,
+   or that `skillOverrides` turns off, could not load either: the
+   recommendation is to turn it back on, on the same terms.
 3. An entry with `description_source: "catalogue"`, installed or not,
    carries catalogue text that can under-describe what the skill routes. A
    no-match against it is not conclusive until the skill at `repo_url` was
@@ -46,6 +46,9 @@ read `~/.claude/skills/` or a project's `.claude/skills/`, which only
    `<i>` counts each installed skill once, whichever list or cached copy
    names it; `<c>` counts the entries with `installed: false`; `<n>` is
    their sum.
+5. Phase 4 reuses the `find-org-skills.py` output of Phase 2b in the same
+   run and makes no second call; a mode that skips Phase 2b calls it in
+   Phase 4.
 
 ## Ruled out
 
