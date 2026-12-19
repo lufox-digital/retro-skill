@@ -9,6 +9,7 @@ from __future__ import annotations
 import importlib.util
 import io
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -581,6 +582,7 @@ class OwnershipTest(unittest.TestCase):
                 ("gh", "api", "user/orgs", "--paginate"): (
                     '[{"login": "Org1"}][{"login": "Org2"}]'
                 ),
+                ("glab", "config", "get", "token", "--host", "git.example"): "tok\n",
                 ("glab", "api", "user"): '{"username": "u"}',
                 ("glab", "api", "groups?min_access_level=30", "--paginate"): (
                     '[{"full_path": "Grp/Sub"}]'
@@ -593,6 +595,44 @@ class OwnershipTest(unittest.TestCase):
             ids, {"github.com": {"me", "org1", "org2"}, "git.example": {"u", "grp/sub"}}
         )
         self.assertIn((["glab", "api", "user"], "git.example"), calls)
+
+    def test_glab_is_not_asked_for_a_host_without_its_own_token(self):
+        # A third-party catalogue names the host; an authenticated call to it
+        # would hand the runner's token to that host.
+        calls = []
+
+        def run(argv, **kwargs):
+            calls.append((argv, dict(kwargs.get("env", {}))))
+            if argv[:3] == ["glab", "config", "get"]:
+                return subprocess.CompletedProcess(argv, 0, "", "")
+            raise AssertionError(f"identity call to an unconfigured host: {argv}")
+
+        with mock.patch.dict(os.environ, {"GITLAB_TOKEN": "secret"}):
+            ids = fos.runner_identities({"attacker.example"}, run=run)
+        self.assertEqual(ids, {"attacker.example": None})
+        self.assertEqual(len(calls), 1)
+        self.assertNotIn("GITLAB_TOKEN", calls[0][1])
+
+    def test_glab_calls_carry_no_environment_token(self):
+        envs = []
+
+        def run(argv, **kwargs):
+            envs.append(kwargs.get("env", {}))
+            answers = {
+                ("glab", "config", "get", "token", "--host", "git.example"): "tok",
+                ("glab", "api", "user"): '{"username": "u"}',
+                ("glab", "api", "groups?min_access_level=30", "--paginate"): "[]",
+            }
+            return subprocess.CompletedProcess(argv, 0, answers[tuple(argv)], "")
+
+        with mock.patch.dict(
+            os.environ,
+            {"GITLAB_TOKEN": "a", "GITLAB_ACCESS_TOKEN": "b", "OAUTH_TOKEN": "c"},
+        ):
+            ids = fos.runner_identities({"git.example"}, run=run)
+        self.assertEqual(ids, {"git.example": {"u"}})
+        for env in envs:
+            self.assertFalse(set(env) & set(fos.GLAB_TOKEN_ENV))
 
     def test_a_failed_lookup_gives_null_never_false(self):
         def missing(argv, **kwargs):

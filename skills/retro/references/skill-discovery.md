@@ -59,7 +59,9 @@ repository: `true` when the owner of `repo_url` is their own account or one
 of their organisations (`gh api user`, `gh api user/orgs`; on a GitLab host
 `glab api user` and the groups they hold Developer access to or more), `false`
 when the identity was read and the owner is not in it, `null` when it could
-not be read (no CLI, a failed call, no network). These identity calls are the
+not be read (no CLI, a failed call, no network, or a GitLab host for which
+`glab` stores no token of its own: a catalogue names the host, so retro sends
+no call and no environment token there). These identity calls are the
 script's only network access; `--offline` skips them and leaves `owned`
 `null`. Owned entries sort first, then unknown, then not owned; installed
 before not installed within each.

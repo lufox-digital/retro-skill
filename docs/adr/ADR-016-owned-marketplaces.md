@@ -32,7 +32,10 @@ retro.
 2. Identities: `gh api user` and `gh api user/orgs --paginate` for
    github.com; `glab api user` and `glab api groups?min_access_level=30
    --paginate` with `GITLAB_HOST` set, for every other host the catalogue
-   names. On a GitLab host a subgroup of an owned group is owned. Names are
+   names that `glab` stores its own token for, with the GitLab token
+   variables removed from the environment. A third party writes the
+   catalogue, so a host without a stored token gets no call and stays
+   unknown. On a GitLab host a subgroup of an owned group is owned. Names are
    compared case-insensitively.
 3. A missing CLI, a failed or unparsable call, or no network gives `null`,
    never `false`. `--offline` skips the calls. Entries sort owned, unknown,

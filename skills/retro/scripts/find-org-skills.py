@@ -444,6 +444,25 @@ def _names(values: list[Any], key: str) -> set[str]:
     return out
 
 
+GLAB_TOKEN_ENV = ("GITLAB_TOKEN", "GITLAB_ACCESS_TOKEN", "OAUTH_TOKEN")
+
+
+def _glab_has_token(host: str, env: dict[str, str], run: Callable[..., Any]) -> bool:
+    """Whether glab's own configuration stores a token for `host` (no network)."""
+    try:
+        result = run(
+            ["glab", "config", "get", "token", "--host", host],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=30,
+            env=env,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0 and bool(result.stdout.strip())
+
+
 def runner_identities(
     hosts: Iterable[str], run: Callable[..., Any] = subprocess.run
 ) -> dict[str, set[str] | None]:
@@ -461,7 +480,16 @@ def runner_identities(
                 (["api", "user/orgs", "--paginate"], "login"),
             )
         else:
-            cli, env = "glab", {**os.environ, "GITLAB_HOST": host}
+            # The host comes from a catalogue's repo_url, which a third party
+            # writes. Ask glab only for a host it holds its own stored token
+            # for, and never with a token from the environment, which glab
+            # would send to whatever GITLAB_HOST names.
+            env = {k: v for k, v in os.environ.items() if k not in GLAB_TOKEN_ENV}
+            env["GITLAB_HOST"] = host
+            if not _glab_has_token(host, env, run):
+                out[host] = None
+                continue
+            cli = "glab"
             calls = (
                 (["api", "user"], "username"),
                 (["api", "groups?min_access_level=30", "--paginate"], "full_path"),
