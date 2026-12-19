@@ -332,19 +332,18 @@ def _fence_step(line: str, fence: str) -> tuple[str, bool]:
 
 
 def _prose_lines(text: str) -> list[str]:
-    """Lines a reader reads: no heading, no fence, no HTML comment, no blank."""
+    """Lines a reader reads: no heading, no fence line, no HTML comment, no
+    blank. Inside a fence every other line is content, a `# ` comment too."""
     found: list[str] = []
     fence = ""
     for line in text.splitlines(keepends=True):
-        fence, outside = _fence_step(line, fence)
+        was_open = bool(fence)
+        fence, _outside = _fence_step(line, fence)
         stripped = line.strip()
-        if (
-            not outside
-            or not stripped
-            or stripped.startswith(("#", "<!--", "```", "~~~"))
-        ):
+        if not stripped or stripped.startswith(("```", "~~~")):
             continue
-        found.append(stripped)
+        if was_open or not stripped.startswith(("#", "<!--")):
+            found.append(stripped)
     return found
 
 
@@ -363,9 +362,15 @@ def _managed_block(text: str, start: int, end: int) -> str | None:
         key=lambda m: m.start(),
     ):
         if m.re is MANAGED_START:
-            open_at.setdefault(m.group(1), m.start())
+            # The block starts after its marker line and the blank lines that
+            # follow, so a marker before a `## ` heading belongs to that section.
+            line_end = text.find("\n", m.start())
+            line_end = len(text) if line_end < 0 else line_end + 1
+            while line_end < len(text) and text[line_end] in " \t\r\n":
+                line_end += 1
+            open_at.setdefault(m.group(1), line_end)
         elif m.group(1) in open_at:
-            blocks.append((m.group(1), open_at.pop(m.group(1)), m.end()))
+            blocks.append((m.group(1), open_at.pop(m.group(1)), m.start() + 1))
     blocks += [(name, at, len(text)) for name, at in open_at.items()]
     for name, b_start, b_end in blocks:
         if b_start < end and start < b_end:
@@ -529,6 +534,18 @@ def _is_projects_root(path: Path) -> bool:
     return False
 
 
+def _owned_by_user(path: Path) -> bool:
+    """False for a directory that another user owns or anyone can write to,
+    such as /tmp: a file another user put there is not this user's rule."""
+    try:
+        st = path.stat()
+    except OSError:
+        return False
+    if hasattr(os, "getuid") and st.st_uid != os.getuid():
+        return False
+    return not st.st_mode & 0o002
+
+
 def _projects_roots(memory_root: Path) -> list[Path]:
     """Projects roots above the working directories the slugs encode.
 
@@ -546,7 +563,7 @@ def _projects_roots(memory_root: Path) -> list[Path]:
         for candidate in (guess, *guess.parents):
             if candidate == candidate.parent:
                 break
-            if _is_projects_root(candidate):
+            if _is_projects_root(candidate) and _owned_by_user(candidate):
                 if candidate not in roots:
                     roots.append(candidate)
                 break

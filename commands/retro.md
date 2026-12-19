@@ -816,7 +816,7 @@ is confirmed. Full detail in `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/prom
   also reads, by default, the other files that load for this user only:
   `~/.claude/rules/**/*.md`, `~/.claude/docs/*.md`, `~/.codex/AGENTS.md` and
   the `AGENTS.md` or `CLAUDE.md` of a projects root, one finding per `##`
-  section or per file without one; `--exclude-personal-stores` leaves them out.
+  section, for the text before the first one, or per file without one; `--exclude-personal-stores` leaves them out.
 
 - Skip Phases 1b, 2, 2b, 3, 3b, 3c and 4b (no transcript) — announce the skip in one line
 - Phases 4–11 run verbatim; destination skew is **upward** per scope-escalation

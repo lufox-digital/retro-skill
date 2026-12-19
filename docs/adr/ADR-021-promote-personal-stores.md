@@ -17,7 +17,8 @@ those files already held was read by no retro mode: `/retro promote` read the
 memory stores and the sections of `~/.claude/CLAUDE.md` only. On the machine
 this was measured on, the other stores held 1 file in `rules/` (5 KB), 5 files
 in `docs/` (30 KB), `~/.codex/AGENTS.md` (32 lines) and the projects root's
-`AGENTS.md` (105 lines), 28 units in all.
+`AGENTS.md` (105 lines): 28 sections and 4 texts before a first section, 32
+units in all.
 
 ## Decision
 
@@ -26,12 +27,13 @@ uses, and emits one `C2` finding per `##` section, or one per file that has
 none. `current_location` names the store: `global-rules-dir`, `global-docs`,
 `codex-agents-md` or `projects-root-rules`. A projects root is a directory
 outside any repository that holds two or more, the test A21 uses; the scanner
-looks for one above each working directory a slug encodes, and
+looks for one above each working directory a slug encodes, skips a directory
+that another user owns or anyone can write to (such as `/tmp`), and
 `--projects-root` names one directly. `--exclude-personal-stores` leaves the
 stores out.
 
 The text before the first section is a unit of its own when it holds more
-than headings and HTML comments, because the stores keep instructions there
+than headings and HTML comments (a line inside a code fence counts), because the stores keep instructions there
 (the Vault paragraph of `docs/vault.md`, 1080 characters, is one). A unit that
 touches a block a tool writes and removes itself (`<!-- name:start … -->` to
 `<!-- name:end -->`, as Plannotator writes) carries `managed_block` with the

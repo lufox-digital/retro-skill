@@ -46,7 +46,7 @@ decisions. Process critique grants no new authority.
 - **`/retro promote`** — re-home already-written local memory upward (never
   project-local memory), and by default the sections of the global rules file
   and of the other personal stores (`~/.claude/rules/`, `~/.claude/docs/`,
-  `~/.codex/AGENTS.md`, a projects root's `AGENTS.md`); keep active access until
+  `~/.codex/AGENTS.md`, a projects root's `AGENTS.md` or `CLAUDE.md`); keep active access until
   the accepted target is delivered and reachable, then drain, a personal-store
   unit only after the user approved its removal. See `references/promote-mode.md`.
 - **`/retro done`** — definition-of-done gate (a trigger phrase such as

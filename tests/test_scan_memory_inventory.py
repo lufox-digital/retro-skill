@@ -1101,6 +1101,77 @@ class PersonalStoresTest(unittest.TestCase):
             (self.memory_root / slug / "memory").mkdir(parents=True)
         self.assertEqual(smi._projects_roots(self.memory_root), [self.root])
 
+    def _units_of(self, path: Path) -> list[dict]:
+        return [
+            f
+            for f in self._main("--projects-root", str(self.root))["findings"]
+            if f["source_path"] == str(path)
+        ]
+
+    def test_a_marker_before_a_heading_belongs_to_that_section(self):
+        path = self.claude / "rules" / "later.md"
+        path.write_text(
+            "## Own\n\nx\n\n<!-- t:start v1 -->\n\n## Asked\n\ny\n<!-- t:end -->\n"
+            "\n## After\n\nz\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(
+            {u["title"]: u.get("managed_block") for u in self._units_of(path)},
+            {"Own": None, "Asked": "t", "After": None},
+        )
+
+    def test_an_unclosed_block_runs_to_the_end_and_a_lone_end_is_none(self):
+        path = self.claude / "rules" / "open.md"
+        path.write_text(
+            "## A\n\nx <!-- u:end -->\n\n<!-- t:start -->\n## B\n\ny\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(
+            {u["title"]: u.get("managed_block") for u in self._units_of(path)},
+            {"A": None, "B": "t"},
+        )
+
+    def test_unit_labels_and_sizes(self):
+        pre = self.claude / "docs" / "pre.md"
+        head = "# T\n\nLead.\n\n"
+        pre.write_text(head + "## S\n\nbody\n", encoding="utf-8")
+        units = self._units_of(pre)
+        self.assertEqual([u["unit"] for u in units], ["preamble", "section"])
+        self.assertEqual(units[0]["section_chars"], len(head))
+        (doc,) = self._units_of(self.doc)
+        self.assertEqual(doc["unit"], "file")
+
+    def test_fenced_lines_are_content(self):
+        pre = self.claude / "docs" / "fenced.md"
+        pre.write_text(
+            "# T\n\n```\n# key: value\n```\n\n## S\n\nbody\n", encoding="utf-8"
+        )
+        only = self.claude / "docs" / "only.md"
+        only.write_text("```bash\nmake test\n```\n", encoding="utf-8")
+        units = self._units_of(pre)
+        self.assertEqual(units[0]["unit"], "preamble")
+        self.assertEqual(units[0]["description"], "# key: value")
+        self.assertEqual([u["unit"] for u in self._units_of(only)], ["file"])
+
+    def test_a_root_anyone_can_write_to_is_skipped(self):
+        slug = str(self.root / "alpha" / "main").replace("/", "-")
+        (self.memory_root / slug / "memory").mkdir(parents=True)
+        self.assertEqual(smi._projects_roots(self.memory_root), [self.root])
+        self.root.chmod(0o777)
+        self.addCleanup(self.root.chmod, 0o755)
+        self.assertEqual(smi._projects_roots(self.memory_root), [])
+
+    def test_the_global_rules_file_keeps_its_own_units(self):
+        rules = self.base / "CLAUDE.md"
+        rules.write_text(
+            "# Rules\n\nLead.\n\n<!-- t:start -->\n## A\n\nx\n<!-- t:end -->\n",
+            encoding="utf-8",
+        )
+        (finding,) = smi._global_rules_findings(rules)
+        self.assertEqual(finding["title"], "A")
+        self.assertNotIn("unit", finding)
+        self.assertNotIn("managed_block", finding)
+
     def test_projects_root_agrees_with_detect_mechanical(self):
         spec = importlib.util.spec_from_file_location(
             "detect_mechanical_for_root",

@@ -41,7 +41,7 @@ same envelope shape as `detect-mechanical.py`, so Phases 4–10 consume it as-is
 | `<slug>/memory/.promoted/*.md` | — | Tombstones (already drained) — skipped, never re-emitted |
 | `<project>/CLAUDE.md`, `docs/feedback/*.md` | `B8` wrong_destination | **Opt-in** via `--include-flagged-locations` |
 | `~/.claude/CLAUDE.md`, one finding per `##` section | `C2` cross_project_pattern, `current_location: global-claude-md` | **On by default**; `--exclude-global-rules` leaves it out — see "Draining the global rules file" |
-| `~/.claude/rules/**/*.md`, `~/.claude/docs/*.md`, `~/.codex/AGENTS.md`, the `AGENTS.md` or `CLAUDE.md` of a projects root; one finding per `##` section, or per file without one | `C2` cross_project_pattern, `current_location` `global-rules-dir`, `global-docs`, `codex-agents-md` or `projects-root-rules` | **On by default**; `--exclude-personal-stores` leaves them out — see "Draining the personal stores" |
+| `~/.claude/rules/**/*.md`, `~/.claude/docs/*.md`, `~/.codex/AGENTS.md`, the `AGENTS.md` or `CLAUDE.md` of a projects root; one finding per `##` section, for the text before the first one, or per file without one | `C2` cross_project_pattern, `current_location` `global-rules-dir`, `global-docs`, `codex-agents-md` or `projects-root-rules` | **On by default**; `--exclude-personal-stores` leaves them out — see "Draining the personal stores" |
 
 **Excluded by construction** (never part of the scan surface — the scanner
 reads only the memory stores, the global rules file and the personal stores in
@@ -125,8 +125,10 @@ file, and its three rules apply to each unit, with three additions:
   tool that the field names, or leave it.
 - **A projects root** is a directory outside any repository that holds two or
   more, the same test A21 uses. The scanner finds one above the working
-  directories the slugs encode; a slug writes each `/` as `-`, so a root whose
-  own name holds a hyphen is not found: pass it with `--projects-root`.
+  directories the slugs encode and skips a directory that another user owns
+  or anyone can write to, such as `/tmp`; a slug writes each `/` as `-`, so a
+  root whose own name holds a hyphen is not found: pass it with
+  `--projects-root`.
 
 Each finding carries the source note's verbatim `**Why:**` / `**How to apply:**`
 prose, its `origin_session_id`, a `current_location` tag (the load-bearing
