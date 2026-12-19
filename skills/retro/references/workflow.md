@@ -628,7 +628,9 @@ what each one does:
   the merge in repositories the team owns; do not ask again per PR.
 - A recommendation to install a skill (Phase 2b, B7) changes the user's
   configuration, so no word carries it out: the report names the exact
-  command (`claude plugin install <plugin>@<marketplace>`) for the user to run.
+  command for the user to run (Claude Code:
+  `claude plugin install <plugin>@<marketplace>`; another host: plugin and
+  marketplace for that host's own installer).
 - A proposal that does not become a PR (a personal rule, a memory, a ticket)
   follows its own destination. Under `complete` it is written and read back.
   Under `propose` the report shows the exact text and target, unwritten. Under

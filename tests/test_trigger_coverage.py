@@ -79,14 +79,20 @@ class TriggerCoverageReadsTheCatalogue(unittest.TestCase):
         # whether the model could use it. A plugin that no settings file names
         # is disabled too, so the settings files do not decide.
         self.assertIn("names without its description", self.section)
+        flat = " ".join(self.section.split())
+        self.assertIn("was not missed for its description: no `skill-update`", flat)
+        self.assertIn("user-only by design: no line", flat)
+        self.assertIn("retro does not materialize it", flat)
+        self.assertIn("claude plugin install <plugin>@<marketplace>", flat)
         self.assertIn("Retro does not name the cause", self.section)
         self.assertIn("disable-model-invocation", self.section)
         self.assertIn("each audited session's own listing", self.section)
 
     def test_the_report_counts_are_defined(self):
-        self.assertIn(
-            "counts each installed skill once", " ".join(self.section.split())
-        )
+        flat = " ".join(self.section.split())
+        self.assertIn("counts each installed skill once", flat)
+        self.assertIn("`<c>` counts the entries with `installed: false`", flat)
+        self.assertIn("`<n>` is their sum", flat)
 
     def test_not_installed_is_its_own_outcome(self):
         self.assertIn("should have triggered, not installed", self.section.lower())
