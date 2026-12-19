@@ -230,14 +230,15 @@ List every skill in every configured marketplace, installed or not, with its
 
 ```bash
 PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_PLUGIN_ROOT}/skills/retro" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/find-org-skills.py
-bash ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/find-installed-skills.sh
+bash ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/find-installed-skills.sh --project "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 ```
 
 Keep the `find-org-skills.py` output: Phase 4 reads the same catalogue and
 does not need a second call in this run.
 
 Given what this session did, name the skills that should have triggered and
-were never invoked. The entry's `installed` field decides the outcome:
+were never invoked. The entry's `installed` field and the plugin's
+`enabledPlugins` value decide the outcome:
 
 - **Installed, never invoked.** A miss whose cause is weak or missing trigger
   words in the description is a `skill-update` to that description.
@@ -245,10 +246,16 @@ were never invoked. The entry's `installed` field decides the outcome:
   description is not the cause. Recommend installing it, as for B7, naming its
   `plugin` and `marketplace` (Claude Code:
   `claude plugin install <plugin>@<marketplace>`). Installing changes the
-  user's configuration: the user decides, retro does not materialize it. The
-  entry carries `description_source: "catalogue"`, a listing summary that can
-  under-describe what the skill routes; read the skill at `repo_url` before
-  calling a no-match conclusive.
+  user's configuration: the user decides, retro does not materialize it.
+- **Installed, but its plugin is disabled.** `installed` does not read
+  `enabledPlugins`. When `~/.claude/settings.json`, the project's
+  `.claude/settings.json` or `.claude/settings.local.json` sets
+  `<plugin>@<marketplace>` to `false`, the skill could not load either:
+  recommend enabling it, and the user decides, as for an install.
+
+An entry with `description_source: "catalogue"`, installed or not, carries a
+listing summary that can under-describe what the skill routes; read the skill
+at `repo_url` before calling a no-match conclusive.
 
 Without a miss, the report carries
 `Phase 2b (trigger coverage): nothing — <n> descriptions read (<i> installed, <c> catalogue-only)`.

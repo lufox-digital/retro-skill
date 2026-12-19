@@ -23,9 +23,10 @@ read `~/.claude/skills/` or a project's `.claude/skills/`, which only
 ## Decision
 
 1. Phase 2b runs both scripts: `find-org-skills.py` for every marketplace
-   skill, installed or not, and `find-installed-skills.sh` for installed
-   skills outside any marketplace.
-2. A miss has one of two outcomes, read from the entry's `installed` field.
+   skill, installed or not, and `find-installed-skills.sh --project <repo>` for
+   installed skills outside any marketplace, the project's own included.
+2. A miss has one of three outcomes, read from the entry's `installed` field
+   and the plugin's `enabledPlugins` value.
    An installed skill whose description lacks the trigger words stays a
    `skill-update` to that description. A skill that should have triggered
    but is not installed is "should have triggered, not installed": the
@@ -33,8 +34,10 @@ read `~/.claude/skills/` or a project's `.claude/skills/`, which only
    already routes a missing skill that exists in the catalogue. It is not a
    description change, and it is not one of the seven destinations: installing
    changes the user's configuration, so the user decides and retro does not
-   materialize it.
-3. A not-installed entry carries the catalogue text
+   materialize it. An installed skill whose plugin a settings file disables
+   could not load either: the recommendation is to enable it, on the same
+   terms.
+3. An entry with the catalogue text, installed or not,
    (`description_source: "catalogue"`), which can under-describe what the
    skill routes. A no-match against it is not conclusive until the skill at
    `repo_url` was read.

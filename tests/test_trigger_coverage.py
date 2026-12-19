@@ -55,7 +55,8 @@ def b15_row(path: Path) -> str:
 def load_find_org_skills():
     path = SKILL / "scripts" / "find-org-skills.py"
     spec = importlib.util.spec_from_file_location("find_org_skills", path)
-    assert spec is not None and spec.loader is not None
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -70,6 +71,14 @@ class TriggerCoverageReadsTheCatalogue(unittest.TestCase):
         # Skills outside any marketplace (~/.claude/skills, a project's
         # .claude/skills) are in the installed-only scan alone.
         self.assertIn("scripts/find-installed-skills.sh", self.section)
+        # Without --project the scan reads no project .claude/skills.
+        self.assertIn("find-installed-skills.sh --project", self.section)
+
+    def test_a_disabled_plugin_is_its_own_outcome(self):
+        # `installed` does not read enabledPlugins; a disabled plugin's skill
+        # could not load, so its description is not the cause.
+        self.assertIn("enabledPlugins", self.section)
+        self.assertRegex(self.section, r"recommend enabling it")
 
     def test_not_installed_is_its_own_outcome(self):
         self.assertIn("should have triggered, not installed", self.section.lower())
