@@ -735,6 +735,20 @@ class CallReading(unittest.TestCase):
                 events = [_command()] + SWEEP_CALLS + part + [_text("Report written.")]
                 self.assertFalse(_b21(_findings(events)))
 
+    def test_a_label_written_to_another_file_does_not_count(self):
+        table = "\\n\\n| Fakt | Startpunkt |\\n|---|---|\\n| X | Y |\\n"
+        write = _call(
+            "w",
+            {
+                "code": "await write('/home/u/notes.md', '**Dokumentation (B21)**"
+                + table
+                + "'); await write('/home/u/.claude/retro/reports/s.md', 'Report');"
+            },
+            name="REPL",
+        )
+        events = [_command()] + SWEEP_CALLS + write + [_text("Report written.")]
+        self.assertTrue(_b21(_findings(events)))
+
     def test_a_code_mode_report_write_with_escaped_newlines_counts(self):
         write = _call(
             "w",
