@@ -657,8 +657,10 @@ own report form. Full rules:
 `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/workflow.md` § Proposal list and coverage.
 
 Every B21 item also gets a row in the documentation table: fact, starting point,
-what was searched, state, action (`documentation-lookup.md`). A report with no B21 item
-states `B21: none` instead of the table. Gate 8 of Done mode reads either form.
+what was searched, state, action (`documentation-lookup.md`), under a label that
+names B21 and with the header written in English as that file shows it, also in a
+report in another language. A report with no B21 item states `B21: none` instead
+of the table. Gate 8 of Done mode and Phase 11 read either form.
 
 A B22 decision point that could not be assessed gets one line:
 `B22 not assessable: <decision point> — <missing evidence>`. A subagent

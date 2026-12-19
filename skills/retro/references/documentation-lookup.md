@@ -94,7 +94,11 @@ preferences do not become team policy without the appropriate decision.
 
 ## What the report must state
 
-Every B21 item gets one row in the Phase-10 report. A report with no B21 item
+Every B21 item gets one row in the Phase-10 report, in a table under a heading
+or a bold line that names B21 (`**B21 (documentation)**`), with the header
+below. Keep that label and the header's words in English in a report written in
+another language too: Phase 11 (A22) finds the table by either one, and reports
+a table with neither as missing. A report with no B21 item
 states `B21: none` instead. Gate 8 of Done mode reads either form.
 
 ```
