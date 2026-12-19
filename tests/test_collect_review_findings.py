@@ -4102,6 +4102,8 @@ class QuoteInsideShellProgramTest(unittest.TestCase):
         self.assertEqual(dss._sole_shell_program(f"bash -c '{program}'"), direct)
 
     def test_a_part_bash_expands_keeps_the_strict_rule(self):
+        # tree-sitter-bash ends the word at a backtick, so the `date` case is
+        # refused by the flag check before _single_quoted_value reads it.
         for between in ('"$X"', "$X", "$(date)", '\\"', "`date`"):
             cmd = f"bash -c 'echo '{between}'; {WRITE}'"
             with self.subTest(between=between):
