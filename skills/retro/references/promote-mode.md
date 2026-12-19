@@ -113,7 +113,7 @@ the global rules file in every session. Re-check its `content_sha256` over the
 whole slice first, as rule 3 says, then remove only the lines whose move was
 approved. Keep every other line of the slice, such as the frontmatter, the
 top-level title and a note that the sections refer to; the section count stays
-the same. A unit with `managed_block` is not edited by hand, as "Draining the
+the same. One unit per edit. A unit with `managed_block` is not edited by hand, as "Draining the
 personal stores" says.
 
 ### Draining the personal stores

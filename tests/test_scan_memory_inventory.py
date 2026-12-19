@@ -1217,6 +1217,22 @@ class PersonalStoresTest(unittest.TestCase):
         (hyphen / "AGENTS.md").write_text("## Other\n\nx\n", encoding="utf-8")
         return hyphen
 
+    def test_a_namespace_without_the_field_derives_no_root(self):
+        """A caller that builds its own namespace, as _run_scan does, reads
+        no projects root, so a test never reads a real AGENTS.md."""
+        slug = str(self.root / "alpha" / "main").replace("/", "-")
+        (self.memory_root / slug / "memory").mkdir(parents=True)
+        res = _run_scan(memory_root=self.memory_root)
+        self.assertEqual(res["rc"], 0)
+        self.assertEqual(
+            [
+                f
+                for f in res["json"]["findings"]
+                if f["current_location"] == "projects-root-rules"
+            ],
+            [],
+        )
+
     def test_a_named_root_is_added_to_the_derived_ones(self):
         self.assertEqual(
             self._rooted_titles(self._hyphen_root()), ["Other", "Worktrees", "Root"]

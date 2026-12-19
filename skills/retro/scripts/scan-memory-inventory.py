@@ -814,8 +814,9 @@ def cmd_scan(args) -> int:
         named = [
             Path(os.path.abspath(r)) for r in getattr(args, "projects_root", None) or ()
         ]
+        derived = _projects_roots(memory_root) if hasattr(args, "projects_root") else []
         roots: list[Path] = []
-        for root in [*named, *_projects_roots(memory_root)]:
+        for root in [*named, *derived]:
             if root not in roots:
                 roots.append(root)
         findings.extend(
