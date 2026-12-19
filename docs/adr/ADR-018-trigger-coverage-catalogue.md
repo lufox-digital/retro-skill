@@ -37,10 +37,10 @@ read `~/.claude/skills/` or a project's `.claude/skills/`, which only
    materialize it. An installed skill whose plugin a settings file disables
    could not load either: the recommendation is to enable it, on the same
    terms.
-3. An entry with the catalogue text, installed or not,
-   (`description_source: "catalogue"`), which can under-describe what the
-   skill routes. A no-match against it is not conclusive until the skill at
-   `repo_url` was read.
+3. An entry with `description_source: "catalogue"`, installed or not,
+   carries catalogue text that can under-describe what the skill routes. A
+   no-match against it is not conclusive until the skill at `repo_url` was
+   read.
 4. The empty report line states the split:
    `Phase 2b (trigger coverage): nothing — <n> descriptions read (<i> installed, <c> catalogue-only)`.
    `<i>` counts each installed skill once, whichever list or cached copy

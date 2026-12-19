@@ -248,10 +248,12 @@ were never invoked. The entry's `installed` field and the plugin's
   `claude plugin install <plugin>@<marketplace>`). Installing changes the
   user's configuration: the user decides, retro does not materialize it.
 - **Installed, but its plugin is disabled.** `installed` does not read
-  `enabledPlugins`. When `~/.claude/settings.json`, the project's
-  `.claude/settings.json` or `.claude/settings.local.json` sets
-  `<plugin>@<marketplace>` to `false`, the skill could not load either:
-  recommend enabling it, and the user decides, as for an install.
+  `enabledPlugins`. Of the settings files that name `<plugin>@<marketplace>`
+  in `enabledPlugins`, the one with the highest precedence decides: the
+  project's `.claude/settings.local.json`, then its `.claude/settings.json`,
+  then `~/.claude/settings.json`. When that file sets it to `false`, the
+  skill could not load either: recommend enabling it, and the user decides,
+  as for an install.
 
 An entry with `description_source: "catalogue"`, installed or not, carries a
 listing summary that can under-describe what the skill routes; read the skill
@@ -346,7 +348,10 @@ For an audit, four modes read the whole window (see the Schicht C section of
 Run up front, for **every** candidate learning (not only once a destination is
 chosen), and also when the owning skill seems obvious — discover the full
 catalogue. Opening the skills you expect by path is not this phase; if you do
-that instead, say so in a deviation line (Phase 10):
+that instead, say so in a deviation line (Phase 10). When Phase 2b of this run
+already called `find-org-skills.py`, its output is this call: match the
+candidates against that catalogue without a second call. Modes that skip
+Phase 2b run the command here:
 
 ```bash
 PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_PLUGIN_ROOT}/skills/retro" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/find-org-skills.py

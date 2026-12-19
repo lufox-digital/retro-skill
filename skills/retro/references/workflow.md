@@ -668,8 +668,10 @@ Phase 4 is not optional in any mode that runs it (a Sweep that takes the fast
 exit does not), and least of all when the
 owning skill seems obvious: opening the skills you expect by path is a
 substitute for `find-org-skills.py`, not the phase, and needs its deviation
-line. The catalogue is what shows a second owner or a better-fitting skill;
-the routing being right afterwards does not make the skip harmless.
+line. The `find-org-skills.py` call of Phase 2b in the same run is that call,
+so Phase 4 matches against its output without a second call. The catalogue is
+what shows a second owner or a better-fitting skill; the routing being right
+afterwards does not make the skip harmless.
 
 ## Phase 11: Self-check
 
