@@ -25,9 +25,11 @@ record.
 
 ## Decision
 
-Add **B25 Decision stated in chat**, LLM-judged in Phase 2: the user decides
-something in the conversation that binds work beyond the session, and the
-session records it nowhere shared, or only in a personal file.
+Add **B25 Decision stated in chat**, LLM-judged in Phase 2: the user states a
+decision in the conversation, their own or one they relay, that binds work
+beyond the session, and the session records it nowhere shared, only in a
+personal file, or in a shared record other than the one its reach and kind
+name.
 
 - **Boundary to B20 by source, not by person.** A chat turn is B25; forge and
   tracker feedback the collector reads is B20. The user is often the
@@ -38,7 +40,13 @@ session records it nowhere shared, or only in a personal file.
   records* rules in `destination-taxonomy.md` (E7 when the declaration is
   missing or inconsistent); a team or organisation convention goes to the owning skill
   (`find-org-skills.py`) or the team's record; `personal-rule` keeps only the
-  user's own working preference.
+  user's own working preference. A team or organisation scope needs a
+  decider who owns it, else the proposal goes to that owner, as the
+  learning contract's responsible authority requires.
+- **Precedence over A6 and A21.** A decision turn often opens with a
+  correction word (A6) or lands in a personal file (A21); both route only to
+  rule files. A candidate that states such a decision is routed by B25, and
+  the A6 or A21 row counts it as `Duplicate`.
 - **Placement and grade.** B25 sits after B24 in the main Schicht B table and
   gets its own Phase 2 bullet beside B22–B24. It is graded at least
   `important`, stated in the severity section, because it does not join the
