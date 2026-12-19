@@ -727,6 +727,16 @@ and this invocation, not only argument-matching ones. With no earlier retro in t
 without asking. A described problem that mentions retro in passing is a
 Spotlight as usual; do not ask before every run.
 
+An argument with no mode word that asks about earlier sessions or a period
+(`/retro on past sessions retros, …`, `/retro last week?`) leaves the mode and
+the sessions open. Before Phase 1, ask one question that names each reading
+that exists: Audit; Outcome, only for sessions that ended more than 24 hours
+ago; and a Sweep or Spotlight of this session, only when it holds work before
+this invocation. When the argument means a set of sessions that no reading
+selects, such as the sessions that hold a retro run, say so in that question.
+Then run the reading or the combination the user chose. A described problem in this
+session that mentions an earlier session is a Spotlight as usual.
+
 ## Outcome Mode
 
 ```
