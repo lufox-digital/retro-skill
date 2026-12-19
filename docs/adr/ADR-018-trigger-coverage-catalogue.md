@@ -3,7 +3,7 @@
 
 # ADR-018: Trigger coverage reads the whole skill catalogue
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-19
 **Touches:** `commands/retro.md`, `skills/retro/references/friction-catalog.md`, `skills/retro/references/classification-heuristic.md`, `README.md`, `tests/test_trigger_coverage.py`
 
