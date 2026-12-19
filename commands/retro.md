@@ -690,7 +690,9 @@ supported `coverage.status`. A22 lists each script this
 mode requires that the run never called (`retro_script_not_called`, with its
 `phase`) and a report with neither `B21: none` nor a B21 table
 (`b21_statement_missing`); together they are one finding for the second
-question below, also when a deviation line names the skip. Answer three closed questions
+question below, also when a deviation line names the skip; when the mode question
+chose only Outcome or Audit, or a Sweep that took the fast exit, A22's findings
+do not apply. Answer three closed questions
 from the transcript: did a retro script fail or need its output guessed; did a
 phase run other than prescribed (reported or not); did the invocation leave a
 decision open that the run settled without asking. A finding names its
@@ -726,6 +728,19 @@ the one chosen; the first covers every turn between the previous retro run
 and this invocation, not only argument-matching ones. With no earlier retro in the session, run a Sweep
 without asking. A described problem that mentions retro in passing is a
 Spotlight as usual; do not ask before every run.
+
+An argument with no mode word that asks about earlier sessions or a period
+(`/retro on past sessions retros, …`, `/retro last week?`) leaves the mode and
+the sessions open. Before Phase 1, ask one question that names each reading
+that exists: Audit; Outcome, only for sessions that ended more than 24 hours
+ago; and a Sweep or Spotlight of this session, only when it holds work before
+this invocation. Outcome needs a session id or a number of days: when the
+argument gives neither, ask for it in the same question. When the argument
+means a set of sessions that no reading selects, such as the sessions that
+hold a retro run, say so there too. Then run the reading or the combination
+the user chose. When an argument matches both this rule and the one above,
+this rule applies. A described problem in this session that mentions an
+earlier session is a Spotlight as usual.
 
 ## Outcome Mode
 
