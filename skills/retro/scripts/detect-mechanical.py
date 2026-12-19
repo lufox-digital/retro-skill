@@ -2768,8 +2768,9 @@ PERSONAL_STORE_HINTS = {
     "global-rules": (
         "~/.claude/CLAUDE.md, rules/ and docs/ load for this user only. Route "
         "a project fact to the project's AGENTS.md or docs and a technique to "
-        "the skill that owns it. The user's own preference belongs here: "
-        "no action."
+        "the skill that owns it. The user's own preference belongs in "
+        "CLAUDE.md, rules/ or a docs/ file CLAUDE.md links: no action; an "
+        "unlinked docs/ file never loads, so move such a preference to CLAUDE.md."
     ),
     "codex-rules": (
         "~/.codex/AGENTS.md loads for this user's Codex only. Route a project "
@@ -2780,7 +2781,8 @@ PERSONAL_STORE_HINTS = {
         "The projects root is no repository: nobody else clones its AGENTS.md "
         "or CLAUDE.md. Route a project fact to that project's AGENTS.md or "
         "docs and a technique to the skill that owns it; keep here only the "
-        "user's own preference."
+        "user's own preference for sessions under this directory, and move one "
+        "meant for every session to ~/.claude/CLAUDE.md."
     ),
 }
 

@@ -34,7 +34,7 @@ The repository ships no server component, no container image and no library for 
 
 | Script | Reads | Writes | Sends over the network |
 | --- | --- | --- | --- |
-| `detect-mechanical.py` | one transcript (`--transcript-file`); `~/.claude/CLAUDE.md` for keyword matching only | nothing | nothing; starts no process |
+| `detect-mechanical.py` | one transcript (`--transcript-file`); `~/.claude/CLAUDE.md` for keyword matching only; for the A21 projects-root check, a stat and a directory listing (no file contents) of each parent directory of an `AGENTS.md` or `CLAUDE.md` path the transcript names | nothing | nothing; starts no process |
 | `scan-cross-session.py` | `~/.claude/projects/*/*.jsonl` (or `--projects-dir`) within `--days`, an explicitly supplied `--learning-observations` JSON file, or the `--rule-tally` instruction file | nothing | nothing; runs `git rev-parse` and `git for-each-ref` locally in `--follow-up-sessions`; on first use, `uv run --script` downloads `markdown-it-py` |
 | `collect-session-metrics.py` | explicitly supplied parent/child transcript paths; retained metric summaries are schema/counter checked | nothing; prints normalized metrics, source paths and hashes | nothing |
 | `prepare-behavior-evals.py` | selected skill contexts, existing Markdown scenarios and their raw fixture directories | new run directory only: separate execution inputs, independent baseline fixtures, private grading criteria and provenance; JSON writes are canonically checked against that directory, context paths stay within their skill root, fixtures within evals, fixture symlinks are refused | nothing; does not execute a model, grader or fixture |
