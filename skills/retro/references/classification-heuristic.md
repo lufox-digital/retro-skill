@@ -200,6 +200,10 @@ happened, and the prose that accompanies it is the *recipe for installing that
 gate elsewhere* — carried by the owning skill — not a restatement of the rule
 the gate already enforces. The pair is one proposal with one approval;
 `destination-taxonomy.md` ("Paired materialization") owns the binding rules.
+A gate about agent behaviour that holds in every repository can instead ship as
+a hook in the owning skill's plugin, which reaches every user of the skill with
+no second half; a hook in the user's personal configuration reaches one user
+and needs a stated reason (`destination-taxonomy.md`, "Carrier").
 
 **Calibrate a tier-1 gate against the transcript before proposing it.** The
 transcript is a ready-made corpus of real commands, so the firing rate is

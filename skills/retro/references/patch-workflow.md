@@ -433,7 +433,10 @@ differences.
 ### 1. Target selection
 
 The target is the repo the session was working in, not a skill repo. Skill
-discovery does not apply; there is nothing to look up. The instrument is chosen
+discovery does not apply; there is nothing to look up. The exception is a hook
+whose carrier is the owning skill's plugin (`destination-taxonomy.md`,
+"Carrier"): its target is that skill's source repository, found by skill
+discovery. The instrument is chosen
 by enforcement strength, not convenience — see
 `agent-harness-skill/references/enforcement-mechanisms.md`, which ranks all ten
 from server-side to convention-based.

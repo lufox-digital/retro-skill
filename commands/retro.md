@@ -513,6 +513,12 @@ For **skill-update** proposals, also include a **Skill instruction delta**:
   `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/classification-heuristic.md` → "Instruction pruning").
 - **Why bounded:** what the edit does *not* touch.
 
+For **harness-artefact** proposals, also name the **Carrier** (the owning
+skill's plugin, the CI or pre-commit configuration of the guarded repository,
+or the user's personal configuration with the reason no shared carrier fits)
+and its **Audience** (who runs the artefact once it lands); see
+`${CLAUDE_PLUGIN_ROOT}/skills/retro/references/destination-taxonomy.md` → "Carrier".
+
 For an edit to a steering file that loads in every turn (the repository's root
 `AGENTS.md` or `CLAUDE.md`, `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`),
 write the whole proposed file to a scratch path and state the current size and

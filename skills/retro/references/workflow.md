@@ -464,7 +464,7 @@ PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${C
 5. Classification → 7 destinations (authority first)
 6. Eval consultation (when present)
 7. Proposal generation (prose Why + How-to-apply; an edit to a steering file
-   states its size delta)
+   states its size delta; a harness-artefact names its carrier and audience)
 8. Authorization (reuse existing mandate; grouped uncovered decisions)
 9. Materialization per destination convention
 10. Report
