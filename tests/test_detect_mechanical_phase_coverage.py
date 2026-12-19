@@ -669,6 +669,33 @@ class CallReading(unittest.TestCase):
         events = [_command()] + SWEEP_CALLS + [_text(report)]
         self.assertFalse(_b21(_findings(events)))
 
+    def test_a_labelled_b21_table_without_a_colon_counts(self):
+        # Labels and headers as real German and English reports wrote them.
+        table = "\n\n| Fakt | Startpunkt des Lesers | Gesucht in | Ergebnis |\n|---|---|---|---|\n| X | Y | Z | W |\n"
+        for label in (
+            "## B21 (Wissen, das ich mühsam herausfinden musste)",
+            "**B21 (Wissen, das in einer Doku hätte stehen sollen)**",
+            "**Dokumentation (B21)**",
+            "## Documentation lookup (B21)",
+            "## Dokumentations-Lookup (B21)",
+            "**Dokumentation, Kategorie B21** (Wissen, das in der Team-Doku hätte stehen sollen):",
+            "**B21, einzige gesuchte Information**",
+        ):
+            with self.subTest(label=label):
+                events = [_command()] + SWEEP_CALLS + [_text(label + table)]
+                self.assertFalse(_b21(_findings(events)))
+
+    def test_b21_in_prose_before_a_table_does_not_count(self):
+        table = "\n\n| Datei | Zeilen |\n|---|---|\n| a | 1 |\n"
+        for report in (
+            "Ein Fund (B21) zur Frage, ob der Workflow merged." + table,
+            "**Phase 4c (Doku):** Ein Fund (B21) zur Frage." + table,
+            "**Steering-Größen**" + table,
+        ):
+            with self.subTest(report=report):
+                events = [_command()] + SWEEP_CALLS + [_text(report)]
+                self.assertTrue(_b21(_findings(events)))
+
     def test_a_code_mode_report_write_with_escaped_newlines_counts(self):
         write = _call(
             "w",
