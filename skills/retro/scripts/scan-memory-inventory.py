@@ -359,10 +359,7 @@ def _prose_lines(text: str) -> list[str]:
 def _without_frontmatter(text: str) -> str:
     """The text after a leading `---` block, the frontmatter a rules file can
     start with (`paths:` limits where it loads)."""
-    if not text.startswith("---\n"):
-        return text
-    end = text.find("\n---\n", 3)
-    return text if end < 0 else text[end + 5 :]
+    return text[_frontmatter_end(text) :]
 
 
 # A block a tool writes and removes itself, as Plannotator does:
@@ -809,15 +806,16 @@ def cmd_scan(args) -> int:
     # without these fields reads no personal store.
     if not getattr(args, "exclude_personal_stores", False):
         # A root named on the command line is added to the derived ones, so
-        # naming a root with a hyphen in its path drops none of the others. It is
-        # made absolute, so `--projects-root .` and its derived twin are one.
-        named = [
-            Path(os.path.abspath(r)) for r in getattr(args, "projects_root", None) or ()
-        ]
+        # naming a root with a hyphen in its path drops none of the others. A
+        # root is read by the path as given, so `..` after a link leaves the
+        # link's target, and two roots whose real paths match are one.
+        named = [Path(r).absolute() for r in getattr(args, "projects_root", None) or ()]
         derived = _projects_roots(memory_root) if hasattr(args, "projects_root") else []
         roots: list[Path] = []
+        seen: set[Path] = set()
         for root in [*named, *derived]:
-            if root not in roots:
+            if root.resolve() not in seen:
+                seen.add(root.resolve())
                 roots.append(root)
         findings.extend(
             _personal_store_findings(

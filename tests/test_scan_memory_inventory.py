@@ -1189,6 +1189,11 @@ class PersonalStoresTest(unittest.TestCase):
         self.assertEqual(units[0]["section_chars"], len(head))
         self.assertEqual(units[0]["description"], "- Reply in the user's language.")
 
+    def test_frontmatter_without_a_final_newline_is_no_unit(self):
+        rules = self.base / "CLAUDE.md"
+        rules.write_text("---\npaths: x\n---", encoding="utf-8")
+        self.assertEqual(smi._global_rules_findings(rules), [])
+
     def test_a_section_opening_with_a_fence_is_described_by_its_content(self):
         path = self.claude / "docs" / "cmds.md"
         path.write_text(
@@ -1236,6 +1241,21 @@ class PersonalStoresTest(unittest.TestCase):
     def test_a_named_root_is_added_to_the_derived_ones(self):
         self.assertEqual(
             self._rooted_titles(self._hyphen_root()), ["Other", "Worktrees", "Root"]
+        )
+
+    def test_a_root_named_through_a_link_is_read_once(self):
+        link = self.base / "link"
+        link.symlink_to(self.root)
+        self.assertEqual(self._rooted_titles(link), ["Worktrees", "Root"])
+
+    def test_a_root_named_with_dotdot_after_a_link_is_its_target_parent(self):
+        far = self.base / "far"
+        (far / "inner").mkdir(parents=True)
+        (far / "AGENTS.md").write_text("## Far\n\nx\n", encoding="utf-8")
+        (self.base / "AGENTS.md").write_text("## Wrong\n\nx\n", encoding="utf-8")
+        (self.base / "jump").symlink_to(far / "inner")
+        self.assertEqual(
+            self._rooted_titles(self.base / "jump" / ".."), ["Far", "Worktrees", "Root"]
         )
 
     def test_a_root_named_and_derived_is_read_once(self):
