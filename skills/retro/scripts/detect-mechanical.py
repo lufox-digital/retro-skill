@@ -3063,13 +3063,13 @@ _A22_JS_SHELL = re.compile(
 A22_FAST_EXIT = re.compile(r"(?m)^[\s>*`-]*Fast exit:")
 # The report is written in the user's language, so the statement after
 # "B21:" is not matched by its words ("none", "keine", ...): a line that starts
-# with the label B21, bold or not and with or without a parenthetical such as
+# with the label B21, as a heading or not, bold or not, with or without a parenthetical such as
 # "(documentation)", then a colon, counts when text follows on the line or a
 # table starts on the next line or the one after. The documentation table counts by
 # its English header or by one of the fixed state values of
 # documentation-lookup.md, which are not translated.
 A22_B21_NONE = re.compile(
-    r"(?m)^[\s>*`-]*B21(?:\*\*)?(?:[ \t]*\([^)\n]*\))?(?:\*\*)?:(?:\*\*)?"
+    r"(?m)^[ \t]*(?:#{1,6}[ \t]+)?[\s>*`-]*B21(?:\*\*)?(?:[ \t]*\([^)\n]*\))?(?:\*\*)?:(?:\*\*)?"
     r"(?:[ \t]+\S|[ \t]*\n(?:[ \t]*\n)?[ \t]*\|)"
 )
 A22_B21_STATE = re.compile(
@@ -3207,8 +3207,9 @@ def _script_calls(inp: dict, script: str, read_code: bool = True) -> list[list[s
     """The argument lists of the calls of script in a Bash or Code Mode input.
 
     The JavaScript of a Code Mode script is read only where read_code holds.
-    Where Claude Code recorded the shell calls of the session's scripts, those
-    records are the calls, and reading the script text adds only misreadings.
+    Where Claude Code recorded the calls made inside the session's Code Mode
+    scripts, those records are the calls, and reading the script text adds only
+    misreadings.
     """
     code = inp.get("code")
     if isinstance(code, str):

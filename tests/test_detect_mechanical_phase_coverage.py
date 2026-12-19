@@ -612,6 +612,16 @@ class CallReading(unittest.TestCase):
                 events = [_command()] + SWEEP_CALLS + [_text("Report\n" + line)]
                 self.assertFalse(_b21(_findings(events)))
 
+    def test_a_b21_heading_with_a_colon_counts(self):
+        for report in (
+            "## B21: knowledge that had to be dug out\n\n| Fact | Where a reader starts |\n|---|---|\n| X | Y |\n",
+            "## B21: none",
+            "### B21 (documentation): keine",
+        ):
+            with self.subTest(report=report):
+                events = [_command()] + SWEEP_CALLS + [_text(report)]
+                self.assertFalse(_b21(_findings(events)))
+
     def test_a_b21_label_before_a_table_counts(self):
         report = "**B21:**\n\n| Fakt | Quelle |\n|---|---|\n| X | Y |\n"
         events = [_command()] + SWEEP_CALLS + [_text(report)]

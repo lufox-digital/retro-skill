@@ -41,7 +41,7 @@ Phase 11 selects it with `--signals A1,A2,A22`.
   `env`, `timeout` and similar wrappers are stepped over; a path is split at
   `/` and at a Windows `\`. It counts in a Bash command, and in a `$` template
   literal of a Code Mode (REPL) script only in a session where Claude Code
-  recorded no shell call of a script: where it did, those records are the
+  recorded no call made inside a script: where it did, those records are the
   calls. An
   argument, a string or a heredoc body is no command, so a `grep`, a `cat`, an
   interpreter run with `-m` or `-c` and a report line that names the script
@@ -52,7 +52,7 @@ Phase 11 selects it with `--signals A1,A2,A22`.
   come from before the run.
 - `b21_statement_missing` is reported when no assistant text of the run, no
   report file written under `~/.claude/retro/reports/` and no shell command
-  writing there holds a line that starts with the label `B21`, bold or not and
+  writing there holds a line that starts with the label `B21`, as a heading or not, bold or not and
   with or without a parenthetical such as `(documentation)`, then a colon and
   a statement on that line or a table on the next (list and quote forms too; the words after it follow the user's language,
   so `B21: keine` counts like `B21: none`), the table header
