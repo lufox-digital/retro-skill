@@ -158,6 +158,10 @@ def main(argv: list[str] | None = None, repo: Path = REPO_ROOT) -> int:
     for version in versions if args.all_pythons else versions[:1]:
         if args.tests:
             for pattern in args.tests:
+                if not any((repo / "tests").glob(pattern)):
+                    print(f"--tests {pattern}: no file in tests/ matches", flush=True)
+                    results.append((f"{pattern}, Python {version}", False))
+                    continue
                 passed = run_test_command(
                     tests_command(command, pattern), version, repo
                 )
