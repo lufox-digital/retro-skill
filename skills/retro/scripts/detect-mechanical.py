@@ -3133,7 +3133,8 @@ def _skip_options(argv: list[str], i: int, takes_value: set[str]) -> int:
     return i
 
 
-def _shell_word(node, data: bytes) -> str:
+def _a22_word(node, data: bytes) -> str:
+    """The word a shell node stands for; an expansion stays as written."""
     text = data[node.start_byte : node.end_byte].decode("utf-8", "surrogatepass")
     if any(
         part.type in {"expansion", "simple_expansion", "command_substitution"}
@@ -3197,7 +3198,7 @@ def _shell_calls(text: str, script: str) -> list[list[str]]:
         if node.type == "command" and not in_heredoc:
             words = [node.child_by_field_name("name")]
             words += node.children_by_field_name("argument")
-            argv = [_shell_word(w, data) for w in words if w is not None]
+            argv = [_a22_word(w, data) for w in words if w is not None]
             tails.extend(_script_tails(argv, script))
         stack.extend((child, in_heredoc) for child in node.named_children)
     return tails

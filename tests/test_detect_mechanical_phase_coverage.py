@@ -10,6 +10,7 @@ of the run that starts at the last /retro invocation.
 
 from __future__ import annotations
 
+import ast
 import json
 import subprocess
 import sys
@@ -547,6 +548,13 @@ class CallReading(unittest.TestCase):
             + [_text("B21: none")]
         )
         self.assertEqual(_missing(_findings(events)), [])
+
+    def test_the_detector_defines_each_function_once(self):
+        # A second definition replaces the first for every caller, also for
+        # another signal's code.
+        tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
+        names = [n.name for n in tree.body if isinstance(n, ast.FunctionDef)]
+        self.assertEqual(sorted({n for n in names if names.count(n) > 1}), [])
 
     def test_a_report_that_names_the_script_is_no_call(self):
         heredoc = _bash(
