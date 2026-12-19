@@ -57,3 +57,4 @@ that moved with its code may be fixed in place.
 
 - [ADR-009: Mechanical detector findings and signal selection](ADR-009-mechanical-detector-output.md)
 - [ADR-010: Review feedback and detail lookups](ADR-010-review-collector-output.md)
+- [ADR-017: A21 covers every personal store](ADR-017-a21-personal-stores.md)

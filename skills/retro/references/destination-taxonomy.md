@@ -58,7 +58,8 @@ file**, `~/.claude/CLAUDE.md`. Append a short, titled rule:
 recalled when the cwd resolves to that same project slug, so it is *not* a
 global memory at all. It silently fragments "personal preferences" across
 projects (the failure this skill exists to surface). Global rules go in
-`~/.claude/CLAUDE.md`; nothing else is reliably loaded everywhere. The
+`~/.claude/CLAUDE.md`, or in a file that loads with it everywhere: a
+`~/.claude/rules/` file or a `docs/` file that `CLAUDE.md` links. The
 `/retro promote` mode exists to drain memories already written to this
 cwd-scoped location upward into the correct destination — see
 `references/promote-mode.md`.
