@@ -382,7 +382,9 @@ routes. Match the friction topic against the `description` fields:
 - match with `owned: false` → the skill is not the runner's to patch: an
   upstream PR (an outward-facing artefact, `destination-taxonomy.md`) or an
   owned skill that can carry the lesson
-- match with `owned: null` → ask the user whether they maintain the repository
+- match with `owned: null` → ask the user whether they maintain the repository;
+  for an entry without `repo_url` (a standalone skill, every entry on Codex),
+  name the skill and its path instead
 - multiple matches → ask the user
 - no catalogue match → `new-skill`
 

@@ -132,7 +132,8 @@ Match the friction topic against the **full catalogue** `description` fields
 
 - **Any match** → read `owned` first: `true` allows a `skill-update`, `false`
   routes to an upstream PR or an owned skill, `null` asks the user whether
-  they maintain the repository (`classification-heuristic.md`)
+  they maintain the repository, or, for an entry without `repo_url`, the skill
+  by name and path (`classification-heuristic.md`)
 - **1 match, installed** → inspect that owner's loaded/current states before
   deciding whether a `skill-update` is needed (use its `repo_url`)
 - **1 match, available but not installed** → inspect its source; surface that
@@ -221,7 +222,7 @@ If discovery fails (no manifest, no git remote, no user input):
 - Local reads for the catalogue: the marketplace registry, each marketplace
   manifest, `installed_plugins.json`, each installed plugin's manifest, and
   every `SKILL.md` those plugins ship (a few hundred small files, well under a
-  second). The only network calls are two identity calls per host for `owned`
+  second). On Claude Code the only network calls are two identity calls per host for `owned`
   (`--offline` skips them).
 - Cache the catalogue per session (`~/.cache/retro-skill/catalogue-<session>.json`)
 - The catalogue can hold hundreds of skills across marketplaces — keyword/

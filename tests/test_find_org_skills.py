@@ -597,6 +597,26 @@ class OwnershipTest(unittest.TestCase):
         )
         self.assertIn((["glab", "api", "user"], "git.example"), calls)
 
+    def test_an_empty_github_org_list_leaves_other_owners_unknown(self):
+        # GitHub answers GET /user/orgs with [] for a fine-grained token.
+        def run(argv, **kwargs):
+            answers = {
+                ("gh", "api", "--hostname", "github.com", "user"): '{"login": "Me"}',
+                (
+                    "gh",
+                    "api",
+                    "--hostname",
+                    "github.com",
+                    "user/orgs",
+                    "--paginate",
+                ): "[]",
+            }
+            return subprocess.CompletedProcess(argv, 0, answers[tuple(argv)], "")
+
+        ids = fos.runner_identities({"github.com"}, run=run)
+        self.assertIs(fos.owned("https://github.com/me/r", ids), True)
+        self.assertIsNone(fos.owned("https://github.com/some-org/r", ids))
+
     def test_glab_is_not_asked_for_a_host_without_its_own_token(self):
         # A third-party catalogue names the host; an authenticated call to it
         # would hand the runner's token to that host.
@@ -662,7 +682,10 @@ class OwnershipTest(unittest.TestCase):
         def garbage(argv, **kwargs):
             return subprocess.CompletedProcess(argv, 0, "not json", "")
 
-        for run in (missing, failing, garbage):
+        def empty(argv, **kwargs):
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        for run in (missing, failing, garbage, empty):
             with self.subTest(run=run.__name__):
                 ids = fos.runner_identities({"github.com", "example.com"}, run=run)
                 self.assertEqual(ids, {"github.com": None, "example.com": None})

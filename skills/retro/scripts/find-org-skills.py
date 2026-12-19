@@ -403,6 +403,12 @@ def _host_owner(url: str) -> tuple[str, str] | None:
     return host, "/".join(segments[:-1]).lower()
 
 
+# In a github.com identity: the organisations could not be read. GitHub answers
+# `GET /user/orgs` with an empty list for a fine-grained token, so an empty
+# answer there does not mean "member of no organisation".
+ORGS_UNKNOWN = "\x00orgs-unknown"
+
+
 def owned(url: str, identities: dict[str, set[str] | None]) -> bool | None:
     """Whether the runner owns the repository at `url`; None when unknown.
 
@@ -418,7 +424,9 @@ def owned(url: str, identities: dict[str, set[str] | None]) -> bool | None:
     if names is None:
         return None
     if host == GITHUB_HOST:
-        return owner in names
+        if owner in names:
+            return True
+        return None if ORGS_UNKNOWN in names else False
     return any(owner == n or owner.startswith(n + "/") for n in names)
 
 
@@ -532,8 +540,13 @@ def runner_identities(
                 values = _json_values(result.stdout)
                 if not values:
                     raise ValueError("empty identity answer")
-                # An account in no organisation answers `[]`: no names, no error.
-                names |= _names(values, key)
+                found = _names(values, key)
+                if host == GITHUB_HOST and args[3] == "user/orgs" and not found:
+                    # A fine-grained token reads `[]` here whatever the account
+                    # belongs to: the login stays known, the organisations not.
+                    found = {ORGS_UNKNOWN}
+                # On GitLab an account in no group answers `[]`: no names.
+                names |= found
             except (OSError, subprocess.SubprocessError, ValueError):
                 names = None
                 break

@@ -38,7 +38,10 @@ retro.
    unknown. On a GitLab host a subgroup of an owned group is owned. Names are
    compared case-insensitively.
 3. A missing CLI, a failed or unparsable call, or no network gives `null`,
-   never `false`. `--offline` skips the calls. Entries sort owned, unknown,
+   never `false`. GitHub answers `GET /user/orgs` with an empty list for a
+   fine-grained token, so on github.com an empty organisation list keeps the
+   login known and gives `null` for every other owner. `--offline` skips the
+   calls. Entries sort owned, unknown,
    not owned; installed before not installed within each group.
 4. `materialize-pr.sh finish` runs a target's hooks by itself only when
    `find-org-skills.py --owned-url <origin>` prints `true`. The URL must be
