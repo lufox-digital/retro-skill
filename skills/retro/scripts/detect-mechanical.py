@@ -2749,6 +2749,7 @@ CODEX_RULES_PATH = re.compile(
     r"^" + HOME_ANCHOR + r"[/\\]\.codex[/\\](?P<rel>AGENTS\.md)$"
 )
 ROOT_RULES_FILE = re.compile(r"^/(?:[^/]+/)*(?:AGENTS|CLAUDE)\.md$")
+HOME_PREFIX = re.compile(r"^(?:~|\$HOME|\$\{HOME\})(?=/)")
 MEMORY_WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 # write("<path>", …) or edit("<path>", …) of a Code Mode script, never a method
 # such as fs.write(…); a template literal is literal only without ${…}.
@@ -2835,6 +2836,9 @@ def _personal_store(path: str) -> tuple[str, str, re.Match | None] | None:
         if m:
             rel = m.group("rel").replace("\\", "/")
             return kind, f"{kind}:{rel}", m
+    # A Bash call names the projects root as ~/… or $HOME/… as often as an
+    # Edit names it absolutely; both are the same file.
+    path = HOME_PREFIX.sub(lambda _: str(Path.home()), path)
     if ROOT_RULES_FILE.match(path) and _is_projects_root(str(Path(path).parent)):
         return "projects-root", f"projects-root:{path}", None
     return None

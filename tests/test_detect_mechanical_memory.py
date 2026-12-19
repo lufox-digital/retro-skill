@@ -7,9 +7,11 @@ replay earlier messages in a Claude Code transcript."""
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from test_detect_mechanical import detect, tool_use_pair, write_jsonl
 
@@ -266,6 +268,22 @@ class PersonalStoreWriteTest(unittest.TestCase):
         out = a21(events)
         self.assertEqual(
             [(f["store"], len(f["turns"])) for f in out], [("global-rules", 2)]
+        )
+
+    def test_projects_root_named_from_home_fires(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("a", "b"):
+                (root / name / ".git").mkdir(parents=True)
+            events = tool_use_pair(
+                "t0", "Bash", {"command": "printf x >> ~/AGENTS.md"}, "ok"
+            ) + tool_use_pair(
+                "t1", "Write", {"file_path": str(root / "AGENTS.md")}, "ok"
+            )
+            with mock.patch.dict(os.environ, {"HOME": tmp}):
+                out = a21(events)
+        self.assertEqual(
+            [(f["store"], len(f["turns"])) for f in out], [("projects-root", 2)]
         )
 
     def test_projects_root_rules_file_fires(self):
