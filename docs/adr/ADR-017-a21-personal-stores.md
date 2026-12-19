@@ -76,7 +76,10 @@ The `projects-root` kind depends on the machine the detector runs on: a
 transcript read where the directory does not exist misses it, it never fires
 falsely there. A home directory that holds repositories qualifies too; its
 `AGENTS.md` or `CLAUDE.md` is equally personal. A `python` command that only reads a personal-store file
-fires too; the detector proposes, the classifier decides. A heredoc body
+fires too; the detector proposes, the classifier decides. A Bash call that
+failed still counts, because a redirect before the failing command has
+already written; only a call that a hook, the user or Claude Code refused is
+skipped. A heredoc body
 passed to `python` and a path built at run time (`${DA}/claude/CLAUDE.md`)
 are not read, and Codex's `Patch` tool is not covered. If findings show a
 projects root that this rule misses, the signature is a session that wrote the

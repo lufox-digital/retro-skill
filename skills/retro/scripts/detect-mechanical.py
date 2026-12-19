@@ -2892,7 +2892,8 @@ def _bash_write_targets(command: str) -> list[str]:
 # A Bash call that never ran: a PreToolUse hook or the user refused it.
 BASH_NOT_RUN_RE = re.compile(
     HOOK_DENIAL_RE.pattern + r"|doesn't want to proceed with this tool use"
-    r"|permission to use \w+ has been denied",
+    r"|permission to use \w+ has been denied"
+    r"|permission for this (?:tool use|command|action) was denied",
     re.IGNORECASE,
 )
 

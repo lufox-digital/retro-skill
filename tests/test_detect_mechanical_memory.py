@@ -135,6 +135,37 @@ class MemoryStoreWriteTest(unittest.TestCase):
         )
         self.assertEqual(out, [])
 
+    def test_bash_write_claude_code_refused_does_not_fire(self):
+        command = "printf x >> ~/.claude/CLAUDE.md"
+        refusals = (
+            (
+                "The user doesn't want to proceed with this tool use. The tool "
+                "use was rejected (eg. if it was a file edit, the new_string was "
+                "NOT written to the file)."
+            ),
+            (
+                "Permission to use Bash has been denied because Claude Code is "
+                "running in don't ask mode."
+            ),
+            "Permission for this tool use was denied. The tool use was rejected.",
+            (
+                "Permission for this command was denied by a built-in Claude "
+                "Code safety check."
+            ),
+            (
+                "Permission for this action was denied by the Claude Code auto "
+                "mode classifier."
+            ),
+        )
+        for refusal in refusals:
+            with self.subTest(refusal=refusal[:40]):
+                out = a21(
+                    tool_use_pair(
+                        "t1", "Bash", {"command": command}, refusal, is_error=True
+                    )
+                )
+                self.assertEqual(out, [])
+
     def test_token_in_path_is_masked(self):
         token = "ghp_" + "Ab1" * 12
         path = f"/home/u/.claude/projects/-p-{token}/memory/{token}.md"
