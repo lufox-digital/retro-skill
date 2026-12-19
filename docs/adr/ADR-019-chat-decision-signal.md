@@ -5,7 +5,7 @@
 
 **Status:** Accepted
 **Date:** 2026-12-19
-**Touches:** `skills/retro/references/friction-catalog.md`, `skills/retro/references/classification-heuristic.md`, `skills/retro/references/destination-taxonomy.md`, `commands/retro.md`, `skills/retro/references/workflow.md`, `skills/retro/SKILL.md`, `skills/retro/evals/chat-decision-reaches-a-shared-record.md`, `tests/test_signal_copies.py`
+**Touches:** `skills/retro/references/friction-catalog.md`, `skills/retro/references/classification-heuristic.md`, `skills/retro/references/destination-taxonomy.md`, `commands/retro.md`, `skills/retro/references/workflow.md`, `skills/retro/SKILL.md`, `skills/retro/evals/chat-decision-reaches-a-shared-record.md`, `tests/test_signal_copies.py`, `skills/retro/scripts/detect-mechanical.py`, `tests/test_detect_mechanical_memory.py`
 
 ## Context
 
