@@ -3010,10 +3010,13 @@ A22_REQUIRED = {
 # the session serves this run.
 A22_SESSION_CACHED = {A22_CATALOGUE}
 A22_OWN_FORM_MODES = {"outcome", "audit", "promote", "done"}
+# workflow.md § Closing question: an answer word, --full, or both run the Sweep.
+A22_ANSWER_WORDS = {"complete", "komplett", "noted", "fertig", "propose", "vorlegen"}
 # An interpreter in the same command, or the script path at the start of one
 # (also inside a Code Mode template literal); a grep or cat of it is no call.
 _A22_CALL = (
-    r"(?:\b(?:uv\s+run|python3?|bash|sh)\b[^\n;&|`]*?|(?:^|[;&|(`]|\$\()\s*)"
+    r"(?:(?<![\w.-])(?:uv\s+run|python3?(?:\.\d+)?|bash|sh)\b(?!\s+-[mc]\b)"
+    r"[^\n;&|`]*?|(?:^|[;&|(`]|\$\()\s*)"
     r"[^\s;&|`]*?(?<![\w.-]){}(?![\w.-])"
 )
 A22_FAST_EXIT = re.compile(r"(?m)^[\s>*`-]*Fast exit:")
@@ -3067,8 +3070,9 @@ def retro_mode(args: str) -> str:
         return "sweep"
     if rest and rest[0].strip("\"'").lower() in A22_OWN_FORM_MODES:
         return rest[0].strip("\"'").lower()
-    if "--full" in toks and len(rest) <= 1:
-        return "sweep"  # --full plus an answer word
+    words = [t.strip("\"'").lower() for t in rest]
+    if not words or (len(words) == 1 and words[0] in A22_ANSWER_WORDS):
+        return "sweep"  # --full, an answer word, or both
     return "spotlight"
 
 

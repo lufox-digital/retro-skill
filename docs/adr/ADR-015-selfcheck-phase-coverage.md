@@ -22,8 +22,10 @@ Add Schicht-A signal A22 to `detect-mechanical.py`. It runs only with
 `--since-command` and reads the run from the last `/retro` invocation on;
 Phase 11 selects it with `--signals A1,A2,A22`.
 
-- The mode comes from the invocation's arguments: none, or `--full` with at
-  most one answer word, is a Sweep; `outcome`, `audit`, `promote` and
+- The mode comes from the invocation's arguments: none, one answer word
+  (`complete`, `komplett`, `noted`, `fertig`, `propose`, `vorlegen`),
+  `--full`, or `--full` with one answer word is a Sweep (workflow.md
+  § Closing question); `outcome`, `audit`, `promote` and
   `done` are not checked; anything else is a Spotlight.
 - `retro_script_not_called` names each required script without a call: a
   Sweep needs `detect-mechanical.py` (Phase 1), `collect-review-findings.py`
@@ -33,7 +35,8 @@ Phase 11 selects it with `--signals A1,A2,A22`.
   `commands/retro.md` skips Phase 1 there.
 - A call is an interpreter (`uv run`, `python`, `bash`, `sh`) or a command
   start followed by the script's path, in a Bash command or in the code of a
-  Code Mode (REPL) script. A `grep` or `cat` of the script is no call, and
+  Code Mode (REPL) script. A `grep` or `cat` of the script, or an interpreter run with `-m` or `-c`
+  (`python3 -m py_compile`), is no call, and
   the self-check's own `--since-command` pre-pass is not Phase 1.
 - A `find-org-skills.py` call earlier in the session counts:
   `skill-discovery.md` caches the catalogue per session. No other script may

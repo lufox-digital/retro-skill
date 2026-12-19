@@ -353,6 +353,35 @@ class PhaseCoverage(unittest.TestCase):
         )
         self.assertEqual(_missing(_findings(events)), ["detect-mechanical.py"])
 
+    def test_an_answer_word_alone_is_a_sweep(self):
+        events = (
+            [_command("komplett")]
+            + PHASE_1B
+            + PHASE_2B
+            + PHASE_4
+            + PHASE_4B
+            + [_text("B21: none")]
+        )
+        self.assertEqual(_missing(_findings(events)), ["detect-mechanical.py"])
+
+    def test_an_answer_word_with_a_fast_exit_needs_phases_1_and_1b_only(self):
+        report = "Fast exit: t.jsonl; ...\nB21: none (fast exit)"
+        events = [_command("komplett")] + PHASE_1 + PHASE_1B + [_text(report)]
+        self.assertEqual(_findings(events), [])
+
+    def test_full_with_a_one_word_problem_is_a_spotlight(self):
+        events = (
+            [_command("--full npm")]
+            + PHASE_1B
+            + PHASE_2B
+            + PHASE_4
+            + PHASE_4B
+            + [_text("B21: none")]
+        )
+        findings = _findings(events)
+        self.assertEqual(_missing(findings), [])
+        self.assertTrue(all(f["mode"] == "spotlight" for f in findings))
+
     def test_other_modes_are_not_checked(self):
         for args in (
             "done",
@@ -393,7 +422,9 @@ class PhaseCoverage(unittest.TestCase):
     def test_a_command_that_only_names_the_script_is_no_call(self):
         mention = _bash(
             "m",
-            f"grep -n main {SCRIPTS}/find-org-skills.py; cat {SCRIPTS}/find-org-skills.py",
+            f"grep -n main {SCRIPTS}/find-org-skills.py; cat {SCRIPTS}/find-org-skills.py; "
+            f"cat {SCRIPTS}/find-installed-skills.sh {SCRIPTS}/find-org-skills.py; "
+            f"python3 -m py_compile {SCRIPTS}/find-org-skills.py",
         )
         events = (
             [_command()]
