@@ -4,7 +4,7 @@
 #
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["tree-sitter==0.26.0", "tree-sitter-bash==0.25.1"]
+# dependencies = ["tree-sitter==0.26.0", "tree-sitter-bash==0.25.1", "markdown-it-py==4.3.0"]
 # ///
 
 """
@@ -68,12 +68,14 @@ from typing import Any
 
 try:
     import tree_sitter_bash
+    from markdown_it import MarkdownIt
     from tree_sitter import Language, Parser
 except ImportError:  # pragma: no cover - depends on how the script is started
     sys.exit(
-        "detect-mechanical.py reads polling loops with tree-sitter-bash, which "
-        "is not installed here. Run it with `uv run <path>/detect-mechanical.py` "
-        "(the dependencies are declared in the script header)."
+        "detect-mechanical.py reads shell commands with tree-sitter-bash and "
+        "reports with markdown-it-py, which are not installed here. Run it with "
+        "`uv run <path>/detect-mechanical.py` (the dependencies are declared in "
+        "the script header)."
     )
 
 
@@ -3079,6 +3081,44 @@ A22_B21_STATE = re.compile(
     r"\b(?:found-correct|found-unreachable|found-wrong|searched-absent|not-searched)\b"
 )
 A22_B21_TABLE = re.compile(r"(?im)^\s*\|\s*Fact\s*\|\s*Starting point\s*\|")
+A22_B21_WORD = re.compile(r"\bB21\b")
+
+
+@functools.cache
+def _markdown() -> MarkdownIt:
+    return MarkdownIt("commonmark").enable("table")
+
+
+def _b21_labelled_table(text: str) -> bool:
+    """A heading, or a paragraph that opens in bold, that names B21 and is
+    followed by a table: the label of a B21 table in any language, with or
+    without a colon (`## Dokumentations-Lookup (B21)`, `**B21 (Wissen)**`)."""
+    tokens = _markdown().parse(text)
+    for k in range(1, len(tokens) - 2):
+        tok = tokens[k]
+        if tok.type != "inline" or tokens[k + 2].type != "table_open":
+            continue
+        # markdown-it opens an inline run with an empty text token.
+        children = [c for c in tok.children or [] if c.type != "text" or c.content]
+        if tokens[k - 1].type == "heading_open":
+            label = tok.content
+        elif (
+            tokens[k - 1].type == "paragraph_open"
+            and children[:1]
+            and (children[0].type == "strong_open")
+        ):
+            end = next(
+                (i for i, c in enumerate(children) if c.type == "strong_close"),
+                len(children),
+            )
+            label = "".join(c.content for c in children[1:end])
+        else:
+            continue
+        if A22_B21_WORD.search(label):
+            return True
+    return False
+
+
 A22_REPORT_FILE = "retro/reports/"
 
 
@@ -3306,7 +3346,10 @@ def signal_phase_coverage(
             # A Code Mode write() carries its newlines as \n escapes.
             report.append(shell.replace("\\n", "\n"))
     if not any(
-        A22_B21_NONE.search(t) or A22_B21_TABLE.search(t) or A22_B21_STATE.search(t)
+        A22_B21_NONE.search(t)
+        or A22_B21_TABLE.search(t)
+        or A22_B21_STATE.search(t)
+        or _b21_labelled_table(t)
         for t in report
     ):
         found.append(
