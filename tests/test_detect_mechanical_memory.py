@@ -144,6 +144,10 @@ class MemoryStoreWriteTest(unittest.TestCase):
                 "<tool_use_error>No such tool available: Bash.</tool_use_error>",
                 "command contains control characters that would be hidden",
                 (
+                    "The working directory no longer leads where it did when this"
+                    " call was permission-checked, so the call was not run"
+                ),
+                (
                     "the directory the REPL call started in, /x, is missing or"
                     " not a directory, so the command did not run"
                 ),
@@ -266,6 +270,10 @@ class PersonalStoreWriteTest(unittest.TestCase):
             self.stores(events), [("global-rules", "~/.claude/rules/inbox.md")]
         )
 
+    def test_code_mode_edit_literal_without_recorded_call_fires(self):
+        events = code_mode_events('await edit("~/.claude/CLAUDE.md", a, b);')
+        self.assertEqual(self.stores(events), [("global-rules", "~/.claude/CLAUDE.md")])
+
     def test_literal_in_a_recorded_script_is_text_not_a_write(self):
         # The script's own Write went elsewhere; the rule path is in its text.
         events = code_mode_events(
@@ -377,6 +385,27 @@ class PersonalStoreWriteTest(unittest.TestCase):
         self.assertEqual(
             [(f["store"], len(f["turns"])) for f in out], [("projects-root", 4)]
         )
+
+    def test_projects_root_of_bare_layout_projects_fires(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("a", "b"):
+                (root / name / ".bare").mkdir(parents=True)
+            events = tool_use_pair(
+                "t0", "Write", {"file_path": str(root / "AGENTS.md")}, "ok"
+            )
+            self.assertEqual([f["store"] for f in a21(events)], ["projects-root"])
+
+    def test_a_directory_inside_a_repository_is_no_projects_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mono = Path(tmp) / "mono"
+            for name in ("x", "y"):
+                (mono / "pkgs" / name / ".git").mkdir(parents=True)
+            (mono / ".git").mkdir()
+            events = tool_use_pair(
+                "t0", "Write", {"file_path": str(mono / "pkgs" / "AGENTS.md")}, "ok"
+            )
+            self.assertEqual(a21(events), [])
 
     def test_projects_root_rules_file_fires(self):
         with tempfile.TemporaryDirectory() as tmp:

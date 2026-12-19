@@ -2722,7 +2722,7 @@ def signal_wait_loop_inefficiency(tool_uses) -> list[dict]:
 # but only /retro promote looked at that directory, and only when someone ran
 # it. A note written during the session therefore left no trace in the normal
 # run. ADR-017 widens the scope from the auto-memory dirs to every file that
-# loads for this user only: ~/.claude/CLAUDE.md, ~/.claude/rules/*.md,
+# loads for this user only: ~/.claude/CLAUDE.md, ~/.claude/rules/**/*.md,
 # ~/.claude/docs/*.md, ~/.codex/AGENTS.md and the AGENTS.md or CLAUDE.md of the
 # projects root. Write-class tools carry the path in their input; a Bash
 # redirect, tee, sed -i or python names it in the command; a Code Mode script
@@ -2900,7 +2900,8 @@ BASH_NOT_RUN_RE = re.compile(
     r"|The command was not started"
     r"|No such tool available"
     r"|command contains control characters"
-    r"|is missing or not a directory, so the command did not",
+    r"|is missing or not a directory, so the command did not"
+    r"|so the call was not run",
     re.IGNORECASE,
 )
 # A result that opens with the exit code ran, whatever its output quotes.
