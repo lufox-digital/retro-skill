@@ -63,9 +63,11 @@ class SignalCopies(unittest.TestCase):
         self.routed = ROW.findall(read(ROUTING))
 
     def test_both_tables_are_read(self):
-        for signal in ("A1", "A21", "B1", "B24", "C7", "D11", "E8"):
+        for signal in ("A1", "A21", "B1", "B24", "B25", "C7", "D11", "E8"):
             self.assertIn(signal, self.catalog)
         self.assertIn("B24", self.routed)
+        # B25: a decision the user stated in chat (ADR-019).
+        self.assertIn("B25", self.routed)
         for name, ids in (("catalog", self.catalog), ("routing", self.routed)):
             self.assertEqual(len(ids), len(set(ids)), f"duplicate row in {name}")
 
@@ -97,6 +99,22 @@ class SignalCopies(unittest.TestCase):
         for path in (COMMAND, SKILL / "SKILL.md", SKILL / "references" / "workflow.md"):
             with self.subTest(file=path.name):
                 self.assertEqual(sorted(wanted - named(path)), [])
+
+    def test_phase_2_carries_the_b25_bullet(self):
+        command = " ".join(read(COMMAND).split())
+        self.assertIn("**Decision stated in chat (B25):**", command)
+        # Promote mode drains the personal copy; B25 states no removal rule.
+        self.assertIn("B25 does not remove the personal copy", command)
+        # Promote reads only these two personal stores.
+        self.assertIn("in an auto-memory note or in `~/.claude/CLAUDE.md`", command)
+
+    def test_b25_claims_a_whole_finding_where_a_run_counts(self):
+        # One finding, one outcome: Read stays equal to Pre-pass.
+        for path in (COMMAND, SKILL / "references" / "workflow.md"):
+            with self.subTest(file=path.name):
+                flat = " ".join(read(path).split())
+                self.assertIn("B25 claims a whole A21 or B8 finding", flat)
+                self.assertIn("the finding counts once in its row", flat)
 
     def test_done_mode_knows_every_not_assessable_line(self):
         lines = set(NOT_ASSESSABLE.findall(read(COMMAND)))

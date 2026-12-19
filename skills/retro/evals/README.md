@@ -118,6 +118,12 @@ Two cases each cover skill over-specification (B23) and the brief gap (B24):
 [subagent-erred-despite-complete-brief](subagent-erred-despite-complete-brief.md).
 Score the substantive finding and evidence equally under any signal ID.
 
+One case covers the decision stated in chat (B25), with its control inside:
+[chat-decision-reaches-a-shared-record](chat-decision-reaches-a-shared-record.md)
+routes a repository decision, a repository convention, a team convention and
+a personal preference to four different places, and only the first three are
+findings.
+
 ### Raw session reconciliation
 
 The `session-reconciliation-*` cases contain **synthetic sessions with executable

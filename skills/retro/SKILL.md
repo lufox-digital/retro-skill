@@ -88,7 +88,8 @@ decisions. Process critique grants no new authority.
    for (B22), with the changed code's tests and one bounded probe run in a copy,
    offline, when that code is reachable (or skipped, with the reason); judge each
    loaded procedure against the work it governed (B23) and each subagent brief
-   against the subagent's transcript (B24); distinguish observations, hypotheses and decisions;
+   against the subagent's transcript (B24); find each decision the user stated in
+   chat that reached no shared record, or not the one its reach and kind name (B25); distinguish observations, hypotheses and decisions;
    filter false positives. A prior failure is not required for a learning.
 3. Before proposing another fix for a recurring problem, a prior measure or a
    changed configuration, consult the existing attempt history. Search scoped

@@ -185,6 +185,29 @@ Phase 10 counts the decisions per signal.
   of B13 for the subagent's search, and instead of B3 for a brief template that
   lacks a field. For a dispatched subagent whose transcript is missing, write one line:
   `B24 not assessable: <agent> — <missing transcript>`.
+- **Decision stated in chat (B25):** the user stated a decision in the
+  conversation, their own or one they relay, that binds work beyond this
+  session (a convention, a policy, a choice between options, "from now on",
+  "always", "never", "we keep X"), and the session recorded it nowhere shared,
+  only in a personal file, or in a shared record other than the one its reach
+  and kind name. Name who decided; a team or organisation scope needs a decider
+  who owns it, else the proposal goes to that owner. An A6, A21 or B8 candidate
+  that states such a decision is routed here and counts as `Duplicate` in its
+  own row. B8 keeps a separate candidate in its row for the instruction that
+  made the agent write there. Route it by reach and kind. For one repository, a
+  standing convention → its
+  `AGENTS.md` (`project-rule`); a choice between options, with what was ruled
+  out → the place the root `AGENTS.md` declares for decisions
+  (`PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_PLUGIN_ROOT}/skills/retro" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/check-decision-records.py --repo <repo>`): `yes` → a new record in that directory, `no`
+  → where the declaration says, missing or inconsistent → report E7 and name
+  the project owner. A team or organisation convention → the owning skill (`find-org-skills.py`)
+  or the team's record (wiki, ticket); `personal-rule` only for the user's own
+  working preference. A rule written on the session's PRs or tickets stays
+  B20. B25 does not remove the personal copy. `/retro promote` drains a copy
+  in an auto-memory note or in `~/.claude/CLAUDE.md` under its own rules; a
+  copy in another personal file stays, and the B25 line names that file. One
+  report line per item:
+  `B25: <decision> — decided by <who> — user turn <n> — <where it lives now>`.
 
 ### Reusable-learning findings (scan even when nothing went wrong)
 
@@ -205,7 +228,9 @@ Phase 1b is the one bounded exception.
   ticket sent back from QA. Ask which check would have caught it, and route the
   learning to that check. → `skill-update` (or a gate).
 - **Maintainer request (B20):** a human states how work is done in this
-  repository or team. → `project-rule` (the repo's `AGENTS.md`), or
+  repository or team, on the session's PRs, MRs or tickets as
+  `collect-review-findings.py` reads them; a statement in a chat turn is B25.
+  → `project-rule` (the repo's `AGENTS.md`), or
   `skill-update` for a cross-repository convention.
 - **Dug-out knowledge (B21):** a fact the session had to find out with effort, or
   that a person had to supply, and that a reader of the team's documentation
@@ -614,7 +639,13 @@ candidates were found, how many were read and how each read one was decided:
 ```
 
 `Read` is the sum of the five outcome columns. A proposal counts in the row of
-its first candidate; its candidates in other rows count as `Duplicate` of it.
+its first candidate, unless another signal's row claims that candidate (B25
+claims an A6, A21 or B8 candidate that states a B25 decision, see Phase 2); its candidates in
+other rows count as `Duplicate` of it. A B8 proposal for the instruction behind
+such a write is its own candidate in the B8 row. B25 claims a whole A21 or
+B8 finding that records a B25 decision: the finding counts once in its row,
+as `Duplicate`, and that disposition line names each other item the finding
+recorded with its outcome.
 A row whose `Read` is smaller than its `Pre-pass` gets one line naming the
 unread candidates and why they were not read: a stated coverage limit, never a
 silent sample. A finding that a later phase added without a pre-pass candidate

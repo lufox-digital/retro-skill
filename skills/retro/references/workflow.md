@@ -38,8 +38,10 @@ learnings (hard-won techniques, proactive improvements, code-review lessons;
 Schicht B, B16–B21). A session that went smoothly is not exempt — it still owes
 its learnings, and a chain of fixes that stayed green can still hold a missed
 situational check (B22), a procedure too heavy for the work (B23) or a brief
-that lacked what the caller knew (B24). The fast exit below is the one bounded
-exception.
+that lacked what the caller knew (B24), and a decision the user stated in chat
+can still have reached no shared record, or not the one its reach and kind
+name (B25). The fast exit below is the one
+bounded exception.
 
 ```
 Input: entire current session transcript
@@ -600,8 +602,14 @@ instead of deciding each one (ADR-014).
   reported or a later phase added, and one row `Review` for the Phase 1b
   findings, with the columns Signal, Pre-pass, Read, Proposal, Duplicate, No
   action, Not a defect and Rejected before. `Read` is the sum of the five
-  outcome columns. A proposal counts in the row of its first candidate; its
-  candidates in other rows count as `Duplicate` of it. A row whose `Read` is
+  outcome columns. A proposal counts in the row of its first candidate, unless
+  another signal's row claims that candidate (B25 claims an A6, A21 or B8
+  candidate that states a B25 decision, see Phase 2); its candidates in other rows count as
+  `Duplicate` of it. A B8 proposal for the instruction behind such a write is
+  its own candidate in the B8 row. B25 claims a whole A21 or B8 finding that
+  records a B25 decision: the finding counts once in its row, as `Duplicate`,
+  and that disposition line names each other item the finding recorded with
+  its outcome. A row whose `Read` is
   smaller than its `Pre-pass` gets one line naming the unread candidates and
   the reason, so a sample shows as one. Findings that a later phase added
   without a pre-pass candidate are counted in their signal's row with

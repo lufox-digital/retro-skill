@@ -64,6 +64,12 @@ projects (the failure this skill exists to surface). Global rules go in
 cwd-scoped location upward into the correct destination — see
 `references/promote-mode.md`.
 
+A decision the user states in chat that binds others — a convention for one
+repository, a team or organisation policy — is no personal preference, even
+though the user stated it: it is B25 and goes where its reach says
+(`classification-heuristic.md`). `personal-rule` keeps the user's own working
+preference.
+
 ### 2. `project-rule` — add or remove a rule in `<project>/AGENTS.md`
 
 A project-specific convention belongs in that repo's `AGENTS.md` (committed,
@@ -80,6 +86,8 @@ why — is a `project-rule` too. Its place is the one the root `AGENTS.md`
   `**ADRs:** no — <where decisions are recorded instead>`. An instruction
   such as “read the relevant ADRs in `docs/adr/`” also declares the directory.
   “Review ADRs in `Documentation/Developer/Adr/`” has the same effect.
+  A choice between options the user states in chat (B25) goes to the same
+  place; a standing convention stated there is a rule in this `AGENTS.md`.
 
 For TYPO3, the reader lists numbered reStructuredText ADRs in the declared
 directory. Without a declaration it checks `Documentation/Adr/` and
