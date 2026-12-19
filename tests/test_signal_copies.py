@@ -108,14 +108,13 @@ class SignalCopies(unittest.TestCase):
         # Promote reads only these two personal stores.
         self.assertIn("in an auto-memory note or in `~/.claude/CLAUDE.md`", command)
 
-    def test_b25_claims_turns_where_a_run_counts(self):
+    def test_b25_claims_a_whole_finding_where_a_run_counts(self):
+        # One finding, one outcome: Read stays equal to Pre-pass.
         for path in (COMMAND, SKILL / "references" / "workflow.md"):
             with self.subTest(file=path.name):
                 flat = " ".join(read(path).split())
-                self.assertIn("B25 claims turns, not whole findings", flat)
-                # The row then counts turns, so Read can match Pre-pass.
-                self.assertIn("Such a row counts turns", flat)
-                self.assertIn("`1 finding / 4 turns`", flat)
+                self.assertIn("B25 claims a whole A21 or B8 finding", flat)
+                self.assertIn("the finding counts once in its row", flat)
 
     def test_done_mode_knows_every_not_assessable_line(self):
         lines = set(NOT_ASSESSABLE.findall(read(COMMAND)))

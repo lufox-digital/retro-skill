@@ -642,11 +642,10 @@ candidates were found, how many were read and how each read one was decided:
 its first candidate, unless another signal's row claims that candidate (B25
 claims an A6, A21 or B8 candidate that states a B25 decision, see Phase 2); its candidates in
 other rows count as `Duplicate` of it. A B8 proposal for the instruction behind
-such a write is its own candidate in the B8 row. B25 claims turns, not
-whole findings: when one A21 or B8 finding holds several turns, B25 claims
-those that state a decision, and the finding's row keeps a disposition line
-for each other turn. Such a row counts turns: its `Pre-pass` reads
-`1 finding / 4 turns`, and `Read` is the number of turns decided.
+such a write is its own candidate in the B8 row. B25 claims a whole A21 or
+B8 finding that records a B25 decision: the finding counts once in its row,
+as `Duplicate`, and that disposition line names each other item the finding
+recorded with its outcome.
 A row whose `Read` is smaller than its `Pre-pass` gets one line naming the
 unread candidates and why they were not read: a stated coverage limit, never a
 silent sample. A finding that a later phase added without a pre-pass candidate
