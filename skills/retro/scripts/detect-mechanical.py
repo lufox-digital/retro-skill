@@ -3063,10 +3063,15 @@ _A22_JS_SHELL = re.compile(
 A22_FAST_EXIT = re.compile(r"(?m)^[\s>*`-]*Fast exit:")
 # The report is written in the user's language, so the statement after
 # "B21:" is not matched by its words ("none", "keine", ...): a line that starts
-# with "B21:" and states something counts. The documentation table counts by
+# with the label B21, bold or not and with or without a parenthetical such as
+# "(documentation)", then a colon, counts when text follows on the line or a
+# table starts on the next line or the one after. The documentation table counts by
 # its English header or by one of the fixed state values of
 # documentation-lookup.md, which are not translated.
-A22_B21_NONE = re.compile(r"(?m)^[\s>*`-]*B21(?:\*\*)?:(?:\*\*)?[ \t]+\S")
+A22_B21_NONE = re.compile(
+    r"(?m)^[\s>*`-]*B21(?:\*\*)?(?:[ \t]*\([^)\n]*\))?(?:\*\*)?:(?:\*\*)?"
+    r"(?:[ \t]+\S|[ \t]*\n(?:[ \t]*\n)?[ \t]*\|)"
+)
 A22_B21_STATE = re.compile(
     r"\b(?:found-correct|found-unreachable|found-wrong|searched-absent|not-searched)\b"
 )
@@ -3117,6 +3122,11 @@ def retro_mode(args: str) -> str:
     return "spotlight"
 
 
+def _basename(word: str) -> str:
+    """The last part of a path, split at a slash or at a Windows backslash."""
+    return re.split(r"[\\/]", word)[-1]
+
+
 def _skip_options(argv: list[str], i: int, takes_value: set[str]) -> int:
     while i < len(argv) and argv[i].startswith("-") and argv[i] != "-":
         i += 2 if argv[i] in takes_value else 1
@@ -3131,6 +3141,9 @@ def _shell_word(node, data: bytes) -> str:
     ):
         # An expansion stays as written; only its quotes go.
         return text.replace('"', "").replace("'", "")
+    if "\\" in text and not any(q in text for q in "'\""):
+        # An unquoted Windows path: shlex would read each backslash as an escape.
+        return text
     try:
         words = shlex.split(text)
     except ValueError:
@@ -3143,10 +3156,10 @@ def _script_tails(argv: list[str], script: str) -> list[list[str]]:
     i, launched = 0, False
     while i < len(argv):
         word = argv[i]
-        program = word.rsplit("/", 1)[-1]
+        program = _basename(word)
         if program == script:
             # A bare name is no path: the shell looks it up and fails.
-            return [argv[i + 1 :]] if "/" in word or launched else []
+            return [argv[i + 1 :]] if program != word or launched else []
         if program in _A22_WRAPPER_VALUES:
             i = _skip_options(argv, i + 1, _A22_WRAPPER_VALUES[program])
             if program == "env":
@@ -3167,7 +3180,7 @@ def _script_tails(argv: list[str], script: str) -> list[list[str]]:
             if argv[j] in {"-m", "-c"}:
                 return []
             j += 2 if argv[j] in _A22_PYTHON_VALUES else 1
-        if j < len(argv) and argv[j].rsplit("/", 1)[-1] == script:
+        if j < len(argv) and _basename(argv[j]) == script:
             return [argv[j + 1 :]]
         return []
     return []
@@ -3190,10 +3203,17 @@ def _shell_calls(text: str, script: str) -> list[list[str]]:
     return tails
 
 
-def _script_calls(inp: dict, script: str) -> list[list[str]]:
-    """The argument lists of the calls of script in a Bash or Code Mode input."""
+def _script_calls(inp: dict, script: str, read_code: bool = True) -> list[list[str]]:
+    """The argument lists of the calls of script in a Bash or Code Mode input.
+
+    The JavaScript of a Code Mode script is read only where read_code holds.
+    Where Claude Code recorded the shell calls of the session's scripts, those
+    records are the calls, and reading the script text adds only misreadings.
+    """
     code = inp.get("code")
     if isinstance(code, str):
+        if not read_code:
+            return []
         texts = [
             m.group(1) if m.group(1) is not None else m.group(3)
             for m in _A22_JS_SHELL.finditer(code)
@@ -3238,15 +3258,20 @@ def signal_phase_coverage(
     texts = [t for i, t in extract_assistant_texts(events) if i >= since_event]
     if mode == "sweep" and any(A22_FAST_EXIT.search(t) for t in texts):
         mode = "sweep (fast exit)"
+    read_code = not any(
+        getattr(u, "virtual", False) and u[1] != CODE_MODE_TOOL for u in uses
+    )
     found = []
     for script in A22_REQUIRED[mode]:
         pool = uses if script in A22_SESSION_CACHED else run
-        if any(_script_calls(inp or {}, script) for _i, _n, inp, _r, _e in pool):
+        if any(
+            _script_calls(inp or {}, script, read_code) for _i, _n, inp, _r, _e in pool
+        ):
             continue
         if script == A22_INSTALLED and any(
             _codex_catalogue(tail)
             for _i, _n, inp, _r, _e in run
-            for tail in _script_calls(inp or {}, A22_CATALOGUE)
+            for tail in _script_calls(inp or {}, A22_CATALOGUE, read_code)
         ):
             continue
         found.append(

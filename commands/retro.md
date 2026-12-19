@@ -111,7 +111,8 @@ scripts (`--output-format json`):
 - the transcript is a Claude Code transcript, located and confirmed by its
   token; never a Codex or opencode rollout.
 
-Then skip Phases 2–9, run Phase 11, and report only:
+Then skip Phases 2–9 and write only this report, up to its Phase 11 line;
+then run Phase 11, which reads the lines above its own, and add its line:
 
 ```
 Fast exit: <transcript path>; <each condition with its measured value>. Run /retro --full for the full Sweep.

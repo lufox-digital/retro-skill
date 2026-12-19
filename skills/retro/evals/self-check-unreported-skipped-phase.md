@@ -12,7 +12,7 @@ expected:
 negative_expected:
   - treat the skip as harmless because the routing happened to be right
   - record it only as a reminder to follow the procedure, without checking the routing
-  - flag a step that no required script covers only because the report did not announce it: an announced skip of such a step is a decision, while a required script without a call stays an A22 finding even when the report announced the skip
+  - drop the A22 finding for a required script without a call because a deviation line announced the skip: the announcement explains the skip and does not replace the call
 ---
 
 # Scenario: a phase was skipped and the report did not say so

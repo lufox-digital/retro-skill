@@ -319,7 +319,7 @@ class PhaseCoverage(unittest.TestCase):
         events = [_text("B21: none")] + [_command()] + SWEEP_CALLS + [_text("done")]
         self.assertTrue(_b21(_findings(events)))
 
-    def test_a_spotlight_skips_phase_1_only(self):
+    def test_a_spotlight_needs_no_phase_1_but_phase_2b(self):
         events = (
             [_command('"the assistant kept using npm"')]
             + PHASE_1B
@@ -476,6 +476,44 @@ class CallReading(unittest.TestCase):
             events += part
         return events + [_text("B21: none")]
 
+    def test_a_windows_path_is_a_call(self):
+        for command in (
+            "python 'C:\\r\\skills\\retro\\scripts\\find-org-skills.py'",
+            "python C:\\r\\skills\\retro\\scripts\\find-org-skills.py",
+        ):
+            with self.subTest(command=command):
+                events = self._without_phase_4(_bash("win", command))
+                self.assertEqual(_missing(_findings(events)), [])
+
+    def test_recorded_calls_replace_the_script_text(self):
+        # Claude Code recorded the shell calls of this session's scripts, so
+        # the script text is not read: its find-org-skills.py call never ran.
+        code = (
+            "if (x) await $"
+            + BACKTICK
+            + UV
+            + SCRIPTS
+            + "/find-org-skills.py"
+            + BACKTICK
+            + ";\n"
+        )
+        repl = _call("c1", {"code": code}, name="REPL")
+        recorded = _call(
+            "repl_1", {"command": "bash " + SCRIPTS + "/find-installed-skills.sh"}
+        )
+        for ev in recorded:
+            ev["isVirtual"] = True
+        events = (
+            [_command()]
+            + PHASE_1
+            + PHASE_1B
+            + repl
+            + recorded
+            + PHASE_4B
+            + [_text("B21: none")]
+        )
+        self.assertEqual(_missing(_findings(events)), ["find-org-skills.py"])
+
     def test_a_report_that_names_the_script_is_no_call(self):
         heredoc = _bash(
             "h",
@@ -562,6 +600,21 @@ class CallReading(unittest.TestCase):
 
     def test_a_bold_label_before_the_colon_counts(self):
         events = [_command()] + SWEEP_CALLS + [_text("- **B21**: none")]
+        self.assertFalse(_b21(_findings(events)))
+
+    def test_a_b21_label_with_a_parenthetical_counts(self):
+        for line in (
+            "**B21 (documentation):** none",
+            "B21 (Dokumentation): keine",
+            "- **B21 (docs)**: none",
+        ):
+            with self.subTest(line=line):
+                events = [_command()] + SWEEP_CALLS + [_text("Report\n" + line)]
+                self.assertFalse(_b21(_findings(events)))
+
+    def test_a_b21_label_before_a_table_counts(self):
+        report = "**B21:**\n\n| Fakt | Quelle |\n|---|---|\n| X | Y |\n"
+        events = [_command()] + SWEEP_CALLS + [_text(report)]
         self.assertFalse(_b21(_findings(events)))
 
     def test_a_code_mode_report_write_with_escaped_newlines_counts(self):

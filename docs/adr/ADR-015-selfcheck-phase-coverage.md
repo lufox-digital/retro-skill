@@ -38,8 +38,11 @@ Phase 11 selects it with `--signals A1,A2,A22`.
 - A call is a command in the shell syntax tree (tree-sitter-bash) whose
   program is the script's path, or an interpreter (`uv run`, `python`,
   `bash`, `sh`, or one a variable names) whose first operand is the script;
-  `env`, `timeout` and similar wrappers are stepped over. It counts in a Bash
-  command and in a `$` template literal of a Code Mode (REPL) script. An
+  `env`, `timeout` and similar wrappers are stepped over; a path is split at
+  `/` and at a Windows `\`. It counts in a Bash command, and in a `$` template
+  literal of a Code Mode (REPL) script only in a session where Claude Code
+  recorded no shell call of a script: where it did, those records are the
+  calls. An
   argument, a string or a heredoc body is no command, so a `grep`, a `cat`, an
   interpreter run with `-m` or `-c` and a report line that names the script
   are no call, and the self-check's own `--since-command` pre-pass is not
@@ -49,8 +52,9 @@ Phase 11 selects it with `--signals A1,A2,A22`.
   come from before the run.
 - `b21_statement_missing` is reported when no assistant text of the run, no
   report file written under `~/.claude/retro/reports/` and no shell command
-  writing there holds a line that starts with `B21:` and states something
-  (list, quote or bold forms; the words after it follow the user's language,
+  writing there holds a line that starts with the label `B21`, bold or not and
+  with or without a parenthetical such as `(documentation)`, then a colon and
+  a statement on that line or a table on the next (list and quote forms too; the words after it follow the user's language,
   so `B21: keine` counts like `B21: none`), the table header
   `| Fact | Starting point |`, or one of the untranslated state values of
   `documentation-lookup.md` (`found-correct`, `searched-absent`, ...).

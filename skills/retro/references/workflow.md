@@ -71,8 +71,9 @@ the calls this run made to locate and confirm the transcript, and a retro
 started by a natural-language trigger adds its user message and Skill call.
 The report is then the line `Fast exit: <transcript path>; <each condition
 with its measured value>`, one deviation line for the skipped Phases 2–9,
-`B21: none (fast exit)`, and the Phase 11 line; Phase 11 still runs. Such a
-report is a reasoned no-op for Done gate 3. When a condition fails, one line
+`B21: none (fast exit)`, and the Phase 11 line. Phase 11 still runs, after the
+lines before its own are written: A22 reads the `Fast exit:` line and the B21
+line from the report. Such a report is a reasoned no-op for Done gate 3. When a condition fails, one line
 names it (`No fast exit: <condition> — <measured value>`) and the Sweep
 continues. The fast exit skips the B16–B21 learning scan only because a
 session this short rarely holds one; a convention the user stated in one
