@@ -85,10 +85,10 @@ from pathlib import Path
 from typing import Any
 
 
-def _load_masking():
-    """mask-secrets.py, loaded by path: its name is hyphenated like ours."""
-    path = Path(__file__).resolve().parent / "mask-secrets.py"
-    spec = importlib.util.spec_from_file_location("mask_secrets", path)
+def _load_sibling(filename: str):
+    """A sibling script, loaded by path: its name is hyphenated like ours."""
+    path = Path(__file__).resolve().parent / filename
+    spec = importlib.util.spec_from_file_location(path.stem.replace("-", "_"), path)
     if spec is None or spec.loader is None:
         raise ImportError(f"cannot load {path}")
     module = importlib.util.module_from_spec(spec)
@@ -96,7 +96,8 @@ def _load_masking():
     return module
 
 
-_masking = _load_masking()
+_masking = _load_sibling("mask-secrets.py")
+_projects_root = _load_sibling("projects-root.py")
 
 CLAUDE_DIR_NAME = ".claude"
 CLAUDE_MD = "CLAUDE.md"
@@ -523,30 +524,9 @@ PERSONAL_STORE_LOCATIONS = {
 
 
 def _is_projects_root(path: Path) -> bool:
-    """A directory outside any git repository that holds two or more of them.
-
-    The same test as `_is_projects_root` in detect-mechanical.py (A21);
-    tests/test_scan_memory_inventory.py checks that both agree."""
-    try:
-        if not path.is_dir():
-            return False
-        if any(
-            (p / marker).exists()
-            for p in (path, *path.parents)
-            for marker in (".git", ".bare")
-        ):
-            return False
-        repos = 0
-        for child in path.iterdir():
-            if child.is_dir() and any(
-                (child / marker).exists() for marker in (".git", ".bare")
-            ):
-                repos += 1
-                if repos >= 2:
-                    return True
-    except OSError:
-        return False
-    return False
+    """A directory outside any git repository that holds two or more of them,
+    by the test that detect-mechanical.py's A21 uses too (projects-root.py)."""
+    return _projects_root.is_projects_root(path)
 
 
 def _owned_by_user(path: Path) -> bool:
