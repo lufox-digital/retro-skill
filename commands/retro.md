@@ -237,9 +237,8 @@ Keep the `find-org-skills.py` output: Phase 4 reads the same catalogue and
 does not need a second call in this run.
 
 Given what this session did, name the skills that should have triggered and
-were never invoked. The entry's `installed` field and the settings
-`enabledPlugins` (per plugin) and `skillOverrides` (per skill) decide the
-outcome:
+were never invoked. The entry's `installed` field and the session's own
+list of skills offered to the model decide the outcome:
 
 - **Installed, never invoked.** A miss whose cause is weak or missing trigger
   words in the description is a `skill-update` to that description.
@@ -248,15 +247,18 @@ outcome:
   `plugin` and `marketplace` (Claude Code:
   `claude plugin install <plugin>@<marketplace>`). Installing changes the
   user's configuration: the user decides, retro does not materialize it.
-- **Installed, but turned off.** `installed` reads neither setting. Of the
-  settings files that name the plugin `<plugin>@<marketplace>` in
-  `enabledPlugins`, or the skill in `skillOverrides`, the one with the
-  highest precedence decides: the project's `.claude/settings.local.json`,
-  then its `.claude/settings.json`, then `~/.claude/settings.json`. When that
-  file sets the plugin to `false`, or the skill to `"off"` or
-  `"user-invocable-only"`, the model could not invoke it; with `"name-only"`
-  the model saw no description. In each case the description is not the cause:
-  recommend removing the setting, and the user decides, as for an install.
+- **Installed, but not offered to the model.** `installed` says the plugin
+  is on disk, not that the session could use the skill. Read the list of
+  skills the session offered the model (in Claude Code, the system reminder
+  that lists the available skills). An installed skill missing from it could
+  not trigger, so its description is not the cause. `claude plugin list`
+  shows a disabled plugin, also one that no settings file names: recommend
+  `claude plugin enable <plugin>@<marketplace>`. A `skillOverrides` entry
+  (`"off"`, `"user-invocable-only"`) hides one skill: recommend removing
+  it. With `"name-only"` the skill is listed without its description: the
+  same recommendation. A skill whose own frontmatter sets
+  `disable-model-invocation: true` is user-only by design: no action. The
+  user decides, as for an install.
 
 An entry with `description_source: "catalogue"`, installed or not, carries a
 listing summary that can under-describe what the skill routes; read the skill

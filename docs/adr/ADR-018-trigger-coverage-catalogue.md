@@ -26,7 +26,7 @@ read `~/.claude/skills/` or a project's `.claude/skills/`, which only
    skill, installed or not, and `find-installed-skills.sh --project <repo>` for
    installed skills outside any marketplace, the project's own included.
 2. A miss has one of three outcomes, read from the entry's `installed` field
-   and the `enabledPlugins` and `skillOverrides` settings.
+   and the list of skills the session offered the model.
    An installed skill whose description lacks the trigger words stays a
    `skill-update` to that description. A skill that should have triggered
    but is not installed is "should have triggered, not installed": the
@@ -34,11 +34,12 @@ read `~/.claude/skills/` or a project's `.claude/skills/`, which only
    already routes a missing skill that exists in the catalogue. It is not a
    description change, and it is not one of the seven destinations: installing
    changes the user's configuration, so the user decides and retro does not
-   materialize it. An installed skill whose plugin a settings file disables,
-   or whose `skillOverrides` entry hides it from the model (`"off"`,
-   `"user-invocable-only"`) or drops its description (`"name-only"`), was
-   not missed for its description: the recommendation is to remove that
-   setting, on the same terms.
+   materialize it. An installed skill missing from the session's list of skills
+   offered to the model (a disabled plugin, also one no settings file names,
+   or a `skillOverrides` entry) was not missed for its description: the
+   recommendation is to enable the plugin (`claude plugin enable`) or remove
+   the entry, on the same terms. The list is the observation; reading the
+   settings files instead missed the plugin that no file names.
 3. An entry with `description_source: "catalogue"`, installed or not,
    carries catalogue text that can under-describe what the skill routes. A
    no-match against it is not conclusive until the skill at `repo_url` was

@@ -74,15 +74,14 @@ class TriggerCoverageReadsTheCatalogue(unittest.TestCase):
         # Without --project the scan reads no project .claude/skills.
         self.assertIn("find-installed-skills.sh --project", self.section)
 
-    def test_a_disabled_plugin_is_its_own_outcome(self):
-        # `installed` does not read enabledPlugins; a disabled plugin's skill
-        # could not load, so its description is not the cause.
-        self.assertIn("enabledPlugins", self.section)
-        # A single skill set to "off" in skillOverrides could not load either.
+    def test_a_skill_not_offered_to_the_model_is_its_own_outcome(self):
+        # `installed` says the plugin is on disk; the session's skill list says
+        # whether the model could use it. A plugin that no settings file names
+        # is disabled too, so the settings files do not decide.
+        self.assertIn("offered the model", self.section)
+        self.assertIn("claude plugin enable <plugin>@<marketplace>", self.section)
         self.assertIn("skillOverrides", self.section)
-        for value in ('"off"', '"user-invocable-only"', '"name-only"'):
-            self.assertIn(value, self.section)
-        self.assertRegex(self.section, r"recommend removing the setting")
+        self.assertIn("disable-model-invocation", self.section)
 
     def test_not_installed_is_its_own_outcome(self):
         self.assertIn("should have triggered, not installed", self.section.lower())
@@ -135,6 +134,16 @@ class TriggerCoverageReadsTheCatalogue(unittest.TestCase):
         self.assertIn("find-org-skills.py", catalog)
         self.assertIn("not installed", catalog)
         self.assertIn("recommend installing it", b15_row(ROUTING))
+        for row in (catalog, b15_row(ROUTING)):
+            self.assertIn("recommend turning it on", row)
+            self.assertIn("offered to the model", row)
+
+    def test_phase_4_reuses_the_phase_2b_catalogue(self):
+        match = re.search(r"(?ms)^## Phase 4:.*?(?=^## )", read(COMMAND))
+        if match is None:
+            self.fail("commands/retro.md has no Phase 4 section")
+        phase4 = " ".join(match.group(0).split())
+        self.assertIn("When Phase 2b of this run already called", phase4)
 
 
 if __name__ == "__main__":
