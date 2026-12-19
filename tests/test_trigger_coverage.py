@@ -80,7 +80,9 @@ class TriggerCoverageReadsTheCatalogue(unittest.TestCase):
         self.assertIn("enabledPlugins", self.section)
         # A single skill set to "off" in skillOverrides could not load either.
         self.assertIn("skillOverrides", self.section)
-        self.assertRegex(self.section, r"recommend turning it back on")
+        for value in ('"off"', '"user-invocable-only"', '"name-only"'):
+            self.assertIn(value, self.section)
+        self.assertRegex(self.section, r"recommend removing the setting")
 
     def test_not_installed_is_its_own_outcome(self):
         self.assertIn("should have triggered, not installed", self.section.lower())

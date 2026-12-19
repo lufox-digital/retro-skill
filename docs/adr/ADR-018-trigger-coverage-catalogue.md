@@ -35,8 +35,10 @@ read `~/.claude/skills/` or a project's `.claude/skills/`, which only
    description change, and it is not one of the seven destinations: installing
    changes the user's configuration, so the user decides and retro does not
    materialize it. An installed skill whose plugin a settings file disables,
-   or that `skillOverrides` turns off, could not load either: the
-   recommendation is to turn it back on, on the same terms.
+   or whose `skillOverrides` entry hides it from the model (`"off"`,
+   `"user-invocable-only"`) or drops its description (`"name-only"`), was
+   not missed for its description: the recommendation is to remove that
+   setting, on the same terms.
 3. An entry with `description_source: "catalogue"`, installed or not,
    carries catalogue text that can under-describe what the skill routes. A
    no-match against it is not conclusive until the skill at `repo_url` was

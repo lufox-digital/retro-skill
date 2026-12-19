@@ -253,9 +253,10 @@ outcome:
   `enabledPlugins`, or the skill in `skillOverrides`, the one with the
   highest precedence decides: the project's `.claude/settings.local.json`,
   then its `.claude/settings.json`, then `~/.claude/settings.json`. When that
-  file sets the plugin to `false` or the skill to `"off"`, the skill could
-  not load either: recommend turning it back on, and the user decides, as for
-  an install.
+  file sets the plugin to `false`, or the skill to `"off"` or
+  `"user-invocable-only"`, the model could not invoke it; with `"name-only"`
+  the model saw no description. In each case the description is not the cause:
+  recommend removing the setting, and the user decides, as for an install.
 
 An entry with `description_source: "catalogue"`, installed or not, carries a
 listing summary that can under-describe what the skill routes; read the skill
