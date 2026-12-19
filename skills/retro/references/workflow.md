@@ -626,6 +626,10 @@ what each one does:
   per proposal.
 - The answer is the Phase-8 mandate for those proposals. `complete` includes
   the merge in repositories the team owns; do not ask again per PR.
+- A recommendation to install or turn on a skill (Phase 2b, B7) changes the
+  user's configuration, so no word carries it out: the report names the exact
+  command (`claude plugin install` or `enable`, or the `skillOverrides` key and
+  the settings file that holds it) for the user to run.
 - A proposal that does not become a PR (a personal rule, a memory, a ticket)
   follows its own destination. Under `complete` it is written and read back.
   Under `propose` the report shows the exact text and target, unwritten. Under

@@ -137,6 +137,7 @@ class TriggerCoverageReadsTheCatalogue(unittest.TestCase):
         for row in (catalog, b15_row(ROUTING)):
             self.assertIn("recommend turning it on", row)
             self.assertIn("offered to the model", row)
+            self.assertIn("disable-model-invocation", row)
 
     def test_phase_4_reuses_the_phase_2b_catalogue(self):
         match = re.search(r"(?ms)^## Phase 4:.*?(?=^## )", read(COMMAND))
@@ -144,6 +145,16 @@ class TriggerCoverageReadsTheCatalogue(unittest.TestCase):
             self.fail("commands/retro.md has no Phase 4 section")
         phase4 = " ".join(match.group(0).split())
         self.assertIn("When Phase 2b of this run already called", phase4)
+        self.assertIn("Modes that skip Phase 2b", phase4)
+        flat_workflow = " ".join(read(SKILL / "references" / "workflow.md").split())
+        self.assertIn("call of Phase 2b in the same run is that call", flat_workflow)
+        self.assertIn(
+            "the Phase 2b call of the same run counts", read(SKILL / "SKILL.md")
+        )
+
+    def test_no_closing_word_installs_a_skill(self):
+        flat_workflow = " ".join(read(SKILL / "references" / "workflow.md").split())
+        self.assertIn("so no word carries it out", flat_workflow)
 
 
 if __name__ == "__main__":
