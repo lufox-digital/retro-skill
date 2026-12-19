@@ -300,7 +300,8 @@ diff and check:
   script before the push. It does so by itself only for an origin the user
   owns (the `owned` rule of `find-org-skills.py`: the owner is their `gh` or
   `glab` account or one of their organisations; an SSH host other than
-  `github.com` counts as an alias and is never owned),
+  `github.com` may be an alias and is never trusted for hooks, whatever
+  `owned` says, by the `known_host` check of `materialize-pr.sh`),
   because the hooks run code the target's config names; for another target
   set `MATERIALIZE_PR_HOOKS=1` once you trust that repository; the script
   says when it skipped the hooks. On the

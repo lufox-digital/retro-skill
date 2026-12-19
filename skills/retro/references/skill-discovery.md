@@ -128,6 +128,9 @@ diagnosis.
 Match the friction topic against the **full catalogue** `description` fields
 (installed + available), not just installed skills:
 
+- **Any match** → read `owned` first: `true` allows a `skill-update`, `false`
+  routes to an upstream PR or an owned skill, `null` asks the user whether
+  they maintain the repository (`classification-heuristic.md`)
 - **1 match, installed** → inspect that owner's loaded/current states before
   deciding whether a `skill-update` is needed (use its `repo_url`)
 - **1 match, available but not installed** → inspect its source; surface that

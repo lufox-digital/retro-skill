@@ -28,8 +28,9 @@
 #       target repository's pre-commit hooks on those files - by itself
 #       only for an origin the runner owns (find-org-skills.py --owned-url:
 #       the owner is the runner's gh/glab account or one of their
-#       organisations; an SSH host other than github.com counts as an
-#       alias and is never owned), elsewhere with MATERIALIZE_PR_HOOKS=1
+#       organisations; an SSH host other than github.com may be an alias
+#       and is never trusted for hooks, whatever owned says), elsewhere
+#       with MATERIALIZE_PR_HOOKS=1
 #       (MATERIALIZE_PR_HOOKS=0 turns it off) - (pre-commit, or
 #       `uv tool run pre-commit` when it is not installed) and keeps what
 #       the fixer hooks changed; a hook that still fails does not stop the

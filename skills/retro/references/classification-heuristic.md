@@ -285,7 +285,9 @@ someone else) means the skill is not theirs to patch: settle this before
 proposing a `skill-update`, and either propose an upstream PR — an outward-facing artefact in a foreign
 project, see `destination-taxonomy.md` — or route to an owned skill that can
 carry the lesson. `null` means the identity could not be read (no `gh` or
-`glab`, no network, `--offline`): ask the user whether they maintain the
+`glab`, a failed call, no network, `--offline`, a GitLab host for which `glab`
+stores no token of its own) or that `repo_url` names no owner (empty, a local
+path, a GitHub URL with more than owner and name): ask the user whether they maintain the
 repository before treating the skill as editable. Before proposing a skill
 *feature*, grep that skill's **source repo** — its `scripts/` and
 `references/` — for the capability you believe is missing; the plugin cache

@@ -368,14 +368,20 @@ PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${C
 
 Returns every skill in every configured marketplace — installed or not —
 `{name, plugin, skill, description, description_source, catalogue_description,
-repo_url, marketplace, category, installed}` (offline, generic). For installed plugins
+repo_url, marketplace, category, installed, owned}` (generic; its only network
+calls read the runner's identity for `owned`, and `--offline` skips them). For installed plugins
 `description` is the routing text from the skill's own `SKILL.md`, one entry
 per skill; for plugins that are not installed it is the catalogue summary
 (`description_source: "catalogue"`), which can under-describe what the skill
 routes. Match the friction topic against the `description` fields:
 
-- match → `skill-update` against the owning skill's `repo_url` (even if not
-  installed locally — note it's available-not-installed so it can be installed)
+- match with `owned: true` → `skill-update` against the owning skill's
+  `repo_url` (even if not installed locally — note it's available-not-installed
+  so it can be installed)
+- match with `owned: false` → the skill is not the runner's to patch: an
+  upstream PR (an outward-facing artefact, `destination-taxonomy.md`) or an
+  owned skill that can carry the lesson
+- match with `owned: null` → ask the user whether they maintain the repository
 - multiple matches → ask the user
 - no catalogue match → `new-skill`
 

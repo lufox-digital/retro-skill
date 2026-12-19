@@ -578,8 +578,8 @@ class OwnershipTest(unittest.TestCase):
         def run(argv, **kwargs):
             calls.append((argv, kwargs.get("env", {}).get("GITLAB_HOST")))
             answers = {
-                ("gh", "api", "user"): '{"login": "Me"}',
-                ("gh", "api", "user/orgs", "--paginate"): (
+                ("gh", "api", "--hostname", "github.com", "user"): '{"login": "Me"}',
+                ("gh", "api", "--hostname", "github.com", "user/orgs", "--paginate"): (
                     '[{"login": "Org1"}][{"login": "Org2"}]'
                 ),
                 ("glab", "config", "get", "token", "--host", "git.example"): "tok\n",

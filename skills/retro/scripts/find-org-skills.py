@@ -492,8 +492,12 @@ def runner_identities(
         if host == GITHUB_HOST:
             cli, env = "gh", dict(os.environ)
             calls = (
-                (["api", "user"], "login"),
-                (["api", "user/orgs", "--paginate"], "login"),
+                # --hostname: GH_HOST must not answer for github.com.
+                (["api", "--hostname", "github.com", "user"], "login"),
+                (
+                    ["api", "--hostname", "github.com", "user/orgs", "--paginate"],
+                    "login",
+                ),
             )
         else:
             # The host comes from a catalogue's repo_url, which a third party

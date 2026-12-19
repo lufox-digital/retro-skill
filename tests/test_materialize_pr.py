@@ -47,7 +47,12 @@ FAKE_GH = """\
 #!/bin/sh
 if [ "$1" = api ]; then
     [ -z "$FAKE_GH_FAIL" ] || exit 1
-    case "$2" in
+    shift
+    if [ "$1" = --hostname ]; then
+        [ "$2" = github.com ] || exit 1
+        shift 2
+    fi
+    case "$1" in
         user) printf '{"login": "%s"}\\n' "${FAKE_GH_LOGIN:-tester}" ;;
         user/orgs) printf '%s\\n' "${FAKE_GH_ORGS:-[]}" ;;
         *) exit 1 ;;
@@ -62,6 +67,18 @@ echo "https://github.com/example/demo/pull/1"
 FAKE_GLAB = """\
 #!/bin/sh
 exit 1
+"""
+
+# glab with its own token for git.example, where the runner is acme.
+FAKE_GLAB_ACME = """\
+#!/bin/sh
+case "$*" in
+    "config get token --host git.example") echo tok ;;
+    "config get token") ;;
+    "api user") echo '{"username": "acme"}' ;;
+    "api groups?min_access_level=30 --paginate") echo '[]' ;;
+    *) exit 1 ;;
+esac
 """
 
 
@@ -702,6 +719,22 @@ class MaterializePrTest(unittest.TestCase):
                 self.assertEqual(calls, [])
                 self.assertEqual(body, BODY)
                 self.assertIn("pre-commit hooks not run", self.last_stderr)
+
+    def test_an_owned_gitlab_origin_runs_the_hooks_only_over_https(self):
+        """ADR-016 decision 4: owned over https; an SSH alias needs the opt-in."""
+        glab = self.bin / "glab"
+        glab.write_text(FAKE_GLAB_ACME, encoding="utf-8")
+        glab.chmod(0o755)
+        _, _, calls = self._finish_with_hooks(
+            "feat/hg1", "exit 0\n", "https://git.example/acme/demo.git", "gl1", hooks=""
+        )
+        self.assertEqual(calls, ["run --files a.txt"])
+        _, body, calls = self._finish_with_hooks(
+            "feat/hg2", "exit 1\n", "git@git.example:acme/demo.git", "gl2", hooks=""
+        )
+        self.assertEqual(calls, [])
+        self.assertEqual(body, BODY)
+        self.assertIn("pre-commit hooks not run", self.last_stderr)
 
     def test_a_credential_in_the_hook_output_is_masked_in_the_body(self):
         token = "ghp_" + "A1b2C3d4E5" * 4
