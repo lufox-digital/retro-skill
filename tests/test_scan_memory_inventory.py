@@ -901,6 +901,55 @@ class GlobalRulesSourceTest(unittest.TestCase):
         ]
         self.assertEqual(titles, ["Setup", "Other"])
 
+    def test_a_heading_inside_an_html_comment_is_no_section(self):
+        """A `## ` line inside an HTML comment is commented-out text: it
+        opens no section, and the comment stays in the section above."""
+        text = (
+            "# Rules\n\n## Setup\n\nbody\n\n<!--\n## Retired rule\nold text\n-->\n\n"
+            "## Other\n\nbody\n"
+        )
+        self.rules.write_text(text, encoding="utf-8")
+        res = _run_scan(memory_root=self.root, global_rules_file=self.rules)
+        c2 = [
+            f
+            for f in res["json"]["findings"]
+            if f["current_location"] == "global-claude-md"
+        ]
+        self.assertEqual([f["title"] for f in c2], ["Setup", "Other"])
+        start, end = _span(text, "## Setup", "## Other")
+        self.assertEqual(c2[0]["section_chars"], end - start)
+
+    def test_a_heading_after_an_xml_like_tag_opens_a_section(self):
+        """Only a comment is an HTML block: a tag line a rules file wraps its
+        sections in is text, and the `## ` line under it is a heading."""
+        self.rules.write_text(
+            "<setup>\n## Setup\n\nbody\n</setup>\n\n<other>\n## Other\n\nbody\n</other>\n",
+            encoding="utf-8",
+        )
+        res = _run_scan(memory_root=self.root, global_rules_file=self.rules)
+        titles = [
+            (f["unit"], f["title"])
+            for f in res["json"]["findings"]
+            if f["current_location"] == "global-claude-md"
+        ]
+        self.assertEqual(
+            titles,
+            [("preamble", "CLAUDE.md"), ("section", "Setup"), ("section", "Other")],
+        )
+
+    def test_a_list_item_starting_with_dashes_is_no_frontmatter(self):
+        self.rules.write_text(
+            "## Flags\n\n- `--quick` skips the review.\n- `--full` runs it.\n",
+            encoding="utf-8",
+        )
+        res = _run_scan(memory_root=self.root, global_rules_file=self.rules)
+        (finding,) = [
+            f
+            for f in res["json"]["findings"]
+            if f["current_location"] == "global-claude-md"
+        ]
+        self.assertEqual(finding["description"], "- `--quick` skips the review.")
+
     def test_missing_rules_file_is_not_an_error(self):
         res = _run_scan(
             memory_root=self.root,
@@ -1116,6 +1165,27 @@ class PersonalStoresTest(unittest.TestCase):
             for f in self._main("--projects-root", str(self.root))["findings"]
             if f["source_path"] == str(path)
         ]
+
+    def test_text_after_a_later_top_level_heading_is_in_no_unit(self):
+        """ADR-021's accepted limit: a `# ` heading ends the section above,
+        and the text after it up to the next `## ` belongs to no unit."""
+        path = self.claude / "docs" / "parts.md"
+        path.write_text(
+            "## A\n\nx\n\n# Part two\n\nloose text\n\n## B\n\ny\n", encoding="utf-8"
+        )
+        units = self._units_of(path)
+        self.assertEqual([u["title"] for u in units], ["A", "B"])
+        self.assertEqual(
+            [u["section_chars"] for u in units],
+            [len("## A\n\nx\n\n"), len("## B\n\ny\n")],
+        )
+
+    def test_a_setext_underline_opens_no_section(self):
+        """Only `#` headings bound a unit: a line over a `---` run stays
+        text of its section."""
+        path = self.claude / "docs" / "setext.md"
+        path.write_text("## A\n\nTitle\n-----\n\nx\n\n## B\n\ny\n", encoding="utf-8")
+        self.assertEqual([u["title"] for u in self._units_of(path)], ["A", "B"])
 
     def test_a_unit_that_holds_a_marker_line_is_marked(self):
         # Removing either unit would cut the marker pair, so both are marked.
@@ -1479,6 +1549,23 @@ class InlineMemoryScanTest(unittest.TestCase):
         )
         self.assertEqual(self._units(), [])
 
+    def test_a_heading_inside_an_html_comment_is_no_unit(self):
+        self.index.write_text(
+            "## A\n- a\n\n<!--\n## B\n- b\n-->\n\n## C\n- c\n", encoding="utf-8"
+        )
+        units = self._units()
+        self.assertEqual([u["inline_unit"] for u in units], ["## A", "## C"])
+        self.assertEqual(units[0]["content"], "## A\n- a\n\n<!--\n## B\n- b\n-->\n\n")
+
+    def test_an_indented_index_entry_stays_with_its_note(self):
+        """Only a fence makes a link line content: an index entry indented as
+        a code block still belongs to its live note."""
+        self.index.write_text(
+            "## A\nText.\n\n    - [Kept note](feedback_x.md) — hook\n", encoding="utf-8"
+        )
+        (unit,) = self._units()
+        self.assertNotIn("Kept note", unit["content"])
+
     def test_pending_state_in_an_inline_unit_is_in_the_index(self):
         self.index.write_text(
             "## Release\n- v2.0 still open, waiting on review\n", encoding="utf-8"
@@ -1610,6 +1697,18 @@ class InlineMemoryDrainTest(unittest.TestCase):
         }
         self.assertEqual(after, others)
         self.assertEqual(json.loads(res["stdout"])["tombstone"], str(tomb))
+
+    def test_a_line_separator_inside_a_line_keeps_the_drain_aligned(self):
+        """Markdown ends a line only at CR or LF: a U+2028 or a form feed is
+        text, and the drain removes the lines the scan read."""
+        self.index.write_text(
+            "## A\n- a\u2028still a\x0cand a\n\n## B\n- b\n", encoding="utf-8"
+        )
+        unit = self._unit("A")
+        self.assertEqual(unit["content"], "## A\n- a\u2028still a\x0cand a\n\n")
+        res = _run_drain(self.index, self.root, unit["content_sha256"])
+        self.assertEqual(res["rc"], 0, res["stderr"])
+        self.assertEqual(self.index.read_text(encoding="utf-8"), "## B\n- b\n")
 
     def test_drain_keeps_the_heading_and_index_entries_of_a_section(self):
         unit = self._unit("Notes")

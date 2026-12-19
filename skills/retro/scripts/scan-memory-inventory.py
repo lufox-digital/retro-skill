@@ -4,7 +4,10 @@
 #
 # /// script
 # requires-python = ">=3.11"
-# dependencies = []
+# dependencies = [
+#     "markdown-it-py==4.3.0",
+#     "mdit-py-plugins==0.7.0",
+# ]
 # ///
 
 """
@@ -83,6 +86,19 @@ import tempfile
 from datetime import date
 from pathlib import Path
 from typing import Any
+
+try:
+    from markdown_it import MarkdownIt
+    from markdown_it.rules_block import StateBlock, html_block
+    from markdown_it.token import Token
+    from mdit_py_plugins.front_matter import front_matter_plugin
+except ImportError:  # pragma: no cover - depends on how the script is started
+    sys.exit(
+        "scan-memory-inventory.py reads Markdown with markdown-it-py and "
+        "mdit-py-plugins, and one of them is not installed here. Run it with "
+        "`uv run <path>/scan-memory-inventory.py` (the dependencies are declared "
+        "in the script header)."
+    )
 
 
 def _load_sibling(filename: str):
@@ -173,21 +189,17 @@ def _iter_slug_dirs(memory_root: Path, project: str | None) -> list[tuple[str, P
 
 
 def _parse_frontmatter(text: str) -> dict[str, Any]:
-    """Tolerant YAML-frontmatter splitter (stdlib-only — no pyyaml).
+    """Tolerant reader of the frontmatter's YAML lines (no PyYAML).
 
     Returns the top-level key/value pairs; a key with an empty value followed by
     indented `key: value` lines (e.g. `metadata:`) becomes a nested dict.
     """
-    lines = text.splitlines()
-    if not lines or lines[0].strip() != "---":
+    block = _front_matter(text)
+    if block is None:
         return {}
     fm: dict[str, Any] = {}
     last_map_key: str | None = None
-    closed = False
-    for line in lines[1:]:
-        if line.strip() == "---":
-            closed = True
-            break
+    for line in block[0].split("\n"):
         content = line.strip()
         if not content or content[0] == "#" or ":" not in content:
             continue
@@ -205,20 +217,13 @@ def _parse_frontmatter(text: str) -> dict[str, Any]:
         else:
             fm[key] = value
             last_map_key = None
-    return fm if closed else {}
+    return fm
 
 
 def _frontmatter_end(text: str) -> int:
     """Index of the first character after the closing frontmatter fence."""
-    lines = text.splitlines(keepends=True)
-    if not lines or lines[0].strip() != "---":
-        return 0
-    pos = len(lines[0])
-    for line in lines[1:]:
-        pos += len(line)
-        if line.strip() == "---":
-            return pos
-    return 0
+    block = _front_matter(text)
+    return block[1] if block else 0
 
 
 def _extract_section(body: str, marker: str) -> str | None:
@@ -308,58 +313,102 @@ def _flagged_findings(cwd: Path) -> list[dict[str, Any]]:
     return findings
 
 
-_FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
+# CommonMark with its HTML blocks, so that a comment is a block of its own,
+# and the frontmatter a note or a rules file can start with.
+_MD = MarkdownIt("commonmark").use(front_matter_plugin)
 
 
-def _fence_step(line: str, fence: str) -> tuple[str, bool]:
-    """Advance the code-fence state by one line.
+def _comment_block(state: StateBlock, start: int, end: int, silent: bool) -> bool:
+    """CommonMark's HTML block, for a comment only. Any other HTML line, such
+    as an XML-like tag a rules file wraps its sections in, is read as text, so
+    a `## ` line after it is still a heading."""
+    if not state.src.startswith("<!--", state.bMarks[start] + state.tShift[start]):
+        return False
+    return html_block(state, start, end, silent)
 
-    Returns the new open fence ("" when none) and whether `line` is ordinary
-    text outside any fence, the only place a `#` line is a heading."""
-    marker = _FENCE.match(line)
-    if fence:
-        # Closed by a bare run of the same character, at least as long.
-        if (
-            marker
-            and marker.group(1)[0] == fence[0]
-            and len(marker.group(1)) >= len(fence)
-            and not line[marker.end() :].strip()
-        ):
-            return "", False
-        return fence, False
-    if marker and not (marker.group(1)[0] == "`" and "`" in line[marker.end() :]):
-        # A backtick fence's info string cannot hold a backtick
-        # (CommonMark); ```python`x is text, not a fence.
-        return marker.group(1), False
-    return "", True
+
+_MD.block.ruler.at(
+    "html_block", _comment_block, {"alt": ["paragraph", "reference", "blockquote"]}
+)
+# Markdown ends a line at LF, CR or CRLF only. str.splitlines also ends one at
+# a form feed or U+2028, which would put the parser's line numbers off.
+_LINE = re.compile(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+")
+
+
+def _split_lines(text: str) -> list[str]:
+    """The lines of `text` with their line ends, as the parser counts them."""
+    return _LINE.findall(text)
+
+
+def _line_starts(lines: list[str]) -> list[int]:
+    """The offset of each line, then the offset of the end of the text."""
+    starts = [0]
+    for line in lines:
+        starts.append(starts[-1] + len(line))
+    return starts
+
+
+def _front_matter(text: str) -> tuple[str, int] | None:
+    """The content of a leading frontmatter block and the offset after its
+    closing line, or None; a block left open is no frontmatter."""
+    tokens = _MD.parse(text)
+    if not tokens or tokens[0].type != "front_matter" or tokens[0].map is None:
+        return None
+    return tokens[0].content, _line_starts(_split_lines(text))[tokens[0].map[1]]
+
+
+def _is_boundary(token: Token) -> bool:
+    """A `#` or `##` heading outside any list or quote, the headings that
+    bound a unit. A `###` stays inside its section, and a line over a run of
+    `-` or `=` (a setext heading) is text: the stores write headings with `#`.
+    A `#` line inside a code block, an HTML comment or the frontmatter is
+    no heading; a comment left open swallows every later heading. A comment
+    that opens after other text on its line is no HTML block, so a `## ` line
+    in it still counts."""
+    return (
+        token.type == "heading_open"
+        and token.level == 0
+        and token.markup in ("#", "##")
+    )
+
+
+def _code_lines(token: Token) -> list[tuple[int, str]]:
+    """(line number, text) of each content line of a fence or an indented code
+    block; the lines that open and close a fence are not among them."""
+    if token.map is None:
+        return []
+    content = token.content.split("\n")
+    if content[-1] == "":
+        content.pop()
+    first = token.map[0] + (token.type == "fence")
+    return [
+        (first + n, line) for n, line in enumerate(content) if first + n < token.map[1]
+    ]
 
 
 def _prose_lines(text: str) -> list[str]:
     """Lines a reader reads: no leading frontmatter, no heading, no line that
-    opens or closes a fence, no HTML comment, no blank. Inside a fence every
-    other line is content, a `# ` comment or a shorter fence run too."""
-    found: list[str] = []
-    fence = ""
-    in_comment = False
-    for line in _without_frontmatter(text).splitlines(keepends=True):
-        was_open = bool(fence)
-        fence, _outside = _fence_step(line, fence)
-        stripped = line.strip()
-        if was_open != bool(fence) or not stripped:
+    opens or closes a fence, no HTML comment, no blank. Inside a code block
+    every other line is content, a `# ` comment or a shorter fence run too."""
+    lines = [line.strip() for line in _split_lines(text)]
+    for at, token in enumerate(_MD.parse(text)):
+        if token.map is None:
             continue
-        if was_open:
-            found.append(stripped)
-        elif in_comment or stripped.startswith("<!--"):
-            in_comment = "-->" not in (stripped if in_comment else stripped[4:])
-        elif not stripped.startswith("#"):
-            found.append(stripped)
-    return found
-
-
-def _without_frontmatter(text: str) -> str:
-    """The text after a leading `---` block, the frontmatter a rules file can
-    start with (`paths:` limits where it loads)."""
-    return text[_frontmatter_end(text) :]
+        start, end = token.map
+        if token.type in ("fence", "code_block"):
+            lines[start:end] = [""] * (end - start)
+            for number, line in _code_lines(token):
+                lines[number] = line.strip()
+        elif (
+            # The plugin also reads a list item whose text starts with three
+            # dashes, as in "- `--quick`", as frontmatter: only the first
+            # token is.
+            (token.type == "front_matter" and at == 0)
+            or (token.type == "heading_open" and token.markup.startswith("#"))
+            or token.type == "html_block"  # a comment (_comment_block)
+        ):
+            lines[start:end] = [""] * (end - start)
+    return [line for line in lines if line]
 
 
 # A block a tool writes and removes itself, as Plannotator does:
@@ -390,26 +439,24 @@ def _managed_block(text: str, start: int, end: int) -> str | None:
 
 
 def _section_spans(text: str) -> list[tuple[str, int, int]]:
-    """(title, start, end) of each `## ` section; a `# ` heading ends one.
-    A heading line inside a code fence is a comment, not a heading."""
+    """(title, start, end) of each `## ` section; a `# ` heading ends one
+    (see _is_boundary for what counts as a heading)."""
+    starts = _line_starts(_split_lines(text))
+    tokens = _MD.parse(text)
     spans: list[tuple[str, int, int]] = []
     section_start: int | None = None
     title = ""
-    offset = 0
-    fence = ""  # the open ``` / ~~~ run
-    for line in text.splitlines(keepends=True):
-        fence, outside = _fence_step(line, fence)
-        if outside and line.startswith("## "):
-            if section_start is not None:
-                spans.append((title, section_start, offset))
-            section_start = offset
-            title = line[3:].strip()
-        elif outside and line.startswith("# ") and section_start is not None:
+    for at, token in enumerate(tokens):
+        if not _is_boundary(token) or token.map is None:
+            continue
+        offset = starts[token.map[0]]
+        if section_start is not None:
             spans.append((title, section_start, offset))
             section_start = None
-        offset += len(line)
+        if token.markup == "##":
+            section_start, title = offset, tokens[at + 1].content
     if section_start is not None:
-        spans.append((title, section_start, offset))
+        spans.append((title, section_start, len(text)))
     return spans
 
 
@@ -428,8 +475,13 @@ def _preamble_unit(
     prose = _prose_lines(head)
     if not prose:
         return None
+    tokens = _MD.parse(head)
     first = next(
-        (ln[2:].strip() for ln in head.splitlines() if ln.startswith("# ")),
+        (
+            tokens[at + 1].content
+            for at, token in enumerate(tokens)
+            if _is_boundary(token) and token.markup == "#"
+        ),
         rules_file.name,
     )
     return {
@@ -650,15 +702,15 @@ def _inline_units(text: str, memory_dir: Path) -> list[dict[str, Any]]:
 
     A unit is each `## ` section (a later `# ` heading also opens one), plus
     the text before the first heading other than a leading `# ` title, the
-    "preamble". Headings are found fence-aware. A line outside a fence that
-    links to a note file present in the store is that note's index entry: it
+    "preamble". Headings are read as _is_boundary says. A line outside a fence
+    that links to a note file present in the store is that note's index entry: it
     belongs to the note, not to the unit, and a drain of the unit leaves it in
     place. A link to a note that no longer exists is content - its hook text
     is the last copy of what the note said.
 
     Each unit's `content` is its heading plus its other lines, verbatim; that
     is the text a drain moves and the text `content_sha256` covers."""
-    lines = text.splitlines(keepends=True)
+    lines = _split_lines(text)
     spans, text_lines = _heading_spans(lines)
     result: list[dict[str, Any]] = []
     for heading, members in spans:
@@ -692,31 +744,33 @@ def _inline_units(text: str, memory_dir: Path) -> list[dict[str, Any]]:
 def _heading_spans(
     lines: list[str],
 ) -> tuple[list[tuple[int | None, list[int]]], set[int]]:
-    """Group line numbers under the `#`/`## ` heading above them, fence-aware.
+    """Group line numbers under the `#`/`## ` heading above them (_is_boundary).
 
     Returns [(heading line or None for the preamble, member lines)] and the
     set of lines outside any fence. A `# ` on the first line is the file's
     title: neither a unit nor part of the preamble."""
+    headings: dict[int, str] = {}
+    fenced: set[int] = set()
+    for token in _MD.parse("".join(lines)):
+        if token.map is None:
+            continue
+        if token.type == "fence":
+            fenced.update(range(*token.map))
+        elif _is_boundary(token):
+            headings[token.map[0]] = token.markup
     spans: list[tuple[int | None, list[int]]] = []
     heading: int | None = None
     members: list[int] = []
-    text_lines: set[int] = set()
-    fence = ""
-    for number, line in enumerate(lines):
-        fence, outside = _fence_step(line, fence)
-        if not outside:
+    for number in range(len(lines)):
+        if number not in headings:
             members.append(number)
+        elif number == 0 and headings[number] == "#":
             continue
-        text_lines.add(number)
-        if number == 0 and line.startswith("# "):
-            continue
-        if line.startswith(("## ", "# ")):
+        else:
             spans.append((heading, members))
             heading, members = number, []
-        else:
-            members.append(number)
     spans.append((heading, members))
-    return spans, text_lines
+    return spans, set(range(len(lines))) - fenced
 
 
 def _inline_findings(index_path: Path, slug: str) -> list[dict[str, Any]]:
@@ -1129,7 +1183,7 @@ def _drain_inline(index_path: Path, expect_sha256: str | None) -> int:
         if unit is None:
             print(f"drain refused: {index_path}: {refusal}", file=sys.stderr)
             return 2
-        kept = _without_unit(before.decode("utf-8").splitlines(keepends=True), unit)
+        kept = _without_unit(_split_lines(before.decode("utf-8")), unit)
         (memory_dir / TOMBSTONE_DIR).mkdir(exist_ok=True)
         block = _tombstone_block(expect_sha256, unit["content"])
         tombstone, written = _inline_tombstone(memory_dir / TOMBSTONE_DIR, block)

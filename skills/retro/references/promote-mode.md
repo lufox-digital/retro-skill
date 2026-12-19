@@ -163,8 +163,9 @@ was never re-homed. The scanner therefore also splits `MEMORY.md` into units:
 
 - each `##` section (a later `#` heading opens one too; a `###` stays inside its
   section), and the text before the first heading other than a leading `#`
-  title, reported as `preamble`. Headings are found fence-aware: a `#` line
-  inside a ``` or `~~~` fence is a comment, not a boundary;
+  title, reported as `preamble`. Headings are read with markdown-it-py: a `#`
+  line inside a code block, an HTML comment block or the frontmatter is no
+  boundary, nor is a heading inside a list or quote;
 - a line that links to a note file **present in the store** — at its start or
   mid-sentence, as in "See [x](x.md) for … · Handoff …" — is that note's index
   entry: it is left out of the unit, so an inline drain never takes the only
@@ -174,8 +175,8 @@ was never re-homed. The scanner therefore also splits `MEMORY.md` into units:
   what the note said. A `[text](name.md)` or `[text](./name.md)` link outside a
   code fence counts, in the body or in the heading (a heading that links a live
   note stays when its section is drained); `name.md#part`, a titled or
-  reference-style link reads as content, and a code fence left open to the end
-  of the file swallows every later heading. Check such a store by hand before
+  reference-style link reads as content, and a code fence or an HTML comment
+  left open to the end of the file swallows every later heading. Check such a store by hand before
   draining it;
 - a unit with nothing left once index entries are removed is not emitted.
 
