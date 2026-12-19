@@ -139,6 +139,21 @@ def no_untracked(repo: Path) -> bool:
     return not listed
 
 
+def run_tests(
+    patterns: list[str], command: str, version: str, repo: Path
+) -> list[tuple[str, bool]]:
+    """--tests: the unittest line once per pattern; a pattern without a file fails."""
+    results = []
+    for pattern in patterns:
+        if not any((repo / "tests").glob(pattern)):
+            print(f"--tests {pattern}: no file in tests/ matches", flush=True)
+            results.append((f"{pattern}, Python {version}", False))
+            continue
+        passed = run_test_command(tests_command(command, pattern), version, repo)
+        results.append((f"{pattern}, Python {version}", passed))
+    return results
+
+
 def main(argv: list[str] | None = None, repo: Path = REPO_ROOT) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -157,15 +172,7 @@ def main(argv: list[str] | None = None, repo: Path = REPO_ROOT) -> int:
     results = []
     for version in versions if args.all_pythons else versions[:1]:
         if args.tests:
-            for pattern in args.tests:
-                if not any((repo / "tests").glob(pattern)):
-                    print(f"--tests {pattern}: no file in tests/ matches", flush=True)
-                    results.append((f"{pattern}, Python {version}", False))
-                    continue
-                passed = run_test_command(
-                    tests_command(command, pattern), version, repo
-                )
-                results.append((f"{pattern}, Python {version}", passed))
+            results += run_tests(args.tests, command, version, repo)
             continue
         passed = run_test_command(command, version, repo)
         results.append((f"lint.yml test command, Python {version}", passed))
