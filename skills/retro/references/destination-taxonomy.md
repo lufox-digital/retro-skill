@@ -209,8 +209,10 @@ Invokes `agent-harness-skill` bootstrap for a specific artefact:
   (`hooks/hooks.json` in that skill's source repository; mechanics in
   `skill-repo-skill/references/plugin-hooks.md`), for a rule about agent
   behaviour that holds in every repository;
-- the CI or pre-commit configuration (or analyzer config, ruleset, template) of
-  the repository whose work it guards, for a rule about that repository.
+- any file or setting of the repository whose work it guards (CI, pre-commit, analyzer configuration, Makefile target, ruleset, branch protection, template, `AGENTS.md` or `docs/` scaffolding), for a rule about that repository.
+
+A fix of an existing artefact stays in its carrier; moving it is a separate
+proposal.
 
 A hook in the user's personal configuration (`~/.claude/hooks/`,
 `~/.claude/settings.json`) reaches one user. It is right only for the user's

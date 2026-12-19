@@ -103,6 +103,12 @@ class HeuristicPointsToTheCarrier(unittest.TestCase):
         flat = " ".join(harness.split())
         self.assertIn("plugin-hooks.md", flat)
         self.assertIn("parity does not apply", flat)
+        # Target selection: a plugin hook goes to the skill's source repository.
+        self.assertIn("its target is that skill's source repository", flat)
+
+    def test_a_plugin_hook_needs_no_second_half(self) -> None:
+        text = (REFERENCES / "destination-taxonomy.md").read_text(encoding="utf-8")
+        self.assertIn("plugin has no second half", " ".join(text.split()))
 
 
 class PhaseSevenAsksForTheCarrier(unittest.TestCase):
@@ -115,6 +121,9 @@ class PhaseSevenAsksForTheCarrier(unittest.TestCase):
             r"For \*\*harness-artefact\*\* proposals, also name the \*\*Carrier\*\*",
         )
         self.assertIn("**Audience**", phase)
+        # The shared carriers come first in the list Phase 7 offers.
+        self.assertIn("the owning skill's plugin", phase)
+        self.assertIn("any file or setting of the guarded repository", phase)
         # Both reasons for a personal carrier, as destination-taxonomy.md states.
         self.assertIn("own preference", phase)
         self.assertIn("no shared carrier", phase)

@@ -5,7 +5,8 @@
 
 How `/retro` materializes the repo-patching destinations: `skill-update`,
 `new-skill` (both against a *skill source repo*), and `harness-artefact`
-(against the *target repo where the friction happened*). See
+(against the *target repo where the friction happened*, or the owning skill's
+source repository for a plugin hook). See
 "Harness artefacts" below for what differs in the third case.
 
 ## Core rule
