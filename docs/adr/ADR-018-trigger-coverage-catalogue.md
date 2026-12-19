@@ -32,9 +32,10 @@ read `~/.claude/skills/` or a project's `.claude/skills/`, which only
    but is not installed is "should have triggered, not installed": the
    recommendation is to install it, naming plugin and marketplace, as B7
    already routes a missing skill that exists in the catalogue. It is not a
-   description change, and it is not one of the seven destinations: installing
-   changes the user's configuration, so the user decides and retro does not
-   materialize it. An installed skill that the listing omits or names without
+   description change, and it is not one of the seven destinations: the
+   report lists it as a proposal with the destination `install (user)`.
+   Installing changes the user's configuration, so the user decides and retro
+   does not materialize it. An installed skill that the listing omits or names without
    its description was not missed for its description: the report states what
    the listing showed and no cause. Three review rounds of this change each
    found a wrong cause in a rule that named one (a plugin that no settings file
