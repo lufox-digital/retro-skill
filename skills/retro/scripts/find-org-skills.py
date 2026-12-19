@@ -399,7 +399,12 @@ def _host_owner(url: str) -> tuple[str, str] | None:
         host, path = GITHUB_HOST, url
     else:
         return None
-    segments = [p for p in path.split("/") if p]
+    segments = path.split("/")
+    # A dot segment, an empty segment, a percent escape, a query or a fragment
+    # lets git resolve the URL to another owner than the one read here, so such
+    # a URL names no owner.
+    if any(s in ("", ".", "..") for s in segments) or any(c in path for c in "%?#\\"):
+        return None
     host = host.lower()
     if len(segments) < 2 or (host == GITHUB_HOST and len(segments) != 2):
         return None

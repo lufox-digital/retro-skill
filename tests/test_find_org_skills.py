@@ -528,6 +528,22 @@ class OwnershipTest(unittest.TestCase):
             with self.subTest(url=url):
                 self.assertEqual(fos._host_owner(url), expected)
 
+    def test_a_url_git_resolves_elsewhere_names_no_owner(self):
+        identities = {"git.example": {"grp"}, "github.com": {"grp"}}
+        for url in (
+            "https://git.example/grp/../evil/repo.git",
+            "https://git.example/grp/./repo",
+            "https://git.example/grp//repo",
+            "https://git.example/grp/%2e%2e/evil/repo",
+            "https://git.example/grp/repo?x=/grp/y",
+            "https://git.example/grp/repo#grp/y",
+            "git@git.example:grp/../evil/repo.git",
+            "https://github.com/grp/..",
+        ):
+            with self.subTest(url=url):
+                self.assertIsNone(fos._host_owner(url))
+                self.assertIsNone(fos.owned(url, identities))
+
     def test_owned_from_injected_identities(self):
         by = {
             s["name"]: s
