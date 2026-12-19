@@ -56,8 +56,8 @@ filesystem inventory and reuses Phases 4–10 unchanged.
 
 ### Scan script — `skills/retro/scripts/scan-memory-inventory.py`
 
-Read-only by construction; stdlib-only; emits the `detect-mechanical.py`
-envelope so Phases 4–10 consume it as-is.
+Read-only by construction; reads Markdown with markdown-it-py; emits the
+`detect-mechanical.py` envelope so Phases 4–10 consume it as-is.
 
 ```
 uv run scan-memory-inventory.py [--project=SLUG] \
