@@ -90,7 +90,17 @@ class HeuristicPointsToTheCarrier(unittest.TestCase):
         )
         flat = " ".join(axis.split())
         self.assertIn("owning skill's plugin", flat)
+        self.assertIn("its preferred carrier", flat)
         self.assertIn('(`destination-taxonomy.md`, "Carrier")', flat)
+
+    def test_patch_workflow_verifies_a_plugin_hook_in_the_skill(self) -> None:
+        text = (REFERENCES / "patch-workflow.md").read_text(encoding="utf-8")
+        harness = section(
+            text, "## Harness artefacts — target repo or the owning skill's plugin"
+        )
+        flat = " ".join(harness.split())
+        self.assertIn("plugin-hooks.md", flat)
+        self.assertIn("parity does not apply", flat)
 
 
 class PhaseSevenAsksForTheCarrier(unittest.TestCase):
