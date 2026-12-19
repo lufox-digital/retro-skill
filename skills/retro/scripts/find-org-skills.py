@@ -44,8 +44,11 @@ organisations, `false` when the runner's identity on that host was read and
 the owner is not in it, `null` when it could not be read. Identities come
 from `gh api user` and `gh api user/orgs` for github.com, and from
 `glab api user` and `glab api groups?min_access_level=30` with
-`GITLAB_HOST` set for every other host the catalogue names. A missing CLI,
-a failed call or no network gives `null`, never `false`. These calls are
+`GITLAB_HOST` set for every other host the catalogue names for which glab
+stores its own token (not only the top-level one); any other host stays
+`null` without a call. A missing CLI, a failed call or no network gives
+`null`, never `false`; so does, on github.com, an owner outside an empty
+organisation list. These calls are
 the only network access of the script itself; `--offline` skips them. On
 Codex, `codex plugin list --json` can still contact a remote marketplace,
 and `--offline` does not stop it. Entries sort owned first,
@@ -495,7 +498,9 @@ def runner_identities(
     """{host: the runner's account and organisation names} per host.
 
     github.com is read with `gh`, every other host with `glab` and
-    `GITLAB_HOST` set to it. Any failure leaves that host None (unknown).
+    `GITLAB_HOST` set to it, only where glab stores its own token for that
+    host. Any failure, or a host without such a token, leaves that host None
+    (unknown).
     """
     out: dict[str, set[str] | None] = {}
     for host in sorted(set(hosts)):
