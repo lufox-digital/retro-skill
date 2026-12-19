@@ -108,13 +108,14 @@ are (rule 1), so the same findings reappear on every run. Three binding rules:
    afterwards that fences are balanced and the section count dropped by exactly
    the number removed.
 
-A preamble or a file unit leaves as text, never as a file: Claude Code loads
-the global rules file in every session. Re-check its `content_sha256` over the
-whole slice first, as rule 3 says, then remove only the lines whose move was
-approved. Keep every other line of the slice, such as the frontmatter, the
-top-level title and a note that the sections refer to; the section count stays
-the same. One unit per edit. A unit with `managed_block` is not edited by hand, as "Draining the
-personal stores" says.
+The three rules apply to each unit. A preamble or a file unit leaves as text,
+never as a file: Claude Code loads the global rules file in every session.
+Re-check its `content_sha256` over the whole slice first, as rule 3 says. Then
+remove the unit's prose and keep its frontmatter, its top-level title and a
+note that the sections refer to, such as a pointer to where the `[→A…]`
+anchors resolve; the section count stays the same. One unit per edit. A unit
+with `managed_block` is not edited by hand, as "Draining the personal stores"
+says.
 
 ### Draining the personal stores
 
@@ -130,8 +131,10 @@ file, and its three rules apply to each unit, with four additions:
   same edit. The text before the first `##` section is a unit of its own
   (`unit: preamble`) when it holds more than headings and HTML comments. Its
   slice starts with the file's frontmatter, if it has one, and its top-level
-  title: when such a unit leaves, keep both in the file, because the
-  frontmatter's `paths:` limits where the remaining sections load.
+  title: when such a unit leaves, keep both in the file, and a note that the
+  sections refer to, such as a pointer to where the `[→A…]` anchors resolve,
+  because the frontmatter's `paths:` limits where the remaining sections load
+  and the sections need the note.
   Frontmatter alone is no unit.
 - **A unit with `managed_block`** touches a block that a tool writes and
   removes itself (`<!-- name:start … -->` to `<!-- name:end -->`, as
