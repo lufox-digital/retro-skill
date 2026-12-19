@@ -803,7 +803,8 @@ is confirmed. Full detail in `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/prom
 - **Phase 1 is substituted** by `${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/scan-memory-inventory.py` — a
   filesystem inventory of `~/.claude/projects/<slug>/memory/*.md` and, by
   default, of the `##` sections of the global rules file `~/.claude/CLAUDE.md`
-  (each with its `section_chars`), not a transcript:
+  and the text before the first one (each with its `section_chars`), not a
+  transcript:
 
   ```bash
   PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_PLUGIN_ROOT}/skills/retro" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/scan-memory-inventory.py \
@@ -831,7 +832,7 @@ is confirmed. Full detail in `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/prom
   tombstone move to `.promoted/` plus a `MEMORY.md` prune, **never** `rm`. An
   inline unit of `MEMORY.md` drains with `drain <slug>/memory/MEMORY.md
   --expect-sha256 <its content_sha256>`, which moves only that unit. A
-  global-rules section (`current_location: global-claude-md`) and a unit of
+  global-rules unit (`current_location: global-claude-md`) and a unit of
   another personal store (`global-rules-dir`, `global-docs`, `codex-agents-md`,
   `projects-root-rules`) are not drained by the subcommand, which refuses those
   paths: remove one as the agent edit `references/promote-mode.md` describes,

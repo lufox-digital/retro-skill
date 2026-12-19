@@ -40,7 +40,7 @@ same envelope shape as `detect-mechanical.py`, so Phases 4–10 consume it as-is
 | `<slug>/memory/MEMORY.md`, one finding per inline unit | `C3` memory_drift, `current_location: project-local-memory-inline` | Read twice: as the index of the note files (pruned on a note drain) and for knowledge written into it directly — see "Inline units in `MEMORY.md`" |
 | `<slug>/memory/.promoted/*.md` | — | Tombstones (already drained) — skipped, never re-emitted |
 | `<project>/CLAUDE.md`, `docs/feedback/*.md` | `B8` wrong_destination | **Opt-in** via `--include-flagged-locations` |
-| `~/.claude/CLAUDE.md`, one finding per `##` section | `C2` cross_project_pattern, `current_location: global-claude-md` | **On by default**; `--exclude-global-rules` leaves it out — see "Draining the global rules file" |
+| `~/.claude/CLAUDE.md`, one finding per `##` section, for the text before the first one, or for the file when it has none | `C2` cross_project_pattern, `current_location: global-claude-md` | **On by default**; `--exclude-global-rules` leaves it out — see "Draining the global rules file" |
 | `~/.claude/rules/**/*.md`, `~/.claude/docs/*.md`, `~/.codex/AGENTS.md`, the `AGENTS.md` or `CLAUDE.md` of a projects root; one finding per `##` section, for the text before the first one, or per file without one | `C2` cross_project_pattern, `current_location` `global-rules-dir`, `global-docs`, `codex-agents-md` or `projects-root-rules` | **On by default**; `--exclude-personal-stores` leaves them out — see "Draining the personal stores" |
 
 **Excluded by construction** (never part of the scan surface — the scanner
@@ -66,15 +66,17 @@ largest always-loaded memory, so a plain `/retro promote` scans it. It
 accumulates a second kind of content: learned rules whose substance is
 team-usable procedure or domain fact (a CLI gotcha, a release recipe, an API
 trap). Those reach more people as a `skill-update` than as private prose, and
-the scanner surfaces each `##` section so the classifier can judge it. Judge a
-section from its full text: read it at `source_path` under `section_title`,
-because the finding's `description` holds only its first body line, and a
-section whose first line is generic hides the rule that follows it. Each
-finding carries `section_chars`, the length of the slice `content_sha256`
-covers; rank by it to start with the sections that cost the most context. Text
-directly under a `#` heading, before its first `##`, belongs to no section and
-is not emitted. Most sections stay where they are (rule 1), so the same
-findings reappear on every run. Three binding rules:
+the scanner surfaces each unit so the classifier can judge it. A unit is a `##`
+section (`unit: section`), the text before the first one (`unit: preamble`,
+from the start of the file, frontmatter and top-level title included), or the
+whole file when it has no `##` section (`unit: file`). Judge a unit from its
+full text: read a section at `source_path` under `section_title`, and a
+preamble or a file from the start of `source_path`, because the finding's
+`description` holds only the first line a reader reads, and a unit whose first
+line is generic hides the rule that follows it. Each finding carries
+`section_chars`, the length of the slice `content_sha256` covers; rank by it
+to start with the units that cost the most context. Most units stay where they
+are (rule 1), so the same findings reappear on every run. Three binding rules:
 
 1. **Always-on behavior never leaves the file.** A skill loads only when
    triggered. Rules that must hold in every turn — bans, tone rules,
@@ -106,6 +108,16 @@ findings reappear on every run. Three binding rules:
    afterwards that fences are balanced and the section count dropped by exactly
    the number removed.
 
+The three rules apply to each unit. In the global rules file, a preamble or a
+file unit leaves as text, never as a file: Claude Code loads that file in every
+session.
+Re-check its `content_sha256` over the whole slice first, as rule 3 says. Then
+remove the unit's prose and keep its frontmatter, its top-level title and a
+note that the sections refer to, such as a pointer to where the `[→A…]`
+anchors resolve; the section count stays the same. One unit per edit. A unit
+with `managed_block` is not edited by hand, as "Draining the personal stores"
+says.
+
 ### Draining the personal stores
 
 The other files that load for this user only are read like the global rules
@@ -120,8 +132,10 @@ file, and its three rules apply to each unit, with four additions:
   same edit. The text before the first `##` section is a unit of its own
   (`unit: preamble`) when it holds more than headings and HTML comments. Its
   slice starts with the file's frontmatter, if it has one, and its top-level
-  title: when such a unit leaves, keep both in the file, because the
-  frontmatter's `paths:` limits where the remaining sections load.
+  title: when such a unit leaves, keep both in the file, and a note that the
+  sections refer to, such as a pointer to where the `[→A…]` anchors resolve,
+  because the frontmatter's `paths:` limits where the remaining sections load
+  and the sections need the note.
   Frontmatter alone is no unit.
 - **A unit with `managed_block`** touches a block that a tool writes and
   removes itself (`<!-- name:start … -->` to `<!-- name:end -->`, as
@@ -133,7 +147,7 @@ file, and its three rules apply to each unit, with four additions:
   directories the slugs encode and skips a directory that another user owns
   or anyone can write to, such as `/tmp`; a slug writes each `/` as `-`, so a
   root with a hyphen anywhere in its path is not found: pass it with
-  `--projects-root`.
+  `--projects-root`, which adds it to the roots found.
 
 Each finding carries the source note's verbatim `**Why:**` / `**How to apply:**`
 prose, its `origin_session_id`, a `current_location` tag (the load-bearing

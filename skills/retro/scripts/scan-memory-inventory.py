@@ -38,8 +38,8 @@ Promote checks ALL memories: by default every project slug under the memory
 root is scanned, not just the current one.
 
 A second source, on by default, enumerates the `## ` sections of the
-always-loaded global rules file (~/.claude/CLAUDE.md) as C2
-cross-project-pattern findings, so rules that outgrew the personal scope can be
+always-loaded global rules file (~/.claude/CLAUDE.md), and the text before the
+first one, as C2 cross-project-pattern findings, so rules that outgrew the personal scope can be
 promoted into the owning skill. Each finding carries `section_chars`, the
 section's size, so a run can start with the largest sections. Pass
 --exclude-global-rules to leave the file out; --include-global-rules, the
@@ -359,10 +359,7 @@ def _prose_lines(text: str) -> list[str]:
 def _without_frontmatter(text: str) -> str:
     """The text after a leading `---` block, the frontmatter a rules file can
     start with (`paths:` limits where it loads)."""
-    if not text.startswith("---\n"):
-        return text
-    end = text.find("\n---\n", 3)
-    return text if end < 0 else text[end + 5 :]
+    return text[_frontmatter_end(text) :]
 
 
 # A block a tool writes and removes itself, as Plannotator does:
@@ -416,6 +413,13 @@ def _section_spans(text: str) -> list[tuple[str, int, int]]:
     return spans
 
 
+def _first_prose_line(body: str) -> str:
+    """The first line a reader reads, so a fence's opening line is no
+    description; a body of headings only falls back to its first line."""
+    prose = _prose_lines(body)
+    return prose[0] if prose else body.splitlines()[0]
+
+
 def _preamble_unit(
     rules_file: Path, head: str, has_sections: bool, location: str
 ) -> dict[str, Any] | None:
@@ -464,7 +468,7 @@ def _section_unit(
         "title": title,
         # Masked before it is cut: a token cut short does not match
         # its pattern, and its head would be printed.
-        "description": _masking.mask(body.splitlines()[0])[:200],
+        "description": _masking.mask(_first_prose_line(body))[:200],
         "why": _extract_section(body, WHY_MARKER) or "",
         "how_to_apply": _extract_section(body, HOWTO_MARKER) or "",
         "current_location": location,
@@ -511,7 +515,8 @@ def _mark_managed(text: str, units: list[tuple[dict[str, Any], int, int]]) -> No
 
 
 def _global_rules_findings(rules_file: Path) -> list[dict[str, Any]]:
-    """C2 findings, on by default: one per `## ` section of the global rules file.
+    """C2 findings, on by default: one per `## ` section of the global rules file,
+    and one for the text before the first section, as in the personal stores.
 
     The global rules file is a *destination* for personal preferences, and it
     is also the largest always-loaded memory. It is scanned by default for the
@@ -524,7 +529,7 @@ def _global_rules_findings(rules_file: Path) -> list[dict[str, Any]]:
     every run. `section_chars` is the length of the slice `content_sha256`
     covers, so a run can rank sections by size.
     """
-    return _section_findings(rules_file, "global-claude-md")
+    return _section_findings(rules_file, "global-claude-md", whole_file=True)
 
 
 # The other files that load for this user only (ADR-017, ADR-021): what A21
@@ -800,9 +805,18 @@ def cmd_scan(args) -> int:
     # Set by the argument parser; a caller that builds its own namespace
     # without these fields reads no personal store.
     if not getattr(args, "exclude_personal_stores", False):
-        roots = getattr(args, "projects_root", ())
-        if roots is None:
-            roots = _projects_roots(memory_root)
+        # A root named on the command line is added to the derived ones, so
+        # naming a root with a hyphen in its path drops none of the others. A
+        # root is read by the path as given, so `..` after a link leaves the
+        # link's target, and two roots whose real paths match are one.
+        named = [Path(r).absolute() for r in getattr(args, "projects_root", None) or ()]
+        derived = _projects_roots(memory_root) if hasattr(args, "projects_root") else []
+        roots: list[Path] = []
+        seen: set[Path] = set()
+        for root in [*named, *derived]:
+            if root.resolve() not in seen:
+                seen.add(root.resolve())
+                roots.append(root)
         findings.extend(
             _personal_store_findings(
                 getattr(args, "claude_dir", None),
@@ -1281,7 +1295,7 @@ def main() -> int:
     parser.add_argument(
         "--exclude-global-rules",
         action="store_true",
-        help="Do not emit the C2 findings for the `## ` sections of the global "
+        help="Do not emit the C2 findings of the global "
         "rules file (scanned by default; scan-only, a drain stays an agent "
         "edit). Wins over --include-global-rules",
     )
@@ -1315,7 +1329,7 @@ def main() -> int:
         action="append",
         default=None,
         help="A directory outside any repository that holds several; repeatable. "
-        "Default: the projects roots above the directories the slugs encode",
+        "Added to the projects roots above the directories the slugs encode",
     )
     parser.add_argument("--output-format", choices=["json", "text"], default="json")
 
