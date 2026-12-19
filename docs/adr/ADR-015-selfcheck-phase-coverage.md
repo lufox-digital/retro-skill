@@ -60,8 +60,10 @@ Phase 11 selects it with `--signals A1,A2,A22`.
   with or without a parenthetical such as `(documentation)`, then a colon and
   a statement on that line or a table on the next (list and quote forms too; the words after it follow the user's language,
   so `B21: keine` counts like `B21: none`), the table header
-  `| Fact | Starting point |`, or one of the untranslated state values of
-  `documentation-lookup.md` (`found-correct`, `searched-absent`, ...).
+  `| Fact | Starting point |`, a heading that names B21, or a paragraph whose
+  opening bold text names B21, followed by a table (read with markdown-it-py, so the label
+  needs no colon and the header may be translated), or one of the untranslated
+  state values of `documentation-lookup.md` (`found-correct`, `searched-absent`, ...).
   Phase 11 therefore runs once
   the report is written up to its Phase 11 line.
 - A deviation line explains a skip and does not cancel the finding.
