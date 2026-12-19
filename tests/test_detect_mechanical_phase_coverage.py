@@ -696,6 +696,45 @@ class CallReading(unittest.TestCase):
                 events = [_command()] + SWEEP_CALLS + [_text(report)]
                 self.assertTrue(_b21(_findings(events)))
 
+    def test_a_link_target_in_a_heading_is_no_label(self):
+        table = "\n\n| Fakt | Startpunkt |\n|---|---|\n| X | Y |\n"
+        for label in (
+            "## [Documentation](#B21)",
+            '## [Docs](https://x.example/ "B21")',
+        ):
+            with self.subTest(label=label):
+                events = [_command()] + SWEEP_CALLS + [_text(label + table)]
+                self.assertTrue(_b21(_findings(events)))
+
+    def test_nested_bold_in_a_label_keeps_the_label_whole(self):
+        table = "\n\n| Fakt | Startpunkt |\n|---|---|\n| X | Y |\n"
+        events = (
+            [_command()]
+            + SWEEP_CALLS
+            + [_text("**Documentation __lookup__ (B21)**" + table)]
+        )
+        self.assertFalse(_b21(_findings(events)))
+
+    def test_a_labelled_table_written_by_shell_or_code_mode_counts(self):
+        table = "\n\n| Fakt | Startpunkt |\n|---|---|\n| X | Y |\n"
+        heredoc = _bash(
+            "h",
+            "cat > ~/.claude/retro/reports/s.md <<'EOF'\n"
+            "**Dokumentation (B21)**" + table + "EOF",
+        )
+        write = _call(
+            "w",
+            {
+                "code": "await write('/home/u/.claude/retro/reports/s-1.md', "
+                "'**Dokumentation (B21)**" + table.replace("\n", "\\n") + "');"
+            },
+            name="REPL",
+        )
+        for name, part in (("heredoc", heredoc), ("write", write)):
+            with self.subTest(name=name):
+                events = [_command()] + SWEEP_CALLS + part + [_text("Report written.")]
+                self.assertFalse(_b21(_findings(events)))
+
     def test_a_code_mode_report_write_with_escaped_newlines_counts(self):
         write = _call(
             "w",

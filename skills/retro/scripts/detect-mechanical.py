@@ -3082,11 +3082,20 @@ A22_B21_STATE = re.compile(
 )
 A22_B21_TABLE = re.compile(r"(?im)^\s*\|\s*Fact\s*\|\s*Starting point\s*\|")
 A22_B21_WORD = re.compile(r"\bB21\b")
+# write("<report path>", "<content>"): the content starts after its quote.
+A22_WRITE_CONTENT = re.compile(
+    r"(?<![\w.$])(?:write|edit)\(\s*([\"'`])[^\n]*?retro/reports/[^\n]*?\1\s*,\s*[\"'`]"
+)
 
 
 @functools.cache
 def _markdown() -> MarkdownIt:
     return MarkdownIt("commonmark").enable("table")
+
+
+def _visible_text(children) -> str:
+    """The text a reader sees: text and inline code, not link targets."""
+    return "".join(c.content for c in children if c.type in ("text", "code_inline"))
 
 
 def _b21_labelled_table(text: str) -> bool:
@@ -3101,17 +3110,20 @@ def _b21_labelled_table(text: str) -> bool:
         # markdown-it opens an inline run with an empty text token.
         children = [c for c in tok.children or [] if c.type != "text" or c.content]
         if tokens[k - 1].type == "heading_open":
-            label = tok.content
+            label = _visible_text(children)
         elif (
             tokens[k - 1].type == "paragraph_open"
             and children[:1]
             and (children[0].type == "strong_open")
         ):
-            end = next(
-                (i for i, c in enumerate(children) if c.type == "strong_close"),
-                len(children),
-            )
-            label = "".join(c.content for c in children[1:end])
+            # The label is the opening bold span, nested bold included.
+            depth, end = 0, len(children)
+            for i, c in enumerate(children):
+                depth += {"strong_open": 1, "strong_close": -1}.get(c.type, 0)
+                if depth == 0:
+                    end = i
+                    break
+            label = _visible_text(children[1:end])
         else:
             continue
         if A22_B21_WORD.search(label):
@@ -3344,7 +3356,12 @@ def signal_phase_coverage(
             report.append(str(inp.get("content") or ""))
         elif A22_REPORT_FILE in (shell := _shell_text(inp)):
             # A Code Mode write() carries its newlines as \n escapes.
-            report.append(shell.replace("\\n", "\n"))
+            shell = shell.replace("\\n", "\n")
+            report.append(shell)
+            # The written Markdown alone, without the command line before it:
+            # a heredoc's body, and the content argument of write().
+            report.append(shell.partition("\n")[2])
+            report.extend(shell[m.end() :] for m in A22_WRITE_CONTENT.finditer(shell))
     if not any(
         A22_B21_NONE.search(t)
         or A22_B21_TABLE.search(t)
