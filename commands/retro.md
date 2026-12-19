@@ -233,6 +233,9 @@ PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${C
 bash ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/find-installed-skills.sh
 ```
 
+Keep the `find-org-skills.py` output: Phase 4 reads the same catalogue and
+does not need a second call in this run.
+
 Given what this session did, name the skills that should have triggered and
 were never invoked. The entry's `installed` field decides the outcome:
 
