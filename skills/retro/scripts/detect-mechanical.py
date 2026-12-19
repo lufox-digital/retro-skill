@@ -2966,6 +2966,9 @@ def signal_memory_store_write(tool_uses) -> list[dict]:
             if store and not skipped:
                 add(i, path, store)
         code = inp.get("code")
+        # An errored script counts as not run. That keeps a refused script or
+        # write out, and misses a write made before a later statement failed:
+        # over 285 transcripts, removing this guard changed no A21 finding.
         if name == CODE_MODE_TOOL and not is_error and isinstance(code, str):
             scripts.append((i, code))
     if any(getattr(use, "virtual", False) for use in tool_uses):

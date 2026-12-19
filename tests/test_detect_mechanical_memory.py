@@ -278,6 +278,22 @@ class PersonalStoreWriteTest(unittest.TestCase):
         )
         self.assertEqual(a21(events), [])
 
+    def test_code_mode_script_that_errored_does_not_fire(self):
+        # Error results of real scripts: refused by a hook, not parsed, or
+        # stopped at the write itself.
+        code = 'await write("~/.claude/rules/inbox.md", text);'
+        for result in (
+            "PreToolUse:REPL hook error: This REPL script starts a chain",
+            "Syntax error, so nothing ran",
+            "Nothing ran: it uses a variable that has no value",
+            "Error: write /home/u/.claude/rules/inbox.md: Permission denied",
+        ):
+            with self.subTest(result=result):
+                events = tool_use_pair(
+                    "toolu_01", "REPL", {"code": code}, result, is_error=True
+                )
+                self.assertEqual(a21(events), [])
+
     def test_code_mode_literal_without_recorded_call_fires(self):
         events = code_mode_events('await write("~/.claude/rules/inbox.md", text);')
         self.assertEqual(
