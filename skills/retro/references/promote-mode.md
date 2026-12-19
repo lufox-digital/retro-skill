@@ -108,8 +108,9 @@ are (rule 1), so the same findings reappear on every run. Three binding rules:
    afterwards that fences are balanced and the section count dropped by exactly
    the number removed.
 
-The three rules apply to each unit. A preamble or a file unit leaves as text,
-never as a file: Claude Code loads the global rules file in every session.
+The three rules apply to each unit. In the global rules file, a preamble or a
+file unit leaves as text, never as a file: Claude Code loads that file in every
+session.
 Re-check its `content_sha256` over the whole slice first, as rule 3 says. Then
 remove the unit's prose and keep its frontmatter, its top-level title and a
 note that the sections refer to, such as a pointer to where the `[→A…]`
