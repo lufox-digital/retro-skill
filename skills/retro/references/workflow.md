@@ -119,6 +119,19 @@ retro ran earlier in the session, neither reading exists: run a Sweep of the
 session instead of asking. This applies only to such an argument; a described
 problem, even one that mentions retro in passing, is a Spotlight as usual.
 
+An argument with no mode word that asks about earlier sessions or a period
+(`/retro on past sessions retros, …`, `/retro last week?`) leaves the mode and
+the sessions open. Before Phase 1, ask one question that names each reading
+that exists: Audit; Outcome, only for sessions that ended more than 24 hours
+ago; and a Sweep or Spotlight of this session, only when it holds work before
+this invocation. Outcome needs a session id or a number of days: when the
+argument gives neither, ask for it in the same question. When the argument
+means a set of sessions that no reading selects, such as the sessions that
+hold a retro run, say so there too. Then run the reading or the combination
+the user chose. When an argument matches both this rule and the one above,
+this rule applies. A described problem in this session that mentions an
+earlier session is a Spotlight as usual.
+
 ### Outcome — `/retro outcome [session-id|--since N]`
 
 Replay a past session through the lens of what happened to its output afterwards
@@ -756,7 +769,9 @@ line, `python3 -m`) is no call. A22 also reports a run whose report holds neithe
 under `~/.claude/retro/reports/` counts. Each A22 finding answers question 2:
 a deviation line explains a skip, it does not replace the call. Outcome,
 Audit, Promote and Done are not checked, and A22 reports nothing without
-`--since-command`.
+`--since-command`. A22 takes the mode from the argument as typed: when the
+mode question chose only Outcome or Audit, or a Sweep that took the fast
+exit, A22's findings do not apply.
 
 **Three closed questions**, each answered from the transcript, never from
 recollection:

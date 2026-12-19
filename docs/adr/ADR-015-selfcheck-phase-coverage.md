@@ -26,7 +26,10 @@ Phase 11 selects it with `--signals A1,A2,A22`.
   (`complete`, `komplett`, `noted`, `fertig`, `propose`, `vorlegen`),
   `--full`, or `--full` with one answer word is a Sweep (workflow.md
   § Closing question); `outcome`, `audit`, `promote` and
-  `done` are not checked; anything else is a Spotlight.
+  `done` are not checked; anything else is a Spotlight, also an argument
+  that the mode question of `commands/retro.md` resolves. When that question
+  chose only Outcome or Audit, or a Sweep that took the fast exit, Phase 11
+  sets A22's findings aside.
 - `retro_script_not_called` names each required script without a call: a
   Sweep needs `detect-mechanical.py` (Phase 1), `collect-review-findings.py`
   (1b), `find-installed-skills.sh` (2b), `find-org-skills.py` (4) and

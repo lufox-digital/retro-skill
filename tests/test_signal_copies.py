@@ -116,6 +116,27 @@ class SignalCopies(unittest.TestCase):
                 self.assertIn("B25 claims a whole A21 or B8 finding", flat)
                 self.assertIn("the finding counts once in its row", flat)
 
+    def test_both_copies_ask_before_a_run_over_earlier_sessions(self):
+        for path in (COMMAND, SKILL / "references" / "workflow.md"):
+            with self.subTest(file=path.name):
+                flat = " ".join(read(path).split())
+                self.assertIn(
+                    "An argument with no mode word that asks about earlier sessions",
+                    flat,
+                )
+                # Only readings that exist, and a set no reading selects is named.
+                self.assertIn("names each reading that exists", flat)
+                self.assertIn("Outcome needs a session id or a number of days", flat)
+                self.assertIn("matches both this rule and the one above", flat)
+                self.assertIn(
+                    "the mode question chose only Outcome or Audit, or a Sweep that took the fast exit",
+                    flat,
+                )
+                self.assertIn(
+                    "When the argument means a set of sessions that no reading selects",
+                    flat,
+                )
+
     def test_done_mode_knows_every_not_assessable_line(self):
         lines = set(NOT_ASSESSABLE.findall(read(COMMAND)))
         self.assertIn("B24", lines)
