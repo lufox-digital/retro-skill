@@ -31,13 +31,19 @@ Phase 11 selects it with `--signals A1,A2,A22`.
   Sweep needs `detect-mechanical.py` (Phase 1), `collect-review-findings.py`
   (1b), `find-installed-skills.sh` (2b), `find-org-skills.py` (4) and
   `steering-size.py` (4b); a Sweep with a `Fast exit:` line needs only the
-  first two; a Spotlight needs all but `detect-mechanical.py`, because
-  `commands/retro.md` skips Phase 1 there.
-- A call is an interpreter (`uv run`, `python`, `bash`, `sh`) or a command
-  start followed by the script's path, in a Bash command or in the code of a
-  Code Mode (REPL) script. A `grep` or `cat` of the script, or an interpreter run with `-m` or `-c`
-  (`python3 -m py_compile`), is no call, and
-  the self-check's own `--since-command` pre-pass is not Phase 1.
+  first two; a Spotlight needs the last three, because it skips Phase 1 and
+  runs Phase 1b only for an argument about a review (`workflow.md`). A Codex
+  run's `find-org-skills.py --host codex` call covers Phase 2b, since the
+  shell scanner reads Claude caches only (`skill-discovery.md`).
+- A call is a command in the shell syntax tree (tree-sitter-bash) whose
+  program is the script's path, or an interpreter (`uv run`, `python`,
+  `bash`, `sh`, or one a variable names) whose first operand is the script;
+  `env`, `timeout` and similar wrappers are stepped over. It counts in a Bash
+  command and in a `$` template literal of a Code Mode (REPL) script. An
+  argument, a string or a heredoc body is no command, so a `grep`, a `cat`, an
+  interpreter run with `-m` or `-c` and a report line that names the script
+  are no call, and the self-check's own `--since-command` pre-pass is not
+  Phase 1.
 - A `find-org-skills.py` call earlier in the session counts:
   `skill-discovery.md` caches the catalogue per session. No other script may
   come from before the run.

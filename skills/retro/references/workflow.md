@@ -728,7 +728,8 @@ or a Codex skill link such as
 event injects a skill, its name and path must match the human link.
 Quoted links and indented code examples do not move the start. The
 agent's own `Skill` call of `retro` or `retro:retro` counts too: a trigger
-phrase starts Done mode that way, without command tags. Exit 2
+phrase starts Done mode that way, without command tags, and passes
+`args: "done"` so that A22 reads the mode. Exit 2
 means no list to read — no `/retro` ran, the name was refused, or the
 transcript is unsupported (that one prints `"findings": []` with
 `"findings_total": null`). Read an empty list as "none found" only after exit
@@ -740,11 +741,14 @@ each required script with no call in the run (`retro_script_not_called`,
 with `script` and `phase`): `detect-mechanical.py` (Phase 1, not the
 self-check's own call), `collect-review-findings.py` (1b),
 `find-installed-skills.sh` (2b), `find-org-skills.py` (4) and
-`steering-size.py` (4b). Spotlight skips Phase 1; a Sweep whose report holds
-a `Fast exit:` line needs only Phases 1 and 1b. A `find-org-skills.py` call
+`steering-size.py` (4b). Spotlight needs only 2b, 4 and 4b; a Sweep whose
+report holds a `Fast exit:` line needs only Phases 1 and 1b. On a Codex run,
+`find-org-skills.py --host codex` covers 2b. A `find-org-skills.py` call
 earlier in the session counts, since the catalogue is cached per session
-(`skill-discovery.md`). A call counts in a Bash command and in the code of a
-Code Mode (REPL) script. A22 also reports a run whose report holds neither a
+(`skill-discovery.md`). A call is a command of the shell syntax tree that
+runs the script, in a Bash command or in a `$` template literal of a Code
+Mode (REPL) script; a command that only names it (`grep`, `cat`, a report
+line, `python3 -m`) is no call. A22 also reports a run whose report holds neither a
 `B21: none` line nor a B21 table (`b21_statement_missing`); a report file
 under `~/.claude/retro/reports/` counts. Each A22 finding answers question 2:
 a deviation line explains a skip, it does not replace the call. Outcome,
@@ -770,7 +774,9 @@ is no finding, and the phase prints one line:
 Phase 11 (self-check): nothing found — 0 script errors, 0 deviations, invocation unambiguous.
 ```
 
-**Bounded output.** At most two findings. A finding with a cause retro-skill
+**Bounded output.** At most two findings. All A22 findings of a run count as
+one: a question-2 finding that lists every missing script and the missing B21
+form. A finding with a cause retro-skill
 can remove becomes a `skill-update` proposal against retro-skill (the catalogue
 entry that owns `retro`), through Phase 8 like any other proposal. A finding
 without such a cause — a one-off slip the text already forbids — is reported

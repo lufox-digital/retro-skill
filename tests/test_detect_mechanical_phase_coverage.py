@@ -467,5 +467,115 @@ class PhaseCoverage(unittest.TestCase):
         self.assertEqual(json.loads(out.stdout)["findings"], [])
 
 
+class CallReading(unittest.TestCase):
+    """Second review round: a call is a command of the shell syntax tree."""
+
+    def _without_phase_4(self, *extra: list[dict]) -> list[dict]:
+        events = [_command()] + PHASE_1 + PHASE_1B + PHASE_2B + PHASE_4B
+        for part in extra:
+            events += part
+        return events + [_text("B21: none")]
+
+    def test_a_report_that_names_the_script_is_no_call(self):
+        heredoc = _bash(
+            "h",
+            "cat > ~/.claude/retro/reports/s.md <<'EOF'\n"
+            "Phase 4: skipped - opened skills by path instead of "
+            + BACKTICK
+            + "find-org-skills.py"
+            + BACKTICK
+            + "\nEOF",
+        )
+        unquoted = _bash(
+            "u",
+            "cat > /tmp/r.md <<EOF\n"
+            + BACKTICK
+            + SCRIPTS
+            + "/find-org-skills.py"
+            + BACKTICK
+            + " was not run\nEOF",
+        )
+        echo = _bash(
+            "e",
+            'echo "Phase 4: skipped (find-org-skills.py not run)" '
+            ">> ~/.claude/retro/reports/s.md",
+        )
+        write = _call(
+            "w",
+            {
+                "code": "await write('/home/u/r.md', "
+                + BACKTICK
+                + "find-org-skills.py was not run\n"
+                + BACKTICK
+                + ");"
+            },
+            name="REPL",
+        )
+        for name, part in (
+            ("heredoc", heredoc),
+            ("unquoted", unquoted),
+            ("echo", echo),
+            ("write", write),
+        ):
+            with self.subTest(name=name):
+                findings = _findings(self._without_phase_4(part))
+                self.assertEqual(_missing(findings), ["find-org-skills.py"])
+
+    def test_a_tool_that_only_reads_the_script_is_no_call(self):
+        for command in (
+            f"uv run ruff check {SCRIPTS}/find-org-skills.py",
+            f"uv run python -m py_compile {SCRIPTS}/find-org-skills.py",
+            "find-org-skills.py --help",
+        ):
+            with self.subTest(command=command):
+                findings = _findings(self._without_phase_4(_bash("t", command)))
+                self.assertEqual(_missing(findings), ["find-org-skills.py"])
+
+    def test_wrapper_forms_of_a_call_count(self):
+        for command in (
+            f'"$PY" {SCRIPTS}/find-org-skills.py',
+            f'timeout 60 "$PY" {SCRIPTS}/find-org-skills.py',
+            f"env -u VIRTUAL_ENV python3 -I {SCRIPTS}/find-org-skills.py",
+            f"bash -c 'uv run {SCRIPTS}/find-org-skills.py'",
+            f"cd /r && PY=x {UV}{SCRIPTS}/find-org-skills.py | jq .",
+        ):
+            with self.subTest(command=command):
+                findings = _findings(self._without_phase_4(_bash("t", command)))
+                self.assertEqual(_missing(findings), [])
+
+    def test_a_spotlight_needs_no_review_collector(self):
+        events = (
+            [_command('"the assistant kept using npm"')]
+            + PHASE_2B
+            + PHASE_4
+            + PHASE_4B
+            + [_text("B21: none")]
+        )
+        self.assertEqual(_missing(_findings(events)), [])
+
+    def test_a_codex_catalogue_call_covers_phase_2b(self):
+        codex = _script("c", "find-org-skills.py", "--host codex")
+        events = (
+            [_command()] + PHASE_1 + PHASE_1B + codex + PHASE_4B + [_text("B21: none")]
+        )
+        self.assertEqual(_missing(_findings(events)), [])
+
+    def test_a_bold_label_before_the_colon_counts(self):
+        events = [_command()] + SWEEP_CALLS + [_text("- **B21**: none")]
+        self.assertFalse(_b21(_findings(events)))
+
+    def test_a_code_mode_report_write_with_escaped_newlines_counts(self):
+        write = _call(
+            "w",
+            {
+                "code": "await write('/home/u/.claude/retro/reports/s-1.md', "
+                "'# Report\\n\\nB21: none\\n');"
+            },
+            name="REPL",
+        )
+        events = [_command()] + SWEEP_CALLS + write + [_text("Report written.")]
+        self.assertFalse(_b21(_findings(events)))
+
+
 if __name__ == "__main__":
     unittest.main()

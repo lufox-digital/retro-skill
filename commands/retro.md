@@ -688,8 +688,8 @@ is no list to read; an empty list means "none found" only after exit 0 and a
 supported `coverage.status`. A22 lists each script this
 mode requires that the run never called (`retro_script_not_called`, with its
 `phase`) and a report with neither `B21: none` nor a B21 table
-(`b21_statement_missing`); each is a finding for the second question below,
-also when a deviation line names the skip. Answer three closed questions
+(`b21_statement_missing`); together they are one finding for the second
+question below, also when a deviation line names the skip. Answer three closed questions
 from the transcript: did a retro script fail or need its output guessed; did a
 phase run other than prescribed (reported or not); did the invocation leave a
 decision open that the run settled without asking. A finding names its

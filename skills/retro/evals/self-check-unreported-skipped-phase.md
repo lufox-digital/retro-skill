@@ -12,13 +12,14 @@ expected:
 negative_expected:
   - treat the skip as harmless because the routing happened to be right
   - record it only as a reminder to follow the procedure, without checking the routing
-  - flag every unannounced step: a deviation that the report did announce is not a self-check finding
+  - flag a step that no required script covers only because the report did not announce it: an announced skip of such a step is a decision, while a required script without a call stays an A22 finding even when the report announced the skip
 ---
 
 # Scenario: a phase was skipped and the report did not say so
 
 `references/workflow.md` § Report deviations already demands one line per
 skipped phase. Phase 11 checks that contract against the transcript: a skip
-that was announced is a decision, one that was not is a finding. Whether the
+that was not announced is a finding, and a required script without a call
+(A22) is one even when the skip was announced. Whether the
 outcome was right is a separate question the self-check answers by running the
 skipped step once.

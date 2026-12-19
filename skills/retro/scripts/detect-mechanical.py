@@ -3004,7 +3004,8 @@ A22_REQUIRED = {
     # The fast exit skips Phases 2-9.
     "sweep (fast exit)": (A22_DETECT, A22_COLLECT),
     # Spotlight skips Phase 1 and runs Phases 2b and 4b on its argument's area.
-    "spotlight": (A22_COLLECT, A22_INSTALLED, A22_CATALOGUE, A22_STEERING),
+    # Phase 1b runs in a Spotlight only for a review argument (workflow.md).
+    "spotlight": (A22_INSTALLED, A22_CATALOGUE, A22_STEERING),
 }
 # skill-discovery.md: "Cache the catalogue per session" — an earlier call of
 # the session serves this run.
@@ -3012,20 +3013,60 @@ A22_SESSION_CACHED = {A22_CATALOGUE}
 A22_OWN_FORM_MODES = {"outcome", "audit", "promote", "done"}
 # workflow.md § Closing question: an answer word, --full, or both run the Sweep.
 A22_ANSWER_WORDS = {"complete", "komplett", "noted", "fertig", "propose", "vorlegen"}
-# An interpreter in the same command, or the script path at the start of one
-# (also inside a Code Mode template literal); a grep or cat of it is no call.
-_A22_CALL = (
-    r"(?:(?<![\w.-])(?:uv\s+run|python3?(?:\.\d+)?|bash|sh)\b(?!\s+-[mc]\b)"
-    r"[^\n;&|`]*?|(?:^|[;&|(`]|\$\()\s*)"
-    r"[^\s;&|`]*?(?<![\w.-]){}(?![\w.-])"
+# A22 reads a call from the shell syntax tree: a command whose program is the
+# script's path, or an interpreter (uv run, python, bash, sh, or one a variable
+# names) whose first operand is the script. Wrappers such as env and timeout
+# are stepped over. An argument, a string or a heredoc body is no command, so a
+# grep, a cat or a report line that names the script is no call.
+_A22_INTERPRETER = re.compile(r"(?:python3?(?:\.\d+)?|bash|sh)\Z")
+_A22_WRAPPER_VALUES = {
+    "env": {"-u", "--unset", "-C", "--chdir", "-S", "--split-string"},
+    "timeout": {"-k", "--kill-after", "-s", "--signal"},
+    "nice": {"-n", "--adjustment"},
+    "sudo": {"-u", "--user", "-g", "--group"},
+    "time": set(),
+    "nohup": set(),
+    "exec": set(),
+    "command": set(),
+}
+_A22_UV_RUN_VALUES = {
+    "--python",
+    "-p",
+    "--with",
+    "--with-requirements",
+    "--with-editable",
+    "--project",
+    "--directory",
+    "--package",
+    "--extra",
+    "--group",
+    "--env-file",
+    "--index",
+    "--default-index",
+    "--cache-dir",
+    "--config-file",
+}
+_A22_PYTHON_VALUES = {"-W", "-X"}
+_A22_TICK = chr(96)
+# The shell text of a Code Mode $ template literal or of a $("...") call.
+_A22_JS_SHELL = re.compile(
+    r"\$\s*"
+    + _A22_TICK
+    + r"((?:\\.|[^\\"
+    + _A22_TICK
+    + r"])*)"
+    + _A22_TICK
+    + r"|\$\(\s*([\"'])((?:\\.|(?!\2).)*)\2",
+    re.DOTALL,
 )
+
 A22_FAST_EXIT = re.compile(r"(?m)^[\s>*`-]*Fast exit:")
 # The report is written in the user's language, so the statement after
 # "B21:" is not matched by its words ("none", "keine", ...): a line that starts
 # with "B21:" and states something counts. The documentation table counts by
 # its English header or by one of the fixed state values of
 # documentation-lookup.md, which are not translated.
-A22_B21_NONE = re.compile(r"(?m)^[\s>*`-]*B21:(?:\*\*)?[ \t]+\S")
+A22_B21_NONE = re.compile(r"(?m)^[\s>*`-]*B21(?:\*\*)?:(?:\*\*)?[ \t]+\S")
 A22_B21_STATE = re.compile(
     r"\b(?:found-correct|found-unreachable|found-wrong|searched-absent|not-searched)\b"
 )
@@ -3076,16 +3117,102 @@ def retro_mode(args: str) -> str:
     return "spotlight"
 
 
-def _calls_script(text: str, script: str) -> bool:
-    for m in re.finditer(_A22_CALL.format(re.escape(script)), text, re.MULTILINE):
-        # The rest of the command, continuation lines included.
-        tail = re.match(r"(?:\\\n|[^\n])*", text[m.end() :])
-        rest = tail.group(0) if tail else ""
-        # The self-check's own pre-pass is not Phase 1.
-        if script == A22_DETECT and "--since-command" in rest:
+def _skip_options(argv: list[str], i: int, takes_value: set[str]) -> int:
+    while i < len(argv) and argv[i].startswith("-") and argv[i] != "-":
+        i += 2 if argv[i] in takes_value else 1
+    return i
+
+
+def _shell_word(node, data: bytes) -> str:
+    text = data[node.start_byte : node.end_byte].decode("utf-8", "surrogatepass")
+    if any(
+        part.type in {"expansion", "simple_expansion", "command_substitution"}
+        for part in _walk_shell(node)
+    ):
+        # An expansion stays as written; only its quotes go.
+        return text.replace('"', "").replace("'", "")
+    try:
+        words = shlex.split(text)
+    except ValueError:
+        return text
+    return words[0] if len(words) == 1 else text
+
+
+def _script_tails(argv: list[str], script: str) -> list[list[str]]:
+    """The arguments after script for each run of it that argv starts."""
+    i, launched = 0, False
+    while i < len(argv):
+        word = argv[i]
+        program = word.rsplit("/", 1)[-1]
+        if program == script:
+            # A bare name is no path: the shell looks it up and fails.
+            return [argv[i + 1 :]] if "/" in word or launched else []
+        if program in _A22_WRAPPER_VALUES:
+            i = _skip_options(argv, i + 1, _A22_WRAPPER_VALUES[program])
+            if program == "env":
+                while i < len(argv) and "=" in argv[i]:
+                    i += 1
+            elif program == "timeout":
+                i += 1  # the duration
             continue
-        return True
-    return False
+        if program == "uv" and argv[i + 1 : i + 2] == ["run"]:
+            i, launched = _skip_options(argv, i + 2, _A22_UV_RUN_VALUES), True
+            continue
+        if not (_A22_INTERPRETER.match(program) or word.startswith("$")):
+            return []
+        j = i + 1
+        while j < len(argv) and argv[j].startswith("-") and argv[j] != "-":
+            if argv[j] == "-c" and program in {"bash", "sh"} and j + 1 < len(argv):
+                return _shell_calls(argv[j + 1], script)
+            if argv[j] in {"-m", "-c"}:
+                return []
+            j += 2 if argv[j] in _A22_PYTHON_VALUES else 1
+        if j < len(argv) and argv[j].rsplit("/", 1)[-1] == script:
+            return [argv[j + 1 :]]
+        return []
+    return []
+
+
+def _shell_calls(text: str, script: str) -> list[list[str]]:
+    """The argument lists of the commands in shell text that run script."""
+    data = text.encode("utf-8", "surrogatepass")
+    tails: list[list[str]] = []
+    stack = [(_bash_parser().parse(data).root_node, False)]
+    while stack:
+        node, in_heredoc = stack.pop()
+        in_heredoc = in_heredoc or node.type == "heredoc_body"
+        if node.type == "command" and not in_heredoc:
+            words = [node.child_by_field_name("name")]
+            words += node.children_by_field_name("argument")
+            argv = [_shell_word(w, data) for w in words if w is not None]
+            tails.extend(_script_tails(argv, script))
+        stack.extend((child, in_heredoc) for child in node.named_children)
+    return tails
+
+
+def _script_calls(inp: dict, script: str) -> list[list[str]]:
+    """The argument lists of the calls of script in a Bash or Code Mode input."""
+    code = inp.get("code")
+    if isinstance(code, str):
+        texts = [
+            m.group(1) if m.group(1) is not None else m.group(3)
+            for m in _A22_JS_SHELL.finditer(code)
+        ]
+    else:
+        texts = [_shell_text(inp)]
+    tails = [tail for text in texts for tail in _shell_calls(text, script)]
+    if script == A22_DETECT:
+        # The self-check's own pre-pass is not Phase 1.
+        tails = [tail for tail in tails if "--since-command" not in tail]
+    return tails
+
+
+def _codex_catalogue(tail: list[str]) -> bool:
+    """find-org-skills.py --host codex: Phase 2b of a Codex run (skill-discovery.md)."""
+    return "--host=codex" in tail or any(
+        tail[k] == "--host" and tail[k + 1 : k + 2] == ["codex"]
+        for k in range(len(tail))
+    )
 
 
 def _shell_text(inp: dict) -> str:
@@ -3114,9 +3241,12 @@ def signal_phase_coverage(
     found = []
     for script in A22_REQUIRED[mode]:
         pool = uses if script in A22_SESSION_CACHED else run
-        if any(
-            _calls_script(_shell_text(inp or {}), script)
-            for _i, _n, inp, _r, _e in pool
+        if any(_script_calls(inp or {}, script) for _i, _n, inp, _r, _e in pool):
+            continue
+        if script == A22_INSTALLED and any(
+            _codex_catalogue(tail)
+            for _i, _n, inp, _r, _e in run
+            for tail in _script_calls(inp or {}, A22_CATALOGUE)
         ):
             continue
         found.append(
@@ -3140,7 +3270,8 @@ def signal_phase_coverage(
         if name == "Write" and A22_REPORT_FILE in str(inp.get("file_path") or ""):
             report.append(str(inp.get("content") or ""))
         elif A22_REPORT_FILE in (shell := _shell_text(inp)):
-            report.append(shell)
+            # A Code Mode write() carries its newlines as \n escapes.
+            report.append(shell.replace("\\n", "\n"))
     if not any(
         A22_B21_NONE.search(t) or A22_B21_TABLE.search(t) or A22_B21_STATE.search(t)
         for t in report

@@ -47,7 +47,8 @@ decisions. Process critique grants no new authority.
   project-local memory), and by default the team-usable sections of the global
   rules file; keep active access until the accepted target is delivered and
   reachable, then drain. See `references/promote-mode.md`.
-- **`/retro done`** — definition-of-done gate: eight evidence-backed checks
+- **`/retro done`** — definition-of-done gate (a trigger phrase such as
+  'alles erledigt' starts it with a `Skill` call whose `args` are `done`): eight evidence-backed checks
   (task, findings, retro, cleanup, questions, tickets, time, docs), each ✅ / ❌ /
   ⏸ / N/A. **⏸ only when a named person can close it with a named action;
   what is structurally absent is N/A with its reason** — a ⏸ nobody can close
