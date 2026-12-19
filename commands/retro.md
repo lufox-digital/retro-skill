@@ -224,16 +224,33 @@ See `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/friction-catalog.md` Schicht 
 
 ## Phase 2b: Trigger Coverage (B15)
 
-List every installed skill with its `description`:
+List every skill in every configured marketplace, installed or not, with its
+`description`, and the installed skills outside any marketplace
+(`~/.claude/skills/`, the project's `.claude/skills/`):
 
 ```bash
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_PLUGIN_ROOT}/skills/retro" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/find-org-skills.py
 bash ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/find-installed-skills.sh
 ```
 
 Given what this session did, name the skills that should have triggered and
-were never invoked. A miss whose cause is weak or missing trigger words in the
-description is a `skill-update` to that description. Without a miss, the
-report carries `Phase 2b (trigger coverage): nothing — <n> descriptions read`.
+were never invoked. The entry's `installed` field decides the outcome:
+
+- **Installed, never invoked.** A miss whose cause is weak or missing trigger
+  words in the description is a `skill-update` to that description.
+- **Should have triggered, not installed.** The skill could not load, so its
+  description is not the cause. Recommend installing it, as for B7, naming its
+  `plugin` and `marketplace` (Claude Code:
+  `claude plugin install <plugin>@<marketplace>`). Installing changes the
+  user's configuration: the user decides, retro does not materialize it. The
+  entry carries `description_source: "catalogue"`, a listing summary that can
+  under-describe what the skill routes; read the skill at `repo_url` before
+  calling a no-match conclusive.
+
+Without a miss, the report carries
+`Phase 2b (trigger coverage): nothing — <n> descriptions read (<i> installed, <c> catalogue-only)`.
+`<i>` counts each installed skill once, whichever list or cached copy names it;
+`<c>` counts the entries with `installed: false`; `<n>` is their sum.
 
 ## Phase 3: Cross-Session
 

@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: Lufox Digital GmbH
+
+"""Phase 2b (B15) reads the whole skill catalogue, not only installed skills.
+
+Phase 2b listed installed skills only, through find-installed-skills.sh. A
+skill that should have triggered but was not installed was invisible to it:
+in one catalogue 356 of 520 skills across 9 marketplaces were not installed.
+The phase now also reads find-org-skills.py and names such a skill as its own
+outcome, an install recommendation, beside the description miss of an
+installed skill (ADR-018).
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import re
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SKILL = REPO_ROOT / "skills" / "retro"
+COMMAND = REPO_ROOT / "commands" / "retro.md"
+CATALOG = SKILL / "references" / "friction-catalog.md"
+ROUTING = SKILL / "references" / "classification-heuristic.md"
+
+# The fields of a find-org-skills.py entry that the Phase 2b section reads.
+FIELDS = ("installed", "plugin", "marketplace", "description_source", "repo_url")
+REPORT_LINE = (
+    "Phase 2b (trigger coverage): nothing — <n> descriptions read "
+    "(<i> installed, <c> catalogue-only)"
+)
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def phase_2b(command: str) -> str:
+    """The text of `## Phase 2b` up to the next level-2 heading."""
+    match = re.search(r"(?ms)^## Phase 2b\b.*?(?=^## )", command)
+    assert match, "commands/retro.md has no '## Phase 2b' section"
+    return match.group(0)
+
+
+def b15_row(path: Path) -> str:
+    match = re.search(r"(?m)^\| \**B15\b.*$", read(path))
+    assert match, f"{path.name} has no B15 row"
+    return match.group(0)
+
+
+def load_find_org_skills():
+    path = SKILL / "scripts" / "find-org-skills.py"
+    spec = importlib.util.spec_from_file_location("find_org_skills", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class TriggerCoverageReadsTheCatalogue(unittest.TestCase):
+    def setUp(self):
+        self.section = phase_2b(read(COMMAND))
+
+    def test_both_inventories_are_listed(self):
+        self.assertIn("scripts/find-org-skills.py", self.section)
+        # Skills outside any marketplace (~/.claude/skills, a project's
+        # .claude/skills) are in the installed-only scan alone.
+        self.assertIn("scripts/find-installed-skills.sh", self.section)
+
+    def test_not_installed_is_its_own_outcome(self):
+        self.assertIn("should have triggered, not installed", self.section.lower())
+        self.assertRegex(self.section, r"[Rr]ecommend installing it")
+        # The description miss of an installed skill stays a skill-update.
+        self.assertRegex(self.section, r"`skill-update` to that description")
+
+    def test_catalogue_text_is_flagged(self):
+        self.assertIn('`description_source: "catalogue"`', self.section)
+
+    def test_report_line_splits_the_count(self):
+        self.assertIn(REPORT_LINE, self.section)
+
+    def test_the_fields_named_exist_in_the_script_output(self):
+        for field in FIELDS:
+            self.assertRegex(self.section, rf"`{field}[`:]")
+        home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, home, ignore_errors=True)
+        plugins = home / "plugins"
+        manifest = plugins / "marketplaces" / "mp" / ".claude-plugin"
+        manifest.mkdir(parents=True)
+        (manifest / "marketplace.json").write_text(
+            json.dumps(
+                {
+                    "name": "mp",
+                    "plugins": [
+                        {
+                            "name": "absent",
+                            "description": "Absent skill",
+                            "source": {"source": "github", "repo": "org/absent"},
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        (plugins / "known_marketplaces.json").write_text(
+            json.dumps({"mp": {"installLocation": str(manifest.parent)}}),
+            encoding="utf-8",
+        )
+        (entry,) = load_find_org_skills().collect(home)
+        self.assertFalse(entry["installed"])
+        self.assertEqual(entry["description_source"], "catalogue")
+        self.assertEqual((entry["plugin"], entry["marketplace"]), ("absent", "mp"))
+        for field in FIELDS:
+            self.assertIn(field, entry)
+
+    def test_the_catalog_and_routing_rows_agree(self):
+        catalog = b15_row(CATALOG)
+        self.assertIn("find-org-skills.py", catalog)
+        self.assertIn("not installed", catalog)
+        self.assertIn("recommend installing it", b15_row(ROUTING))
+
+
+if __name__ == "__main__":
+    unittest.main()
