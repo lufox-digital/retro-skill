@@ -29,7 +29,7 @@ uncovered decisions.
 | 3 | `skill-update` | Existing skill missing instruction or has wrong guidance | `skill-repo-skill` (defines `materialization-contract`) | PR to skill **source repo** (never cache) |
 | 4 | `new-skill` | Friction is skill-shaped gap, no existing skill matches | `skill-repo-skill` (defines scaffolding) | New repo via scaffolding workflow |
 | 5 | `checkpoint` | Mechanically detectable rule, regex/script possible | `automated-assessment-skill` (defines YAML schema) | Entry in target skill's `checkpoints.yaml` |
-| 6 | `harness-artefact` | Repo missing hook / CI / template | `agent-harness-skill` (defines artefact templates) | Hook / CI workflow / PR template in target repo |
+| 6 | `harness-artefact` | Repo missing hook / CI / template | `agent-harness-skill` (defines artefact templates) | Hook / CI workflow / PR template in target repo, or a hook in the owning skill's plugin (§6, "Carrier") |
 | 7 | `canonical-source` | The fact's canonical owner is an artefact outside the agent system: upstream docs, code, schema, handbook, or a team record such as the inventory, a ticket, repository docs, a runbook or the wiki (Axis 0 in `classification-heuristic.md`) | Domain skill's contribution reference (e.g. `typo3-docs`'s `upstream-docs-contribution.md`); mechanics per `patch-workflow.md`; a team record through its owning integration | PR/patch to the canonical source (docs repo, defining code, manifest), or an approved edit of the team record |
 
 ## Format details
@@ -188,13 +188,11 @@ Example:
 ### 6. `harness-artefact` — Bootstrap
 
 Invokes `agent-harness-skill` bootstrap for a specific artefact:
-- **agent-harness hook** — a Claude Code `PreToolUse`/`Stop` hook wired in
-  `~/.claude/settings.json` (deny or systemMessage nudge). This is the
-  instrument for rules the *agent* keeps violating across every repo — a
-  merge gate on `gh pr merge`, a deny on hand-rolled poll loops. Reach is one
-  machine/user, not a team; when the same gate belongs to teammates, pair it
-  with a `skill-update` carrying the install recipe (script + settings.json
-  wiring), per "Paired materialization" below.
+- **agent-harness hook** — a Claude Code `PreToolUse`/`Stop` hook (deny or
+  systemMessage nudge). This is the instrument for rules the *agent* keeps
+  violating across every repo — a merge gate on `gh pr merge`, a deny on
+  hand-rolled poll loops. Its carrier is the plugin of the skill that owns the
+  topic, which reaches every user of that skill; see "Carrier" below.
 - pre-commit hook (lefthook / captainhook / husky / pre-commit)
 - linter or static-analysis rule — a new ESLint/PHPStan/golangci-lint rule, a
   raised analyzer level, a `.yamllint.yml` rule, `fail_level: error` on a
@@ -204,6 +202,26 @@ Invokes `agent-harness-skill` bootstrap for a specific artefact:
 - branch protection / ruleset — server-side, the only instrument nobody bypasses
 - PR or MR template
 - AGENTS.md / docs/ scaffolding
+
+**Carrier — where the artefact lives.** Prefer a carrier the team shares:
+
+- a hook or check shipped by the plugin of the skill that owns the topic
+  (`hooks/hooks.json` in that skill's source repository; mechanics in
+  `skill-repo-skill/references/plugin-hooks.md`), for a rule about agent
+  behaviour that holds in every repository;
+- any file or setting of the repository whose work it guards (CI, pre-commit, analyzer configuration, Makefile target, ruleset, branch protection, template, `AGENTS.md` or `docs/` scaffolding), for a rule about that repository.
+
+A fix of an existing artefact stays in its carrier; moving it is a separate
+proposal.
+
+A hook in the user's personal configuration (`~/.claude/hooks/`,
+`~/.claude/settings.json`) reaches one user. It is right only for the user's
+own preference, or when no shared carrier can run it (the check needs a
+credential, a path or a tool that exists only on the user's machine); the
+proposal then says which of the two holds and why. Every `harness-artefact`
+proposal names its carrier and its audience: who runs the artefact once it
+lands — the users of a plugin, the contributors and CI of a repository, or one
+user.
 
 Materialization mechanics — target-repo selection, verify-before-bootstrap,
 CI/hook parity, and why server-side rules cannot be a PR — are in
@@ -337,8 +355,9 @@ Rules, all binding:
 - **Both parts appear as separate rows in the Phase-10 report**, so a pair that
   half-fails is visible rather than reported as done.
 
-Pair only when the second half is real. A gate that is meaningful in exactly
-one repo — a project-specific path, a one-off migration guard — is a plain
+Pair only when the second half is real. A hook shipped by the owning skill's
+plugin has no second half: installing the plugin installs the gate. A gate that
+is meaningful in exactly one repo — a project-specific path, a one-off migration guard — is a plain
 `harness-artefact` with no second half; an upstream fact no skill currently
 duplicates is a plain `canonical-source` with no second half.
 

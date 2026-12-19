@@ -5,7 +5,8 @@
 
 How `/retro` materializes the repo-patching destinations: `skill-update`,
 `new-skill` (both against a *skill source repo*), and `harness-artefact`
-(against the *target repo where the friction happened*). See
+(against the *target repo where the friction happened*, or the owning skill's
+source repository for a plugin hook). See
 "Harness artefacts" below for what differs in the third case.
 
 ## Core rule
@@ -423,9 +424,11 @@ This will push to a private host. Proceed? [y/N]
 Remember the covered scope for the session; do not repeat the question for the
 same repository and action.
 
-## Harness artefacts — target repo, not skill repo
+## Harness artefacts — target repo or the owning skill's plugin
 
-`harness-artefact` (destination 6) patches the repo the friction happened in.
+`harness-artefact` (destination 6) patches the repo the friction happened in,
+or, for a hook whose carrier is the owning skill's plugin, that skill's source
+repository.
 Everything above still applies — branch naming, Conventional Commits, DCO
 sign-off, signing, no `--no-verify`, self-review, PR body — with five
 differences.
@@ -433,7 +436,10 @@ differences.
 ### 1. Target selection
 
 The target is the repo the session was working in, not a skill repo. Skill
-discovery does not apply; there is nothing to look up. The instrument is chosen
+discovery does not apply; there is nothing to look up. The exception is a hook
+whose carrier is the owning skill's plugin (`destination-taxonomy.md`,
+"Carrier"): its target is that skill's source repository, found by skill
+discovery. The instrument is chosen
 by enforcement strength, not convenience — see
 `agent-harness-skill/references/enforcement-mechanisms.md`, which ranks all ten
 from server-side to convention-based.
@@ -462,6 +468,12 @@ the real finding is usually that the existing one does not cover this check.
 Extend the existing artefact. Never overwrite a hook config or a workflow file
 with a template — that silently drops whatever the team already enforces.
 
+A plugin hook is checked against the skill's own `hooks/hooks.json` instead,
+and verified as `skill-repo-skill/references/plugin-hooks.md` describes:
+`validate-skill.sh` and the live `claude -p --plugin-dir` check.
+`verify-harness.sh` reads the guarded repository and cannot answer for the
+plugin.
+
 ### 3. CI/hook parity is part of the materialization
 
 If the proposed artefact is a CI check meeting the fast-check definition
@@ -469,6 +481,8 @@ If the proposed artefact is a CI check meeting the fast-check definition
 `enforcement-mechanisms.md`), the same command must also land in the repo's
 pre-commit hook config, in the **same PR**. A CI check without the matching hook
 is a half-materialized proposal; say so rather than shipping the half.
+A plugin hook has no CI counterpart in a repository, so parity does not
+apply to it.
 Parity covers fast checks only and means a pre-commit hook. A check too slow
 for that, such as a full test suite, is no parity case and stays CI-only
 (`enforcement-mechanisms.md`, "What counts as a fast check"). Moving a slow
