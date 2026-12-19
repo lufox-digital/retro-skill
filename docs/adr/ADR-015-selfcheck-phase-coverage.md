@@ -40,8 +40,12 @@ Phase 11 selects it with `--signals A1,A2,A22`.
   come from before the run.
 - `b21_statement_missing` is reported when no assistant text of the run, no
   report file written under `~/.claude/retro/reports/` and no shell command
-  writing there holds a line starting `B21: none` (list, quote or bold forms)
-  or a table header `| Fact | Starting point |`. Phase 11 therefore runs once
+  writing there holds a line that starts with `B21:` and states something
+  (list, quote or bold forms; the words after it follow the user's language,
+  so `B21: keine` counts like `B21: none`), the table header
+  `| Fact | Starting point |`, or one of the untranslated state values of
+  `documentation-lookup.md` (`found-correct`, `searched-absent`, ...).
+  Phase 11 therefore runs once
   the report is written up to its Phase 11 line.
 - A deviation line explains a skip and does not cancel the finding.
 

@@ -3017,7 +3017,15 @@ _A22_CALL = (
     r"[^\s;&|`]*?(?<![\w.-]){}(?![\w.-])"
 )
 A22_FAST_EXIT = re.compile(r"(?m)^[\s>*`-]*Fast exit:")
-A22_B21_NONE = re.compile(r"(?m)^[\s>*`-]*B21:(?:\*\*)? none\b")
+# The report is written in the user's language, so the statement after
+# "B21:" is not matched by its words ("none", "keine", ...): a line that starts
+# with "B21:" and states something counts. The documentation table counts by
+# its English header or by one of the fixed state values of
+# documentation-lookup.md, which are not translated.
+A22_B21_NONE = re.compile(r"(?m)^[\s>*`-]*B21:(?:\*\*)?[ \t]+\S")
+A22_B21_STATE = re.compile(
+    r"\b(?:found-correct|found-unreachable|found-wrong|searched-absent|not-searched)\b"
+)
 A22_B21_TABLE = re.compile(r"(?im)^\s*\|\s*Fact\s*\|\s*Starting point\s*\|")
 A22_REPORT_FILE = "retro/reports/"
 
@@ -3129,7 +3137,10 @@ def signal_phase_coverage(
             report.append(str(inp.get("content") or ""))
         elif A22_REPORT_FILE in (shell := _shell_text(inp)):
             report.append(shell)
-    if not any(A22_B21_NONE.search(t) or A22_B21_TABLE.search(t) for t in report):
+    if not any(
+        A22_B21_NONE.search(t) or A22_B21_TABLE.search(t) or A22_B21_STATE.search(t)
+        for t in report
+    ):
         found.append(
             {
                 "signal": "A22",

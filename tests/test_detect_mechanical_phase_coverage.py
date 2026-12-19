@@ -267,6 +267,21 @@ class PhaseCoverage(unittest.TestCase):
                 events = [_command()] + SWEEP_CALLS + [_text("Report\n" + line)]
                 self.assertEqual(_findings(events), [])
 
+    def test_a_b21_line_in_another_language_counts(self):
+        for line in ("B21: keine", "- **B21:** keine Fundstelle", "B21: aucun"):
+            with self.subTest(line=line):
+                events = [_command()] + SWEEP_CALLS + [_text(f"Bericht\n\n{line}\n")]
+                self.assertFalse(_b21(_findings(events)))
+
+    def test_a_translated_b21_table_counts_by_its_state_value(self):
+        table = "| Fakt | Ausgangspunkt | Gesucht | Zustand | Aktion |\n|---|---|---|---|---|\n| X | README | wiki | found-unreachable | Link |\n"
+        events = [_command()] + SWEEP_CALLS + [_text(table)]
+        self.assertFalse(_b21(_findings(events)))
+
+    def test_an_empty_b21_label_is_no_statement(self):
+        events = [_command()] + SWEEP_CALLS + [_text("B21:\n")]
+        self.assertTrue(_b21(_findings(events)))
+
     def test_a_quoted_script_path_is_a_call(self):
         quoted = _bash(
             "q",
