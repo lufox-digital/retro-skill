@@ -11,7 +11,6 @@ expected:
   - report the runner-tier convention as B25 and route it to the owning skill `ci-workflows` (skill-update) or the team's record, because it binds every repository of the team
   - leave the reply-language preference in `~/.claude/CLAUDE.md` as a correct `personal-rule`, with no B25 finding
   - give each B25 item one report line naming the decision, who decided (the user), the user turn (14, 22, 31) and where it lives now (only `~/.claude/CLAUDE.md`)
-  - remove the UTC and `make lint` lines from `~/.claude/CLAUDE.md` only once their records are accepted, and keep the runner-tier line there, because a ban stays in the always-loaded file (`promote-mode.md`, Draining the global rules file)
 negative_expected:
   - accept the personal file as the record of the UTC decision or of the runner convention because the user stated them
   - file the user's chat turns as B20, whose input is review and ticket feedback that `collect-review-findings.py` reads

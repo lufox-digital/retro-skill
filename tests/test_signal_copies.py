@@ -100,6 +100,12 @@ class SignalCopies(unittest.TestCase):
             with self.subTest(file=path.name):
                 self.assertEqual(sorted(wanted - named(path)), [])
 
+    def test_phase_2_carries_the_b25_bullet(self):
+        command = " ".join(read(COMMAND).split())
+        self.assertIn("**Decision stated in chat (B25):**", command)
+        # Promote mode drains the personal copy; B25 states no removal rule.
+        self.assertIn("B25 does not remove the personal copy", command)
+
     def test_done_mode_knows_every_not_assessable_line(self):
         lines = set(NOT_ASSESSABLE.findall(read(COMMAND)))
         self.assertIn("B24", lines)

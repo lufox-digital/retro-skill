@@ -191,7 +191,7 @@ Phase 10 counts the decisions per signal.
   "always", "never", "we keep X"), and the session recorded it nowhere shared,
   only in a personal file, or in a shared record other than the one its reach
   and kind name. Name who decided; a team or organisation scope needs a decider
-  who owns it, else the proposal goes to that owner. An A6 or A21 candidate
+  who owns it, else the proposal goes to that owner. An A6, A21 or B8 candidate
   that states such a decision is routed here. Route it by reach and kind. For one repository, a standing convention → its
   `AGENTS.md` (`project-rule`); a choice between options, with what was ruled
   out → the place the root `AGENTS.md` declares for decisions
@@ -200,10 +200,8 @@ Phase 10 counts the decisions per signal.
   the project owner. A team or organisation convention → the owning skill (`find-org-skills.py`)
   or the team's record (wiki, ticket); `personal-rule` only for the user's own
   working preference. A rule written on the session's PRs or tickets stays
-  B20. Once the shared record is in effect, the personal copy is removed under
-  the rules of *Draining the global rules file* in `promote-mode.md` (the
-  destination accepted and loaded before the decision it governs; always-on
-  rules and bans stay). One report line per item:
+  B20. B25 does not remove the personal copy: `/retro promote` drains it
+  under its own rules. One report line per item:
   `B25: <decision> — decided by <who> — user turn <n> — <where it lives now>`.
 
 ### Reusable-learning findings (scan even when nothing went wrong)
