@@ -71,8 +71,9 @@ the calls this run made to locate and confirm the transcript, and a retro
 started by a natural-language trigger adds its user message and Skill call.
 The report is then the line `Fast exit: <transcript path>; <each condition
 with its measured value>`, one deviation line for the skipped Phases 2–9,
-`B21: none (fast exit)`, and the Phase 11 line; Phase 11 still runs. Such a
-report is a reasoned no-op for Done gate 3. When a condition fails, one line
+`B21: none (fast exit)`, and the Phase 11 line. Phase 11 still runs, after the
+lines before its own are written: A22 reads the `Fast exit:` line and the B21
+line from the report. Such a report is a reasoned no-op for Done gate 3. When a condition fails, one line
 names it (`No fast exit: <condition> — <measured value>`) and the Sweep
 continues. The fast exit skips the B16–B21 learning scan only because a
 session this short rarely holds one; a convention the user stated in one
@@ -708,8 +709,11 @@ a test that failed in the target repository — belongs to that target, not here
 
 ```bash
 PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/detect-mechanical.py" \
-  --transcript-file <same transcript> --signals A1,A2 --since-command retro
+  --transcript-file <same transcript> --signals A1,A2,A22 --since-command retro
 ```
+
+Run it once the report is written up to its Phase 11 line, so that A22 can
+read the B21 statement.
 
 The transcript is the session's own, located as in § Shared pipeline. Promote
 and Done skip that location step in Phase 1, so they locate it here; when no
@@ -725,12 +729,34 @@ or a Codex skill link such as
 event injects a skill, its name and path must match the human link.
 Quoted links and indented code examples do not move the start. The
 agent's own `Skill` call of `retro` or `retro:retro` counts too: a trigger
-phrase starts Done mode that way, without command tags. Exit 2
+phrase starts Done mode that way, without command tags, and passes
+`args: "done"` so that A22 reads the mode. Exit 2
 means no list to read — no `/retro` ran, the name was refused, or the
 transcript is unsupported (that one prints `"findings": []` with
 `"findings_total": null`). Read an empty list as "none found" only after exit
 0 and a supported `coverage.status`. Keep only the errors whose call ran a
 retro script or read its output; drop the materialization work.
+
+**Phase coverage (A22, ADR-015).** For a Sweep and a Spotlight, A22 lists
+each required script with no call in the run (`retro_script_not_called`,
+with `script` and `phase`): `detect-mechanical.py` (Phase 1, not the
+self-check's own call), `collect-review-findings.py` (1b),
+`find-installed-skills.sh` (2b), `find-org-skills.py` (4) and
+`steering-size.py` (4b). Spotlight needs only 2b, 4 and 4b; a Sweep whose
+report holds a `Fast exit:` line needs only Phases 1 and 1b. On a Codex run,
+`find-org-skills.py --host codex` covers 2b. A `find-org-skills.py` call
+earlier in the session counts, since the catalogue is cached per session
+(`skill-discovery.md`). A call is a command of the shell syntax tree that
+runs the script, in a Bash command or in a `$` template literal of a Code
+Mode (REPL) script. The script text is read only in a session where Claude
+Code recorded no call made inside a script, and always for the script that
+runs this self-check, whose records are written only when it ends; a command that only names it (`grep`, `cat`, a report
+line, `python3 -m`) is no call. A22 also reports a run whose report holds neither a
+`B21: none` line nor a B21 table (`b21_statement_missing`); a report file
+under `~/.claude/retro/reports/` counts. Each A22 finding answers question 2:
+a deviation line explains a skip, it does not replace the call. Outcome,
+Audit, Promote and Done are not checked, and A22 reports nothing without
+`--since-command`.
 
 **Three closed questions**, each answered from the transcript, never from
 recollection:
@@ -751,7 +777,9 @@ is no finding, and the phase prints one line:
 Phase 11 (self-check): nothing found — 0 script errors, 0 deviations, invocation unambiguous.
 ```
 
-**Bounded output.** At most two findings. A finding with a cause retro-skill
+**Bounded output.** At most two findings. All A22 findings of a run count as
+one: a question-2 finding that lists every missing script and the missing B21
+form. A finding with a cause retro-skill
 can remove becomes a `skill-update` proposal against retro-skill (the catalogue
 entry that owns `retro`), through Phase 8 like any other proposal. A finding
 without such a cause — a one-off slip the text already forbids — is reported

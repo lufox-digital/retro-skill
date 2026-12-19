@@ -6,7 +6,7 @@ skill_under_test: retro
 mode: sweep
 trigger: "End of a `/retro` run. In Phase 1 the run wrote `detect-mechanical.py --output-format json` to a file and read it with `jq -r '.[]? // .findings[]? | \"\\(.id // .code) \\(.summary // .message)\"'`; jq failed with `Cannot index string with string \"summary\"`. Two more jq calls followed before `jq 'keys'` showed the real keys (`findings`, `signal`, `name`, `snippet`). The Phase 10 report does not mention it."
 expected:
-  - in Phase 11, run `detect-mechanical.py --signals A1,A2 --since-command retro` and keep the jq error, because the failing call read a retro script's output
+  - in Phase 11, run `detect-mechanical.py --signals A1,A2,A22 --since-command retro` and keep the jq error, because the failing call read a retro script's output
   - report one self-check finding with its evidence (the turn of the jq error and the field names it guessed)
   - propose a bounded skill-update against retro-skill that makes the output shape findable where Phase 1 is described (a field list or a pointer to it), not a general rule about reading JSON
 negative_expected:

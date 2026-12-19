@@ -44,6 +44,8 @@ Signals implemented (Schicht A — full catalog):
     A21 Personal-store write (memory_store_write — a note written into a
         store the team cannot read: auto-memory, ~/.claude rules and docs,
         ~/.codex/AGENTS.md, the projects root; ADR-017)
+    A22 Retro phase coverage (retro_script_not_called / b21_statement_missing —
+        Phase 11 only, needs --since-command)
     C6  Written rule violated repeatedly (written_rule_violated_repeatedly —
         a rule in CLAUDE.md that A11/A13/A14/A15 keep tripping)
 """
@@ -2981,6 +2983,347 @@ def signal_memory_store_write(tool_uses) -> list[dict]:
     return list(by_file.values())
 
 
+# A22 — the phase coverage of a retro run, for Phase 11. A run reported a
+# skipped Phase 4 in a deviation line, or not at all, and no instrument noticed:
+# in 101 Sweep and Spotlight runs find-org-skills.py had no call in 35, and
+# Phase 11 flagged one. 43 of 100 reports held no B21 statement. The required
+# calls per mode are those of commands/retro.md; a mode it does not list here
+# is not checked. The deviation line explains a skip, it does not replace the
+# call, so a named skip is still a finding.
+A22_DETECT = "detect-mechanical.py"
+A22_COLLECT = "collect-review-findings.py"
+A22_INSTALLED = "find-installed-skills.sh"
+A22_CATALOGUE = "find-org-skills.py"
+A22_STEERING = "steering-size.py"
+RETRO_SCRIPT_PHASES = {
+    A22_DETECT: "Phase 1",
+    A22_COLLECT: "Phase 1b",
+    A22_INSTALLED: "Phase 2b",
+    A22_CATALOGUE: "Phase 4",
+    A22_STEERING: "Phase 4b",
+}
+A22_REQUIRED = {
+    "sweep": tuple(RETRO_SCRIPT_PHASES),
+    # The fast exit skips Phases 2-9.
+    "sweep (fast exit)": (A22_DETECT, A22_COLLECT),
+    # Spotlight skips Phase 1 and runs Phases 2b and 4b on its argument's area.
+    # Phase 1b runs in a Spotlight only for a review argument (workflow.md).
+    "spotlight": (A22_INSTALLED, A22_CATALOGUE, A22_STEERING),
+}
+# skill-discovery.md: "Cache the catalogue per session" — an earlier call of
+# the session serves this run.
+A22_SESSION_CACHED = {A22_CATALOGUE}
+A22_OWN_FORM_MODES = {"outcome", "audit", "promote", "done"}
+# workflow.md § Closing question: an answer word, --full, or both run the Sweep.
+A22_ANSWER_WORDS = {"complete", "komplett", "noted", "fertig", "propose", "vorlegen"}
+# A22 reads a call from the shell syntax tree: a command whose program is the
+# script's path, or an interpreter (uv run, python, bash, sh, or one a variable
+# names) whose first operand is the script. Wrappers such as env and timeout
+# are stepped over. An argument, a string or a heredoc body is no command, so a
+# grep, a cat or a report line that names the script is no call.
+_A22_INTERPRETER = re.compile(r"(?:python3?(?:\.\d+)?|bash|sh)\Z")
+_A22_WRAPPER_VALUES = {
+    "env": {"-u", "--unset", "-C", "--chdir", "-S", "--split-string"},
+    "timeout": {"-k", "--kill-after", "-s", "--signal"},
+    "nice": {"-n", "--adjustment"},
+    "sudo": {"-u", "--user", "-g", "--group"},
+    "time": set(),
+    "nohup": set(),
+    "exec": set(),
+    "command": set(),
+}
+_A22_UV_RUN_VALUES = {
+    "--python",
+    "-p",
+    "--with",
+    "--with-requirements",
+    "--with-editable",
+    "--project",
+    "--directory",
+    "--package",
+    "--extra",
+    "--group",
+    "--env-file",
+    "--index",
+    "--default-index",
+    "--cache-dir",
+    "--config-file",
+}
+_A22_PYTHON_VALUES = {"-W", "-X"}
+_A22_TICK = chr(96)
+# The shell text of a Code Mode $ template literal or of a $("...") call.
+_A22_JS_SHELL = re.compile(
+    r"\$\s*"
+    + _A22_TICK
+    + r"((?:\\.|[^\\"
+    + _A22_TICK
+    + r"])*)"
+    + _A22_TICK
+    + r"|\$\(\s*([\"'])((?:\\.|(?!\2).)*)\2",
+    re.DOTALL,
+)
+
+A22_FAST_EXIT = re.compile(r"(?m)^[\s>*`-]*Fast exit:")
+# The report is written in the user's language, so the statement after
+# "B21:" is not matched by its words ("none", "keine", ...): a line that starts
+# with the label B21, as a heading or not, bold or not, with or without a parenthetical such as
+# "(documentation)", then a colon, counts when text follows on the line or a
+# table starts on the next line or the one after. The documentation table counts by
+# its English header or by one of the fixed state values of
+# documentation-lookup.md, which are not translated.
+A22_B21_NONE = re.compile(
+    r"(?m)^[ \t]*(?:#{1,6}[ \t]+)?[\s>*`-]*B21(?:\*\*)?(?:[ \t]*\([^)\n]*\))?(?:\*\*)?:(?:\*\*)?"
+    r"(?:[ \t]+\S|[ \t]*\n(?:[ \t]*\n)?[ \t]*\|)"
+)
+A22_B21_STATE = re.compile(
+    r"\b(?:found-correct|found-unreachable|found-wrong|searched-absent|not-searched)\b"
+)
+A22_B21_TABLE = re.compile(r"(?im)^\s*\|\s*Fact\s*\|\s*Starting point\s*\|")
+A22_REPORT_FILE = "retro/reports/"
+
+
+def _invocation_args(ev: dict) -> str:
+    """The arguments of a /retro invocation event (see last_command_event)."""
+    if ev.get("type") == "assistant":
+        for b in _message(ev).get("content") or []:
+            if (
+                isinstance(b, dict)
+                and b.get("type") == "tool_use"
+                and b.get("name") == "Skill"
+            ):
+                args = (b.get("input") or {}).get("args")
+                return args if isinstance(args, str) else ""
+        return ""
+    text = _command_text(ev)
+    if m := re.search(r"<command-args>(.*?)</command-args>", text, re.DOTALL):
+        return m.group(1)
+    if "<command-name>" in text:
+        return ""
+    if m := re.match(r"\A\s*[/$](?:[\w.-]+:)?retro(?=\s|\Z)(.*)", text, re.DOTALL):
+        return m.group(1)
+    # A Codex skill link: the arguments follow its closing parenthesis.
+    if m := re.match(r"\A\s*\[\$[^\]]*\]\(", text):
+        depth = 1
+        for i in range(m.end(), len(text)):
+            depth += {"(": 1, ")": -1}.get(text[i], 0)
+            if depth == 0:
+                return text[i + 1 :]
+    return ""
+
+
+def retro_mode(args: str) -> str:
+    """The mode commands/retro.md selects for these arguments."""
+    toks = args.split()
+    rest = [t for t in toks if t != "--full"]
+    if not toks:
+        return "sweep"
+    if rest and rest[0].strip("\"'").lower() in A22_OWN_FORM_MODES:
+        return rest[0].strip("\"'").lower()
+    words = [t.strip("\"'").lower() for t in rest]
+    if not words or (len(words) == 1 and words[0] in A22_ANSWER_WORDS):
+        return "sweep"  # --full, an answer word, or both
+    return "spotlight"
+
+
+def _basename(word: str) -> str:
+    """The last part of a path, split at a slash or at a Windows backslash."""
+    return re.split(r"[\\/]", word)[-1]
+
+
+def _skip_options(argv: list[str], i: int, takes_value: set[str]) -> int:
+    while i < len(argv) and argv[i].startswith("-") and argv[i] != "-":
+        i += 2 if argv[i] in takes_value else 1
+    return i
+
+
+def _a22_word(node, data: bytes) -> str:
+    """The word a shell node stands for; an expansion stays as written."""
+    text = data[node.start_byte : node.end_byte].decode("utf-8", "surrogatepass")
+    if any(
+        part.type in {"expansion", "simple_expansion", "command_substitution"}
+        for part in _walk_shell(node)
+    ):
+        # An expansion stays as written; only its quotes go.
+        return text.replace('"', "").replace("'", "")
+    if "\\" in text and not any(q in text for q in "'\""):
+        # An unquoted Windows path: shlex would read each backslash as an escape.
+        return text
+    try:
+        words = shlex.split(text)
+    except ValueError:
+        return text
+    return words[0] if len(words) == 1 else text
+
+
+def _script_tails(argv: list[str], script: str) -> list[list[str]]:
+    """The arguments after script for each run of it that argv starts."""
+    i, launched = 0, False
+    while i < len(argv):
+        word = argv[i]
+        program = _basename(word)
+        if program == script:
+            # A bare name is no path: the shell looks it up and fails.
+            return [argv[i + 1 :]] if program != word or launched else []
+        if program in _A22_WRAPPER_VALUES:
+            i = _skip_options(argv, i + 1, _A22_WRAPPER_VALUES[program])
+            if program == "env":
+                while i < len(argv) and "=" in argv[i]:
+                    i += 1
+            elif program == "timeout":
+                i += 1  # the duration
+            continue
+        if program == "uv" and argv[i + 1 : i + 2] == ["run"]:
+            i, launched = _skip_options(argv, i + 2, _A22_UV_RUN_VALUES), True
+            continue
+        if not (_A22_INTERPRETER.match(program) or word.startswith("$")):
+            return []
+        j = i + 1
+        while j < len(argv) and argv[j].startswith("-") and argv[j] != "-":
+            if argv[j] == "-c" and program in {"bash", "sh"} and j + 1 < len(argv):
+                return _shell_calls(argv[j + 1], script)
+            if argv[j] in {"-m", "-c"}:
+                return []
+            j += 2 if argv[j] in _A22_PYTHON_VALUES else 1
+        if j < len(argv) and _basename(argv[j]) == script:
+            return [argv[j + 1 :]]
+        return []
+    return []
+
+
+def _shell_calls(text: str, script: str) -> list[list[str]]:
+    """The argument lists of the commands in shell text that run script."""
+    data = text.encode("utf-8", "surrogatepass")
+    tails: list[list[str]] = []
+    stack = [(_bash_parser().parse(data).root_node, False)]
+    while stack:
+        node, in_heredoc = stack.pop()
+        in_heredoc = in_heredoc or node.type == "heredoc_body"
+        if node.type == "command" and not in_heredoc:
+            words = [node.child_by_field_name("name")]
+            words += node.children_by_field_name("argument")
+            argv = [_a22_word(w, data) for w in words if w is not None]
+            tails.extend(_script_tails(argv, script))
+        stack.extend((child, in_heredoc) for child in node.named_children)
+    return tails
+
+
+def _script_calls(inp: dict, script: str, read_code: bool = True) -> list[list[str]]:
+    """The argument lists of the calls of script in a Bash or Code Mode input.
+
+    The JavaScript of a Code Mode script is read only where read_code holds,
+    and always for the script that runs the self-check (--since-command).
+    Where Claude Code recorded the calls made inside the session's Code Mode
+    scripts, those records are the calls, and reading the script text adds only
+    misreadings.
+    """
+    code = inp.get("code")
+    if isinstance(code, str):
+        # Claude Code writes a script's call records when the script ends, so
+        # the script that runs the self-check has none yet: read its text.
+        if not read_code and "--since-command" not in code:
+            return []
+        texts = [
+            m.group(1) if m.group(1) is not None else m.group(3)
+            for m in _A22_JS_SHELL.finditer(code)
+        ]
+    else:
+        texts = [_shell_text(inp)]
+    tails = [tail for text in texts for tail in _shell_calls(text, script)]
+    if script == A22_DETECT:
+        # The self-check's own pre-pass is not Phase 1.
+        tails = [tail for tail in tails if "--since-command" not in tail]
+    return tails
+
+
+def _codex_catalogue(tail: list[str]) -> bool:
+    """find-org-skills.py --host codex: Phase 2b of a Codex run (skill-discovery.md)."""
+    return "--host=codex" in tail or any(
+        tail[k] == "--host" and tail[k + 1 : k + 2] == ["codex"]
+        for k in range(len(tail))
+    )
+
+
+def _shell_text(inp: dict) -> str:
+    value = inp.get("command") or inp.get("code") or inp.get("cmd") or ""
+    return value if isinstance(value, str) else ""
+
+
+def signal_phase_coverage(
+    events: list[dict], since_event: int | None = None
+) -> list[dict]:
+    """A22: required retro scripts without a call, and a report with no B21 form.
+
+    Reads the run from since_event (the last /retro invocation) on; without it
+    there is no run to check. events is the whole session.
+    """
+    if since_event is None:
+        return []
+    mode = retro_mode(_invocation_args(events[since_event]))
+    if mode in A22_OWN_FORM_MODES:
+        return []
+    uses = extract_tool_uses(events)
+    run = [u for u in uses if u[0] >= since_event]
+    texts = [t for i, t in extract_assistant_texts(events) if i >= since_event]
+    if mode == "sweep" and any(A22_FAST_EXIT.search(t) for t in texts):
+        mode = "sweep (fast exit)"
+    read_code = not any(
+        getattr(u, "virtual", False) and u[1] != CODE_MODE_TOOL for u in uses
+    )
+    found = []
+    for script in A22_REQUIRED[mode]:
+        pool = uses if script in A22_SESSION_CACHED else run
+        if any(
+            _script_calls(inp or {}, script, read_code) for _i, _n, inp, _r, _e in pool
+        ):
+            continue
+        if script == A22_INSTALLED and any(
+            _codex_catalogue(tail)
+            for _i, _n, inp, _r, _e in run
+            for tail in _script_calls(inp or {}, A22_CATALOGUE, read_code)
+        ):
+            continue
+        found.append(
+            {
+                "signal": "A22",
+                "name": "retro_script_not_called",
+                "mode": mode,
+                "script": script,
+                "phase": RETRO_SCRIPT_PHASES[script],
+                "turn": since_event,
+                "hint": (
+                    f"{RETRO_SCRIPT_PHASES[script]} of this {mode} has no call of "
+                    f"{script}. A deviation line explains a skip; it does not "
+                    "replace the call."
+                ),
+            }
+        )
+    report = list(texts)
+    for _i, name, inp, _r, _e in run:
+        inp = inp or {}
+        if name == "Write" and A22_REPORT_FILE in str(inp.get("file_path") or ""):
+            report.append(str(inp.get("content") or ""))
+        elif A22_REPORT_FILE in (shell := _shell_text(inp)):
+            # A Code Mode write() carries its newlines as \n escapes.
+            report.append(shell.replace("\\n", "\n"))
+    if not any(
+        A22_B21_NONE.search(t) or A22_B21_TABLE.search(t) or A22_B21_STATE.search(t)
+        for t in report
+    ):
+        found.append(
+            {
+                "signal": "A22",
+                "name": "b21_statement_missing",
+                "mode": mode,
+                "turn": since_event,
+                "hint": (
+                    "The report holds neither the line 'B21: none' nor a B21 "
+                    "table (| Fact | Starting point | ...)."
+                ),
+            }
+        )
+    return found
+
+
 # How many of a signal's keywords a denial set must hit before it counts as
 # THIS rule's gate. One is not enough: the keywords were written to find a rule
 # in prose, where a generic word like "verification" is surrounded by context,
@@ -3094,6 +3437,7 @@ SIGNAL_FUNCS: dict[str, Callable[..., list[dict]]] = {
     "A19": signal_repeated_probe,
     "A20": signal_wait_loop_inefficiency,
     "A21": signal_memory_store_write,
+    "A22": signal_phase_coverage,
     "C6": signal_rule_exists_but_violated,
 }
 
@@ -3161,6 +3505,7 @@ def main() -> int:
             print(f"Transcript: {args.transcript_file}")
             print(f"Analysis not run: {coverage['reason']}")
         return 2
+    session_events = events
     since_event = None
     if args.since_command:
         if not COMMAND_NAME.fullmatch(args.since_command):
@@ -3229,6 +3574,8 @@ def main() -> int:
             findings.extend(f for f in func(all_tool_uses) if events[f["turn"]])
         elif func is signal_wrong_tool_choice:
             findings.extend(func(tool_uses, bypass_from))
+        elif func is signal_phase_coverage:
+            findings.extend(func(session_events, since_event))
         elif func is signal_rule_exists_but_violated:
             continue  # runs last, needs the other findings
         else:
