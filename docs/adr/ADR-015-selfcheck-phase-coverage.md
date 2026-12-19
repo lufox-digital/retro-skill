@@ -3,7 +3,7 @@
 
 # ADR-015: Phase 11 checks phase coverage mechanically (A22)
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-19
 **Touches:** `skills/retro/scripts/detect-mechanical.py`, `tests/test_detect_mechanical_phase_coverage.py`, `commands/retro.md`, `skills/retro/references/workflow.md`
 
