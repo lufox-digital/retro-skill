@@ -323,10 +323,11 @@ The JSON is one object. Its top-level keys are `transcript`, `coverage`
 `findings_total` and `findings`. Every entry of `findings` carries `signal`
 (`A1`, `C6`, …) and `name` (`tool_error`, `wait_loop`, …); where a finding has
 a location it is `turn`, `turns`, or `first_turn` and `last_turn`; the
-aggregate signals (A4, A5, A9, A18, C6) have none. `turn` is the 0-based
-position of an event in the transcript as the detector loads it: one event per
-non-empty line that holds a JSON object, so it equals the 0-based line number
-when the file has no blank or broken line. Every other field depends on the
+aggregate signals (A4, A5, A9, A18, C6) have none. Each of these four fields
+holds the 0-based position of an event in the transcript as the detector loads
+it: one event per non-empty line that holds a JSON object, so the position
+equals the 0-based line number when the file has no blank or broken line. For a
+tool call it is the event that holds the call. Every other field depends on the
 signal: the text is in `snippet` for many (A1, A6, A13), in `command` for
 others (A14, A17), and the aggregate ones carry counts and ratios instead.
 There is no `id`, `summary` or `message` field. Read the keys of a signal
