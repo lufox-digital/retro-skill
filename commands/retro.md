@@ -812,7 +812,11 @@ is confirmed. Full detail in `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/prom
   without it the scanner reads every slug, so a narrowed request would
   otherwise pull other projects' notes into Phases 4–10. The global rules
   file is not tied to a slug, so its sections appear in a narrowed run too;
-  pass `--exclude-global-rules` only when the user asks to leave it out.
+  pass `--exclude-global-rules` only when the user asks to leave it out. It
+  also reads, by default, the other files that load for this user only:
+  `~/.claude/rules/**/*.md`, `~/.claude/docs/*.md`, `~/.codex/AGENTS.md` and
+  the `AGENTS.md` or `CLAUDE.md` of a projects root, one finding per `##`
+  section or per file without one; `--exclude-personal-stores` leaves them out.
 
 - Skip Phases 1b, 2, 2b, 3, 3b, 3c and 4b (no transcript) — announce the skip in one line
 - Phases 4–11 run verbatim; destination skew is **upward** per scope-escalation
@@ -825,9 +829,11 @@ is confirmed. Full detail in `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/prom
   tombstone move to `.promoted/` plus a `MEMORY.md` prune, **never** `rm`. An
   inline unit of `MEMORY.md` drains with `drain <slug>/memory/MEMORY.md
   --expect-sha256 <its content_sha256>`, which moves only that unit. A
-  global-rules section (`current_location: global-claude-md`) is not drained by
-  the subcommand, which refuses that path: remove it as the agent edit
-  `references/promote-mode.md` describes. On verify
+  global-rules section (`current_location: global-claude-md`) and a unit of
+  another personal store (`global-rules-dir`, `global-docs`, `codex-agents-md`,
+  `projects-root-rules`) are not drained by the subcommand, which refuses those
+  paths: remove one as the agent edit `references/promote-mode.md` describes,
+  a personal-store unit only after the user approved removing that unit. On verify
   failure, keep the source and index entry. An open PR is only prepared: retain
   a minimal active Learning-Id/target/status bridge until availability is proven.
   Closed/rejected or undelivered changes trigger reclassification, not draining.

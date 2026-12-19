@@ -753,6 +753,7 @@ class GlobalRulesSourceTest(unittest.TestCase):
             str(self.root),
             "--global-rules-file",
             str(self.rules),
+            "--exclude-personal-stores",
             *flags,
         ]
         buf = io.StringIO()
@@ -902,6 +903,232 @@ class GlobalRulesSourceTest(unittest.TestCase):
         res = _run_drain(self.rules, self.root)
         self.assertEqual(res["rc"], 2)
         self.assertTrue(self.rules.is_file())
+
+
+def _git_repo(path: Path) -> Path:
+    (path / ".git").mkdir(parents=True)
+    return path
+
+
+class PersonalStoresTest(unittest.TestCase):
+    """The other files that load for this user only (ADR-021)."""
+
+    def setUp(self):
+        # Under /tmp, not $TMPDIR: a slug writes each `/` as `-`, so a
+        # hyphen in the temporary directory's name would not decode.
+        self.base = Path(tempfile.mkdtemp(dir="/tmp"))
+        self.addCleanup(shutil.rmtree, self.base, ignore_errors=True)
+        self.claude = self.base / "claude"
+        (self.claude / "rules" / "team").mkdir(parents=True)
+        (self.claude / "docs" / "nested").mkdir(parents=True)
+        (self.claude / "rules" / "team" / "inbox.md").write_text(
+            "# Inbox\n\n## Asking\n\nAsk with choices.\n\n## Closing\n\nResolve it.\n",
+            encoding="utf-8",
+        )
+        self.doc = self.claude / "docs" / "host.md"
+        self.doc.write_text(
+            "# Host facts\n\nNode lives in ~/.local/bin.\n", encoding="utf-8"
+        )
+        (self.claude / "docs" / "nested" / "deep.md").write_text(
+            "## Deep\n\nnot loaded\n", encoding="utf-8"
+        )
+        self.codex = self.base / "codex" / "AGENTS.md"
+        self.codex.parent.mkdir()
+        self.codex.write_text("## WSL\n\nApprovals.\n", encoding="utf-8")
+        self.root = self.base / "projects"
+        _git_repo(self.root / "alpha")
+        _git_repo(self.root / "beta")
+        (self.root / "AGENTS.md").write_text(
+            "# Projects\n\n## Worktrees\n\nOne per task.\n", encoding="utf-8"
+        )
+        (self.root / "CLAUDE.md").write_text("## Root\n\nShort.\n", encoding="utf-8")
+        self.memory_root = self.base / "memroot"
+        self.memory_root.mkdir()
+
+    def _main(self, *flags: str) -> dict:
+        argv = [
+            "scan-memory-inventory.py",
+            "--memory-root",
+            str(self.memory_root),
+            "--global-rules-file",
+            str(self.base / "absent.md"),
+            "--claude-dir",
+            str(self.claude),
+            "--codex-rules-file",
+            str(self.codex),
+            *flags,
+        ]
+        buf = io.StringIO()
+        with mock.patch.object(sys, "argv", argv), redirect_stdout(buf):
+            rc = smi.main()
+        self.assertEqual(rc, 0)
+        return json.loads(buf.getvalue())
+
+    @staticmethod
+    def _units(envelope: dict) -> list[tuple[str, str, str]]:
+        return [
+            (f["current_location"], Path(f["source_path"]).name, f["title"])
+            for f in envelope.get("findings", [])
+            if f["current_location"] in smi.PERSONAL_STORE_LOCATIONS.values()
+        ]
+
+    def test_each_store_is_read_with_its_location(self):
+        units = self._units(self._main("--projects-root", str(self.root)))
+        self.assertEqual(
+            units,
+            [
+                ("global-rules-dir", "inbox.md", "Asking"),
+                ("global-rules-dir", "inbox.md", "Closing"),
+                ("global-docs", "host.md", "Host facts"),
+                ("codex-agents-md", "AGENTS.md", "WSL"),
+                ("projects-root-rules", "AGENTS.md", "Worktrees"),
+                ("projects-root-rules", "CLAUDE.md", "Root"),
+            ],
+        )
+
+    def test_a_file_without_sections_is_one_finding(self):
+        text = self.doc.read_text(encoding="utf-8")
+        (finding,) = [
+            f
+            for f in self._main("--projects-root", str(self.root))["findings"]
+            if f["current_location"] == "global-docs"
+        ]
+        self.assertIsNone(finding["section_title"])
+        self.assertEqual(finding["section_chars"], len(text))
+        self.assertEqual(
+            finding["content_sha256"], hashlib.sha256(text.encode("utf-8")).hexdigest()
+        )
+
+    def test_the_projects_root_is_found_from_the_slugs(self):
+        slug = str(self.root / "alpha" / "main").replace("/", "-")
+        (self.memory_root / slug / "memory").mkdir(parents=True)
+        roots = [u for u in self._units(self._main()) if u[0] == "projects-root-rules"]
+        self.assertEqual(
+            roots,
+            [
+                ("projects-root-rules", "AGENTS.md", "Worktrees"),
+                ("projects-root-rules", "CLAUDE.md", "Root"),
+            ],
+        )
+
+    def test_a_directory_with_one_repository_is_no_projects_root(self):
+        single = self.base / "single"
+        _git_repo(single / "only")
+        (single / "AGENTS.md").write_text("## X\n\ny\n", encoding="utf-8")
+        self.assertFalse(smi._is_projects_root(single))
+        self.assertFalse(smi._is_projects_root(self.root / "alpha"))
+        self.assertTrue(smi._is_projects_root(self.root))
+
+    def test_exclude_flag_reads_no_store(self):
+        self.assertEqual(
+            self._units(
+                self._main(
+                    "--projects-root", str(self.root), "--exclude-personal-stores"
+                )
+            ),
+            [],
+        )
+
+    def test_a_namespace_without_the_fields_reads_no_store(self):
+        res = _run_scan(memory_root=self.memory_root)
+        self.assertEqual(self._units(res["json"]), [])
+
+    def test_drain_refuses_a_personal_store(self):
+        rules = self.claude / "rules" / "team" / "inbox.md"
+        res = _run_drain(rules, self.memory_root)
+        self.assertEqual(res["rc"], 2)
+        self.assertTrue(rules.is_file())
+
+    def test_text_before_the_first_section_is_a_unit(self):
+        pre = self.claude / "docs" / "vault.md"
+        head = "# Vault\n\nKV v2 on the team mount.\n\n"
+        pre.write_text(head + "## Edit\n\nUse the CLI.\n", encoding="utf-8")
+        units = [
+            f
+            for f in self._main("--projects-root", str(self.root))["findings"]
+            if f["source_path"] == str(pre)
+        ]
+        self.assertEqual([u["unit"] for u in units], ["preamble", "section"])
+        self.assertEqual(
+            units[0]["content_sha256"], hashlib.sha256(head.encode("utf-8")).hexdigest()
+        )
+        self.assertEqual(units[0]["description"], "KV v2 on the team mount.")
+
+    def test_a_unit_that_touches_a_managed_block_names_the_tool(self):
+        managed = self.claude / "rules" / "managed.md"
+        managed.write_text(
+            "<!-- inbox-tool:start v9 -->\n## Asked\n\nx\n<!-- inbox-tool:end -->\n"
+            "\n## Own\n\ny\n",
+            encoding="utf-8",
+        )
+        units = {
+            f["title"]: f.get("managed_block")
+            for f in self._main("--projects-root", str(self.root))["findings"]
+            if f["source_path"] == str(managed)
+        }
+        self.assertEqual(units, {"Asked": "inbox-tool", "Own": None})
+
+    def test_a_file_without_heading_takes_its_name_and_a_blank_file_none(self):
+        (self.claude / "docs" / "plain.md").write_text(
+            "Token glpat-" + "c3" * 10 + " here.\n", encoding="utf-8"
+        )
+        (self.claude / "docs" / "blank.md").write_text(" \n\n", encoding="utf-8")
+        found = {
+            Path(f["source_path"]).name: f
+            for f in self._main("--projects-root", str(self.root))["findings"]
+            if f["current_location"] == "global-docs"
+        }
+        self.assertNotIn("blank.md", found)
+        self.assertEqual(found["plain.md"]["title"], "plain.md")
+        self.assertNotIn("abcdefghij0123456789", found["plain.md"]["description"])
+
+    def test_bare_layouts_and_nested_directories(self):
+        bare = self.base / "bare"
+        for name in ("one", "two"):
+            (bare / name / ".bare").mkdir(parents=True)
+        self.assertTrue(smi._is_projects_root(bare))
+        vendor = _git_repo(self.base / "repo") / "vendor"
+        _git_repo(vendor / "a")
+        _git_repo(vendor / "b")
+        self.assertFalse(smi._is_projects_root(vendor))
+
+    def test_the_nearest_root_is_taken_once(self):
+        # self.base holds two repositories too, so it is a root as well.
+        _git_repo(self.base / "r1")
+        _git_repo(self.base / "r2")
+        for leaf in ("alpha", "beta"):
+            slug = str(self.root / leaf / "main").replace("/", "-")
+            (self.memory_root / slug / "memory").mkdir(parents=True)
+        self.assertEqual(smi._projects_roots(self.memory_root), [self.root])
+
+    def test_projects_root_agrees_with_detect_mechanical(self):
+        spec = importlib.util.spec_from_file_location(
+            "detect_mechanical_for_root",
+            REPO_ROOT / "skills" / "retro" / "scripts" / "detect-mechanical.py",
+        )
+        assert spec is not None and spec.loader is not None
+        dm = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(dm)
+        single = self.base / "single"
+        _git_repo(single / "only")
+        bare = self.base / "bare"
+        for name in ("one", "two"):
+            (bare / name / ".bare").mkdir(parents=True)
+        vendor = _git_repo(self.base / "repo") / "vendor"
+        _git_repo(vendor / "a")
+        _git_repo(vendor / "b")
+        for path in (
+            self.root,
+            self.root / "alpha",
+            single,
+            bare,
+            vendor,
+            self.base / "absent",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    smi._is_projects_root(path), dm._is_projects_root(str(path))
+                )
 
 
 # The go-cron store's MEMORY.md as it stood before a peer session drained it by

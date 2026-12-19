@@ -49,11 +49,22 @@ scan-only: the `drain` subcommand keeps refusing anything outside a
 removes the section only after the upward write is verified (see
 references/promote-mode.md).
 
+A third source, on by default, reads the other files that load for this user
+only: ~/.claude/rules/**/*.md, ~/.claude/docs/*.md, ~/.codex/AGENTS.md and the
+AGENTS.md or CLAUDE.md of a projects root (a directory outside any repository
+that holds several). Each `## ` section, the text before the first one, or a
+file without one as a whole, is a C2 finding whose current_location names the
+store and whose `unit` says which part it is; a unit that touches a block a
+tool manages carries `managed_block`. Pass
+--exclude-personal-stores to leave them out. Like the global rules file, this
+source is scan-only.
+
 Usage:
     uv run scan-memory-inventory.py [--project SLUG] [--memory-root PATH] \
         [--include-flagged-locations] [--project-dir PATH] \
         [--exclude-global-rules] [--global-rules-file PATH] \
-        [--output-format json|text]
+        [--exclude-personal-stores] [--claude-dir PATH] [--codex-rules-file PATH] \
+        [--projects-root PATH ...] [--output-format json|text]
     uv run scan-memory-inventory.py drain PATH [--memory-root PATH] [--expect-sha256 HEX]
         (PATH = MEMORY.md drains the one inline unit whose content_sha256 is HEX;
         --expect-sha256 is then required)
@@ -320,20 +331,55 @@ def _fence_step(line: str, fence: str) -> tuple[str, bool]:
     return "", True
 
 
-def _global_rules_findings(rules_file: Path) -> list[dict[str, Any]]:
-    """C2 findings, on by default: one per `## ` section of the global rules file.
+def _prose_lines(text: str) -> list[str]:
+    """Lines a reader reads: no heading, no fence, no HTML comment, no blank."""
+    found: list[str] = []
+    fence = ""
+    for line in text.splitlines(keepends=True):
+        fence, outside = _fence_step(line, fence)
+        stripped = line.strip()
+        if (
+            not outside
+            or not stripped
+            or stripped.startswith(("#", "<!--", "```", "~~~"))
+        ):
+            continue
+        found.append(stripped)
+    return found
 
-    The global rules file is a *destination* for personal preferences, and it
-    is also the largest always-loaded memory. It is scanned by default for the
-    one legitimate upward move out of it: a rule whose content generalizes
-    beyond the person — a tool gotcha, a workflow recipe, domain facts —
-    belongs in the owning skill (team-shared), and this source surfaces each
-    section so the classifier can judge it. Always-on behavioral rules must NOT
-    leave the file (a skill loads only on trigger); that filter is the
-    classifier's call, not this scanner's, so the same sections reappear on
-    every run. `section_chars` is the length of the slice `content_sha256`
-    covers, so a run can rank sections by size.
-    """
+
+# A block a tool writes and removes itself, as Plannotator does:
+# <!-- name:start ... --> ... <!-- name:end -->
+MANAGED_START = re.compile(r"<!--\s*([\w.-]+):start\b")
+MANAGED_END = re.compile(r"<!--\s*([\w.-]+):end\b")
+
+
+def _managed_block(text: str, start: int, end: int) -> str | None:
+    """The name of a tool-managed block that the unit [start, end) touches."""
+    open_at: dict[str, int] = {}
+    blocks: list[tuple[str, int, int]] = []
+    for m in sorted(
+        [*MANAGED_START.finditer(text), *MANAGED_END.finditer(text)],
+        key=lambda m: m.start(),
+    ):
+        if m.re is MANAGED_START:
+            open_at.setdefault(m.group(1), m.start())
+        elif m.group(1) in open_at:
+            blocks.append((m.group(1), open_at.pop(m.group(1)), m.end()))
+    blocks += [(name, at, len(text)) for name, at in open_at.items()]
+    for name, b_start, b_end in blocks:
+        if b_start < end and start < b_end:
+            return name
+    return None
+
+
+def _section_findings(
+    rules_file: Path, location: str, whole_file: bool = False
+) -> list[dict[str, Any]]:
+    """C2 findings: one per `## ` section of a rules file that loads for this
+    user only. `whole_file` also makes the text before the first section, or
+    a file without one, a finding of its own, and marks a unit that touches a
+    tool-managed block."""
     if not rules_file.is_file():
         return []
     try:
@@ -360,6 +406,41 @@ def _global_rules_findings(rules_file: Path) -> list[dict[str, Any]]:
         offset += len(line)
     if section_start is not None:
         spans.append((title, section_start, offset))
+    units: list[tuple[dict[str, Any], int, int]] = []
+    if whole_file:
+        # A file without a `## ` section is one unit; so is the text before
+        # the first section when it holds more than headings and comments.
+        head_end = spans[0][1] if spans else len(text)
+        head = text[:head_end]
+        prose = _prose_lines(head)
+        if prose:
+            first = next(
+                (ln[2:].strip() for ln in head.splitlines() if ln.startswith("# ")),
+                rules_file.name,
+            )
+            units.append(
+                (
+                    {
+                        "signal": "C2",
+                        "name": "cross_project_pattern",
+                        "source_path": str(rules_file),
+                        "section_title": None,
+                        "unit": "preamble" if spans else "file",
+                        "content_sha256": hashlib.sha256(
+                            head.encode("utf-8")
+                        ).hexdigest(),
+                        "section_chars": len(head),
+                        "title": first,
+                        # Masked before it is cut, as below.
+                        "description": _masking.mask(prose[0])[:200],
+                        "why": _extract_section(head, WHY_MARKER) or "",
+                        "how_to_apply": _extract_section(head, HOWTO_MARKER) or "",
+                        "current_location": location,
+                    },
+                    0,
+                    head_end,
+                )
+            )
     for title, start, end in spans:
         # Hash the exact slice, un-normalized — same race-check semantics as the
         # raw-byte hashing of memory files (a whitespace-only edit is an edit).
@@ -368,25 +449,138 @@ def _global_rules_findings(rules_file: Path) -> list[dict[str, Any]]:
         body = section.partition("\n")[2].strip()
         if not body:
             continue
-        findings.append(
-            {
-                "signal": "C2",
-                "name": "cross_project_pattern",
-                "source_path": str(rules_file),
-                "section_title": title,
-                "content_sha256": hashlib.sha256(
-                    raw_section.encode("utf-8")
-                ).hexdigest(),
-                "section_chars": len(raw_section),
-                "title": title,
-                # Masked before it is cut: a token cut short no longer matches
-                # its pattern, and its head would be printed.
-                "description": _masking.mask(body.splitlines()[0])[:200],
-                "why": _extract_section(body, WHY_MARKER) or "",
-                "how_to_apply": _extract_section(body, HOWTO_MARKER) or "",
-                "current_location": "global-claude-md",
-            }
-        )
+        finding = {
+            "signal": "C2",
+            "name": "cross_project_pattern",
+            "source_path": str(rules_file),
+            "section_title": title,
+            "content_sha256": hashlib.sha256(raw_section.encode("utf-8")).hexdigest(),
+            "section_chars": len(raw_section),
+            "title": title,
+            # Masked before it is cut: a token cut short does not match
+            # its pattern, and its head would be printed.
+            "description": _masking.mask(body.splitlines()[0])[:200],
+            "why": _extract_section(body, WHY_MARKER) or "",
+            "how_to_apply": _extract_section(body, HOWTO_MARKER) or "",
+            "current_location": location,
+        }
+        if whole_file:
+            finding["unit"] = "section"
+        units.append((finding, start, end))
+    for finding, start, end in units:
+        if whole_file and (managed := _managed_block(text, start, end)):
+            finding["managed_block"] = managed
+        findings.append(finding)
+    return findings
+
+
+def _global_rules_findings(rules_file: Path) -> list[dict[str, Any]]:
+    """C2 findings, on by default: one per `## ` section of the global rules file.
+
+    The global rules file is a *destination* for personal preferences, and it
+    is also the largest always-loaded memory. It is scanned by default for the
+    one legitimate upward move out of it: a rule whose content generalizes
+    beyond the person — a tool gotcha, a workflow recipe, domain facts —
+    belongs in the owning skill (team-shared), and this source surfaces each
+    section so the classifier can judge it. Always-on behavioral rules must NOT
+    leave the file (a skill loads only on trigger); that filter is the
+    classifier's call, not this scanner's, so the same sections reappear on
+    every run. `section_chars` is the length of the slice `content_sha256`
+    covers, so a run can rank sections by size.
+    """
+    return _section_findings(rules_file, "global-claude-md")
+
+
+# The other files that load for this user only (ADR-017, ADR-021): what A21
+# reports as a new write, Promote lists as stock. rules/ is read recursively and
+# docs/ one level deep, as A21 reads them.
+PERSONAL_STORE_LOCATIONS = {
+    "rules": "global-rules-dir",
+    "docs": "global-docs",
+    "codex": "codex-agents-md",
+    "projects-root": "projects-root-rules",
+}
+
+
+def _is_projects_root(path: Path) -> bool:
+    """A directory outside any git repository that holds two or more of them.
+
+    The same test as `_is_projects_root` in detect-mechanical.py (A21);
+    tests/test_scan_memory_inventory.py checks that both agree."""
+    try:
+        if not path.is_dir():
+            return False
+        if any(
+            (p / marker).exists()
+            for p in (path, *path.parents)
+            for marker in (".git", ".bare")
+        ):
+            return False
+        repos = 0
+        for child in path.iterdir():
+            if child.is_dir() and any(
+                (child / marker).exists() for marker in (".git", ".bare")
+            ):
+                repos += 1
+                if repos >= 2:
+                    return True
+    except OSError:
+        return False
+    return False
+
+
+def _projects_roots(memory_root: Path) -> list[Path]:
+    """Projects roots above the working directories the slugs encode.
+
+    A slug replaces each `/` of the directory with `-`, so a hyphen in a
+    directory name cannot be told apart; each ancestor of the decoded path is
+    tested instead, and a root whose own name holds a hyphen is missed
+    (pass it with --projects-root)."""
+    roots: list[Path] = []
+    if not memory_root.is_dir():
+        return roots
+    for slug in sorted(memory_root.iterdir()):
+        if not slug.is_dir():
+            continue
+        guess = Path("/" + slug.name[1:].replace("-", "/"))
+        for candidate in (guess, *guess.parents):
+            if candidate == candidate.parent:
+                break
+            if _is_projects_root(candidate):
+                if candidate not in roots:
+                    roots.append(candidate)
+                break
+    return roots
+
+
+def _personal_store_findings(
+    claude_dir: Path | None, codex_rules: Path | None, roots: list[Path]
+) -> list[dict[str, Any]]:
+    files: list[tuple[Path, str]] = []
+    if claude_dir is not None:
+        rules = claude_dir / "rules"
+        if rules.is_dir():
+            files += [
+                (p, PERSONAL_STORE_LOCATIONS["rules"])
+                for p in sorted(rules.rglob("*.md"))
+                if p.is_file()
+            ]
+        docs = claude_dir / "docs"
+        if docs.is_dir():
+            files += [
+                (p, PERSONAL_STORE_LOCATIONS["docs"])
+                for p in sorted(docs.glob("*.md"))
+                if p.is_file()
+            ]
+    if codex_rules is not None and codex_rules.is_file():
+        files.append((codex_rules, PERSONAL_STORE_LOCATIONS["codex"]))
+    for root in roots:
+        for name in ("AGENTS.md", "CLAUDE.md"):
+            if (root / name).is_file():
+                files.append((root / name, PERSONAL_STORE_LOCATIONS["projects-root"]))
+    findings: list[dict[str, Any]] = []
+    for path, location in files:
+        findings.extend(_section_findings(path, location, whole_file=True))
     return findings
 
 
@@ -565,6 +759,20 @@ def cmd_scan(args) -> int:
 
     if not getattr(args, "exclude_global_rules", False):
         findings.extend(_global_rules_findings(args.global_rules_file))
+
+    # Set by the argument parser; a caller that builds its own namespace
+    # without these fields reads no personal store.
+    if not getattr(args, "exclude_personal_stores", False):
+        roots = getattr(args, "projects_root", ())
+        if roots is None:
+            roots = _projects_roots(memory_root)
+        findings.extend(
+            _personal_store_findings(
+                getattr(args, "claude_dir", None),
+                getattr(args, "codex_rules_file", None),
+                list(roots),
+            )
+        )
 
     findings = [_masked_finding(f) for f in findings]
 
@@ -1045,6 +1253,32 @@ def main() -> int:
         type=Path,
         default=Path.home() / ".claude" / "CLAUDE.md",
         help="Global rules file scanned unless --exclude-global-rules is given",
+    )
+    parser.add_argument(
+        "--exclude-personal-stores",
+        action="store_true",
+        help="Do not emit the C2 findings for ~/.claude/rules/, ~/.claude/docs/, "
+        "~/.codex/AGENTS.md and the AGENTS.md or CLAUDE.md of a projects root "
+        "(scanned by default; scan-only, a drain stays an agent edit)",
+    )
+    parser.add_argument(
+        "--claude-dir",
+        type=Path,
+        default=Path.home() / ".claude",
+        help="Directory whose rules/ and docs/ are scanned",
+    )
+    parser.add_argument(
+        "--codex-rules-file",
+        type=Path,
+        default=Path.home() / ".codex" / "AGENTS.md",
+    )
+    parser.add_argument(
+        "--projects-root",
+        type=Path,
+        action="append",
+        default=None,
+        help="A directory outside any repository that holds several; repeatable. "
+        "Default: the projects roots above the directories the slugs encode",
     )
     parser.add_argument("--output-format", choices=["json", "text"], default="json")
 

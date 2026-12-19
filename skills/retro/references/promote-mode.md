@@ -41,10 +41,11 @@ same envelope shape as `detect-mechanical.py`, so Phases 4–10 consume it as-is
 | `<slug>/memory/.promoted/*.md` | — | Tombstones (already drained) — skipped, never re-emitted |
 | `<project>/CLAUDE.md`, `docs/feedback/*.md` | `B8` wrong_destination | **Opt-in** via `--include-flagged-locations` |
 | `~/.claude/CLAUDE.md`, one finding per `##` section | `C2` cross_project_pattern, `current_location: global-claude-md` | **On by default**; `--exclude-global-rules` leaves it out — see "Draining the global rules file" |
+| `~/.claude/rules/**/*.md`, `~/.claude/docs/*.md`, `~/.codex/AGENTS.md`, the `AGENTS.md` or `CLAUDE.md` of a projects root; one finding per `##` section, or per file without one | `C2` cross_project_pattern, `current_location` `global-rules-dir`, `global-docs`, `codex-agents-md` or `projects-root-rules` | **On by default**; `--exclude-personal-stores` leaves them out — see "Draining the personal stores" |
 
 **Excluded by construction** (never part of the scan surface — the scanner
-globs `<slug>/memory/*.md` and reads the global rules file, so these are never
-enumerated in the first place): `<project>/AGENTS.md` (a correct
+reads only the memory stores, the global rules file and the personal stores in
+the table above, so these are never enumerated in the first place): `<project>/AGENTS.md` (a correct
 *destination* — re-promoting it by default loops), and `.serena/memories/*.md`
 (project-overview context, not behaviour rules — would pollute global memory).
 A request to slim `<project>/AGENTS.md` itself is therefore no scan: apply the
@@ -52,9 +53,10 @@ three rules below to its sections by hand (rule 1 then keeps what every agent
 working the repository needs in every turn), and name for each moved part
 which agent reads the destination and what triggers that read.
 
-`--project=<slug>` narrows only the memory stores. The global rules file is
-not tied to a slug, so its sections appear in a narrowed run too; pass
-`--exclude-global-rules` to leave them out. `--include-global-rules`, the
+`--project=<slug>` narrows only the memory stores. The global rules file and
+the personal stores are not tied to a slug, so their units appear in a
+narrowed run too; pass `--exclude-global-rules` or `--exclude-personal-stores`
+to leave them out. `--include-global-rules`, the
 former opt-in, is still accepted and changes nothing.
 
 ### Draining the global rules file
@@ -103,6 +105,28 @@ findings reappear on every run. Three binding rules:
    fence-aware (track ``` state, or operate on a parsed structure), and verify
    afterwards that fences are balanced and the section count dropped by exactly
    the number removed.
+
+### Draining the personal stores
+
+The other files that load for this user only are read like the global rules
+file, and its three rules apply to each unit, with three additions:
+
+- **Remove a unit only after the user approved removing that unit.** These
+  are the user's own files, and the move makes their content visible to the
+  readers of the destination. A batch approval of the destinations does not
+  cover the removals.
+- **A file without a `##` section is one unit** (`unit: file`). Removing it
+  removes the file; a link to it from `~/.claude/CLAUDE.md` is removed in the
+  same edit. The text before the first `##` section is a unit of its own
+  (`unit: preamble`) when it holds more than headings and HTML comments.
+- **A unit with `managed_block`** touches a block that a tool writes and
+  removes itself (`<!-- name:start … -->` to `<!-- name:end -->`, as
+  Plannotator writes). Do not edit such a unit by hand: change it through the
+  tool that the field names, or leave it.
+- **A projects root** is a directory outside any repository that holds two or
+  more, the same test A21 uses. The scanner finds one above the working
+  directories the slugs encode; a slug writes each `/` as `-`, so a root whose
+  own name holds a hyphen is not found: pass it with `--projects-root`.
 
 Each finding carries the source note's verbatim `**Why:**` / `**How to apply:**`
 prose, its `origin_session_id`, a `current_location` tag (the load-bearing
