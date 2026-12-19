@@ -119,6 +119,16 @@ retro ran earlier in the session, neither reading exists: run a Sweep of the
 session instead of asking. This applies only to such an argument; a described
 problem, even one that mentions retro in passing, is a Spotlight as usual.
 
+An argument with no mode word that asks about earlier sessions or a period
+(`/retro on past sessions retros, …`, `/retro last week?`) leaves the mode and
+the sessions open. Before Phase 1, ask one question that names each reading
+that exists: Audit; Outcome, only for sessions that ended more than 24 hours
+ago; and a Sweep or Spotlight of this session, only when it holds work before
+this invocation. When the argument means a set of sessions that no reading
+selects, such as the sessions that hold a retro run, say so in that question.
+Then run the reading or the combination the user chose. A described problem in this
+session that mentions an earlier session is a Spotlight as usual.
+
 ### Outcome — `/retro outcome [session-id|--since N]`
 
 Replay a past session through the lens of what happened to its output afterwards
