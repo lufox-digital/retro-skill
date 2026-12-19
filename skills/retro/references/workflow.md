@@ -603,8 +603,9 @@ instead of deciding each one (ADR-014).
   findings, with the columns Signal, Pre-pass, Read, Proposal, Duplicate, No
   action, Not a defect and Rejected before. `Read` is the sum of the five
   outcome columns. A proposal counts in the row of its first candidate, unless
-  that signal's row names another signal that routes it (B25 over A6, A21 and
-  B8); its candidates in other rows count as `Duplicate` of it. A row whose `Read` is
+  another signal's row claims that candidate (B25 claims an A6, A21 or B8
+  candidate that states a decision); its candidates in other rows count as
+  `Duplicate` of it. A row whose `Read` is
   smaller than its `Pre-pass` gets one line naming the unread candidates and
   the reason, so a sample shows as one. Findings that a later phase added
   without a pre-pass candidate are counted in their signal's row with

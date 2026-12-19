@@ -54,8 +54,10 @@ name.
   `important`, stated in the severity section, because it does not join the
   B16–B21 learning class that carries that grade.
 - **Report line.** Each item names the decision, who decided, the user turn
-  and where it lives now. Once the shared record is delivered and reachable,
-  the personal copy is removed, as Promote mode drains a note.
+  and where it lives now. Once the shared record is in effect, the personal
+  copy is removed under the rules Promote mode applies to the global rules
+  file: the destination accepted and loaded first, always-on rules and bans
+  kept.
 
 ## Ruled out
 
