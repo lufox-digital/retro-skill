@@ -246,13 +246,14 @@ listing decide the outcome:
   description is not the cause. Recommend installing it, as for B7, naming its
   `plugin` and `marketplace` (Claude Code:
   `claude plugin install <plugin>@<marketplace>`). Installing changes the
-  user's configuration: the user decides, retro does not materialize it.
+  user's configuration: the user decides, retro does not materialize it. It is
+  a proposal with the destination `install (user)`.
 - **Installed, but not described to the model.** `installed` says the
   plugin is on disk, not what the model saw. Read the session's skill listing
   (in Claude Code, the system reminder that lists the available skills). An
   installed skill that the listing omits, or names without its description,
   was not missed for its description: no `skill-update`. Report it in one
-  line with what the listing showed. Retro does not name the cause: a disabled
+  line with what the listing showed; it counts as a **no action** disposition. Retro does not name the cause: a disabled
   plugin, a `skillOverrides` entry and the listing's size budget all look
   the same in the listing. A skill whose own frontmatter sets
   `disable-model-invocation: true` is user-only by design: no line. In

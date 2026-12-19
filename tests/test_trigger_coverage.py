@@ -165,6 +165,12 @@ class TriggerCoverageReadsTheCatalogue(unittest.TestCase):
 
     def test_no_closing_word_installs_a_skill(self):
         flat_workflow = " ".join(read(SKILL / "references" / "workflow.md").split())
+        self.assertIn(
+            "proposal whose destination reads `install (user)`", flat_workflow
+        )
+        self.assertIn(
+            "is a **no action** line whose text is what the listing", flat_workflow
+        )
         self.assertIn("so no word carries it out", flat_workflow)
 
 
