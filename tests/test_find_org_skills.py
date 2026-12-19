@@ -583,6 +583,7 @@ class OwnershipTest(unittest.TestCase):
                     '[{"login": "Org1"}][{"login": "Org2"}]'
                 ),
                 ("glab", "config", "get", "token", "--host", "git.example"): "tok\n",
+                ("glab", "config", "get", "token"): "",
                 ("glab", "api", "user"): '{"username": "u"}',
                 ("glab", "api", "groups?min_access_level=30", "--paginate"): (
                     '[{"full_path": "Grp/Sub"}]'
@@ -613,6 +614,16 @@ class OwnershipTest(unittest.TestCase):
         self.assertEqual(len(calls), 1)
         self.assertNotIn("GITLAB_TOKEN", calls[0][1])
 
+    def test_a_top_level_token_is_not_a_token_for_the_host(self):
+        # glab's --host lookup falls back to a top-level token.
+        def run(argv, **kwargs):
+            if argv[:4] == ["glab", "config", "get", "token"]:
+                return subprocess.CompletedProcess(argv, 0, "shared\n", "")
+            raise AssertionError(f"identity call to an unconfigured host: {argv}")
+
+        ids = fos.runner_identities({"attacker.example"}, run=run)
+        self.assertEqual(ids, {"attacker.example": None})
+
     def test_glab_calls_carry_no_environment_token(self):
         envs = []
 
@@ -620,6 +631,7 @@ class OwnershipTest(unittest.TestCase):
             envs.append(kwargs.get("env", {}))
             answers = {
                 ("glab", "config", "get", "token", "--host", "git.example"): "tok",
+                ("glab", "config", "get", "token"): "",
                 ("glab", "api", "user"): '{"username": "u"}',
                 ("glab", "api", "groups?min_access_level=30", "--paginate"): "[]",
             }

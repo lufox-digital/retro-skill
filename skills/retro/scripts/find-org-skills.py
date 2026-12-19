@@ -444,14 +444,20 @@ def _names(values: list[Any], key: str) -> set[str]:
     return out
 
 
-GLAB_TOKEN_ENV = ("GITLAB_TOKEN", "GITLAB_ACCESS_TOKEN", "OAUTH_TOKEN")
+GLAB_TOKEN_ENV = (
+    "GITLAB_TOKEN",
+    "GITLAB_ACCESS_TOKEN",
+    "OAUTH_TOKEN",
+    "CI_JOB_TOKEN",
+    "GLAB_ENABLE_CI_AUTOLOGIN",
+)
 
 
-def _glab_has_token(host: str, env: dict[str, str], run: Callable[..., Any]) -> bool:
-    """Whether glab's own configuration stores a token for `host` (no network)."""
+def _glab_token(args: list[str], env: dict[str, str], run: Callable[..., Any]) -> str:
+    """The token `glab config get token <args>` prints; "" on any failure."""
     try:
         result = run(
-            ["glab", "config", "get", "token", "--host", host],
+            ["glab", "config", "get", "token", *args],
             capture_output=True,
             text=True,
             check=False,
@@ -459,8 +465,18 @@ def _glab_has_token(host: str, env: dict[str, str], run: Callable[..., Any]) -> 
             env=env,
         )
     except (OSError, subprocess.SubprocessError):
-        return False
-    return result.returncode == 0 and bool(result.stdout.strip())
+        return ""
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def _glab_has_token(host: str, env: dict[str, str], run: Callable[..., Any]) -> bool:
+    """Whether glab's own configuration stores a token for `host` (no network).
+
+    `--host` falls back to a top-level token when the host has none, so a
+    host token equal to the top-level one counts as not stored for the host.
+    """
+    token = _glab_token(["--host", host], env, run)
+    return bool(token) and token != _glab_token([], env, run)
 
 
 def runner_identities(
