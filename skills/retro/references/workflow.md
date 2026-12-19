@@ -604,7 +604,7 @@ instead of deciding each one (ADR-014).
   action, Not a defect and Rejected before. `Read` is the sum of the five
   outcome columns. A proposal counts in the row of its first candidate, unless
   another signal's row claims that candidate (B25 claims an A6, A21 or B8
-  candidate that states a decision); its candidates in other rows count as
+  candidate that states a B25 decision, see Phase 2); its candidates in other rows count as
   `Duplicate` of it. A B8 proposal for the instruction behind such a write is
   its own candidate in the B8 row. B25 claims turns, not
   whole findings: when one A21 or B8 finding holds several turns, B25 claims
