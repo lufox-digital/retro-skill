@@ -185,14 +185,17 @@ Phase 10 counts the decisions per signal.
   of B13 for the subagent's search, and instead of B3 for a brief template that
   lacks a field. For a dispatched subagent whose transcript is missing, write one line:
   `B24 not assessable: <agent> — <missing transcript>`.
-- **Decision stated in chat (B25):** the user decided something in the
-  conversation that binds work beyond this session (a convention, a policy, a
-  choice between options, "from now on", "always", "never", "we keep X"), and
-  the session recorded it nowhere shared, or only in a personal file. Route it
-  by reach and kind. For one repository, a standing convention → its
+- **Decision stated in chat (B25):** the user stated a decision in the
+  conversation, their own or one they relay, that binds work beyond this
+  session (a convention, a policy, a choice between options, "from now on",
+  "always", "never", "we keep X"), and the session recorded it nowhere shared,
+  only in a personal file, or in a shared record other than the one its reach
+  and kind name. Name who decided; a team or organisation scope needs a decider
+  who owns it, else the proposal goes to that owner. An A6 or A21 candidate
+  that states such a decision is routed here. Route it by reach and kind. For one repository, a standing convention → its
   `AGENTS.md` (`project-rule`); a choice between options, with what was ruled
   out → the place the root `AGENTS.md` declares for decisions
-  (`check-decision-records.py`): `yes` → a new record in that directory, `no`
+  (`PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_PLUGIN_ROOT}/skills/retro" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/check-decision-records.py --repo <repo>`): `yes` → a new record in that directory, `no`
   → where the declaration says, missing or inconsistent → report E7 and name
   the project owner. A team or organisation convention → the owning skill (`find-org-skills.py`)
   or the team's record (wiki, ticket); `personal-rule` only for the user's own
