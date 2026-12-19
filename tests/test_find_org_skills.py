@@ -9,11 +9,14 @@ from __future__ import annotations
 import importlib.util
 import io
 import json
+import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -480,7 +483,7 @@ class FixesTest(unittest.TestCase):
         self.assertEqual(fos.collect(home)[0]["repo_url"], "https://github.com/o/x")
 
 
-def _run_main(home: Path, fmt: str) -> str:
+def _run_main(home: Path, fmt: str, offline: bool = True) -> str:
     import sys
 
     argv = sys.argv
@@ -490,6 +493,8 @@ def _run_main(home: Path, fmt: str) -> str:
         str(home),
         "--output-format",
         fmt,
+        # Never the network in a test: identities are injected or skipped.
+        *(["--offline"] if offline else []),
     ]
     buf = io.StringIO()
     try:
@@ -498,6 +503,265 @@ def _run_main(home: Path, fmt: str) -> str:
     finally:
         sys.argv = argv
     return buf.getvalue()
+
+
+class OwnershipTest(unittest.TestCase):
+    """`owned` comes from the runner's identities, never from a fixed org."""
+
+    def setUp(self):
+        self.home = _make_home()
+        self.addCleanup(shutil.rmtree, self.home, ignore_errors=True)
+
+    def test_host_owner_shapes(self):
+        cases = {
+            "org/alpha-skill": ("github.com", "org"),
+            "https://github.com/Org/x.git": ("github.com", "org"),
+            "git@example.com:org/gamma.git": ("example.com", "org"),
+            "ssh://git@git.example:2222/grp/sub/repo.git": ("git.example", "grp/sub"),
+            "https://git.example/grp/sub/repo/": ("git.example", "grp/sub"),
+            "/srv/git/demo.git": None,
+            "file:///srv/git/demo.git": None,
+            "": None,
+            "https://github.com/a/b/c": None,
+        }
+        for url, expected in cases.items():
+            with self.subTest(url=url):
+                self.assertEqual(fos._host_owner(url), expected)
+
+    def test_a_url_git_resolves_elsewhere_names_no_owner(self):
+        identities = {"git.example": {"grp"}, "github.com": {"grp"}}
+        for url in (
+            "https://git.example/grp/../evil/repo.git",
+            "https://git.example/grp/./repo",
+            "https://git.example/grp//repo",
+            "https://git.example/grp/%2e%2e/evil/repo",
+            "https://git.example/grp/repo?x=/grp/y",
+            "https://git.example/grp/repo#grp/y",
+            "git@git.example:grp/../evil/repo.git",
+            "https://github.com/grp/..",
+        ):
+            with self.subTest(url=url):
+                self.assertIsNone(fos._host_owner(url))
+                self.assertIsNone(fos.owned(url, identities))
+
+    def test_owned_from_injected_identities(self):
+        by = {
+            s["name"]: s
+            for s in fos.collect(
+                self.home, identities={"github.com": {"org"}, "example.com": None}
+            )
+        }
+        self.assertIs(by["alpha"]["owned"], True)
+        self.assertIs(by["beta"]["owned"], True)
+        self.assertIsNone(by["gamma"]["owned"])  # lookup failed for that host
+
+    def test_foreign_owner_is_false_and_unknown_host_is_null(self):
+        by = {
+            s["name"]: s
+            for s in fos.collect(self.home, identities={"github.com": {"someone"}})
+        }
+        self.assertIs(by["alpha"]["owned"], False)
+        self.assertIsNone(by["gamma"]["owned"])
+
+    def test_without_identities_every_entry_is_null(self):
+        self.assertEqual({s["owned"] for s in fos.collect(self.home)}, {None})
+
+    def test_owned_entries_sort_first_then_installed(self):
+        skills = fos.collect(
+            self.home, identities={"github.com": set(), "example.com": {"org"}}
+        )
+        # gamma: owned, not installed; alpha: installed, not owned; beta: neither.
+        self.assertEqual([s["name"] for s in skills], ["gamma", "alpha", "beta"])
+
+    def test_unknown_sorts_between_owned_and_not_owned(self):
+        skills = fos.collect(self.home, identities={"github.com": {"org"}})
+        self.assertEqual([s["owned"] for s in skills], [True, True, None])
+        skills = fos.collect(self.home, identities={"github.com": {"x"}})
+        self.assertEqual([s["name"] for s in skills], ["gamma", "alpha", "beta"])
+
+    def test_gitlab_subgroup_of_an_owned_group_is_owned(self):
+        ids = {"git.example": {"grp"}}
+        self.assertIs(fos.owned("https://git.example/grp/sub/repo.git", ids), True)
+        self.assertIs(fos.owned("https://git.example/grpx/repo.git", ids), False)
+        # On GitHub an owner is one login; there is no nesting to follow.
+        self.assertIs(
+            fos.owned("https://github.com/org/r", {"github.com": {"org"}}), True
+        )
+
+    def test_runner_identities_reads_gh_and_glab(self):
+        calls = []
+
+        def run(argv, **kwargs):
+            calls.append((argv, kwargs.get("env", {}).get("GITLAB_HOST")))
+            answers = {
+                ("gh", "api", "--hostname", "github.com", "user"): '{"login": "Me"}',
+                ("gh", "api", "--hostname", "github.com", "user/orgs", "--paginate"): (
+                    '[{"login": "Org1"}][{"login": "Org2"}]'
+                ),
+                ("glab", "config", "get", "token", "--host", "git.example"): "tok\n",
+                ("glab", "config", "get", "token"): "",
+                ("glab", "api", "user"): '{"username": "u"}',
+                ("glab", "api", "groups?min_access_level=30", "--paginate"): (
+                    '[{"full_path": "Grp/Sub"}]'
+                ),
+            }
+            return subprocess.CompletedProcess(argv, 0, answers[tuple(argv)], "")
+
+        ids = fos.runner_identities({"github.com", "git.example"}, run=run)
+        self.assertEqual(
+            ids, {"github.com": {"me", "org1", "org2"}, "git.example": {"u", "grp/sub"}}
+        )
+        self.assertIn((["glab", "api", "user"], "git.example"), calls)
+
+    def test_an_empty_github_org_list_leaves_other_owners_unknown(self):
+        # GitHub answers GET /user/orgs with [] for a fine-grained token.
+        def run(argv, **kwargs):
+            answers = {
+                ("gh", "api", "--hostname", "github.com", "user"): '{"login": "Me"}',
+                (
+                    "gh",
+                    "api",
+                    "--hostname",
+                    "github.com",
+                    "user/orgs",
+                    "--paginate",
+                ): "[]",
+            }
+            return subprocess.CompletedProcess(argv, 0, answers[tuple(argv)], "")
+
+        ids = fos.runner_identities({"github.com"}, run=run)
+        self.assertIs(fos.owned("https://github.com/me/r", ids), True)
+        self.assertIsNone(fos.owned("https://github.com/some-org/r", ids))
+
+    def test_glab_is_not_asked_for_a_host_without_its_own_token(self):
+        # A third-party catalogue names the host; an authenticated call to it
+        # would hand the runner's token to that host.
+        calls = []
+
+        def run(argv, **kwargs):
+            calls.append((argv, dict(kwargs.get("env", {}))))
+            if argv[:3] == ["glab", "config", "get"]:
+                return subprocess.CompletedProcess(argv, 0, "", "")
+            raise AssertionError(f"identity call to an unconfigured host: {argv}")
+
+        with mock.patch.dict(os.environ, {"GITLAB_TOKEN": "secret"}):
+            ids = fos.runner_identities({"attacker.example"}, run=run)
+        self.assertEqual(ids, {"attacker.example": None})
+        self.assertEqual(len(calls), 1)
+        self.assertNotIn("GITLAB_TOKEN", calls[0][1])
+
+    def test_a_top_level_token_is_not_a_token_for_the_host(self):
+        # glab's --host lookup falls back to a top-level token.
+        def run(argv, **kwargs):
+            if argv[:4] == ["glab", "config", "get", "token"]:
+                return subprocess.CompletedProcess(argv, 0, "shared\n", "")
+            raise AssertionError(f"identity call to an unconfigured host: {argv}")
+
+        ids = fos.runner_identities({"attacker.example"}, run=run)
+        self.assertEqual(ids, {"attacker.example": None})
+
+    def test_glab_calls_carry_no_environment_token(self):
+        envs = []
+
+        def run(argv, **kwargs):
+            envs.append(kwargs.get("env", {}))
+            answers = {
+                ("glab", "config", "get", "token", "--host", "git.example"): "tok",
+                ("glab", "config", "get", "token"): "",
+                ("glab", "api", "user"): '{"username": "u"}',
+                ("glab", "api", "groups?min_access_level=30", "--paginate"): "[]",
+            }
+            return subprocess.CompletedProcess(argv, 0, answers[tuple(argv)], "")
+
+        # A literal list: the test must fail when the code's list loses a name.
+        tokens = {
+            "GITLAB_TOKEN": "a",
+            "GITLAB_ACCESS_TOKEN": "b",
+            "OAUTH_TOKEN": "c",
+            "CI_JOB_TOKEN": "d",
+            "GLAB_ENABLE_CI_AUTOLOGIN": "true",
+        }
+        with mock.patch.dict(os.environ, tokens):
+            ids = fos.runner_identities({"git.example"}, run=run)
+        self.assertEqual(ids, {"git.example": {"u"}})
+        self.assertTrue(envs)
+        for env in envs:
+            self.assertFalse(set(env) & set(tokens))
+
+    def test_a_failed_lookup_gives_null_never_false(self):
+        def missing(argv, **kwargs):
+            raise FileNotFoundError(argv[0])
+
+        def failing(argv, **kwargs):
+            return subprocess.CompletedProcess(argv, 1, "", "no network")
+
+        def garbage(argv, **kwargs):
+            return subprocess.CompletedProcess(argv, 0, "not json", "")
+
+        def empty(argv, **kwargs):
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        def keyless(argv, **kwargs):
+            return subprocess.CompletedProcess(argv, 0, '{"message": "x"}', "")
+
+        for run in (missing, failing, garbage, empty, keyless):
+            with self.subTest(run=run.__name__):
+                ids = fos.runner_identities({"github.com", "example.com"}, run=run)
+                self.assertEqual(ids, {"github.com": None, "example.com": None})
+                by = {s["name"]: s for s in fos.collect(self.home, identities=ids)}
+                self.assertIsNone(by["alpha"]["owned"])
+                self.assertIsNone(by["gamma"]["owned"])
+
+    def test_offline_makes_no_identity_call(self):
+        def boom(*args, **kwargs):
+            raise AssertionError("identity call in --offline mode")
+
+        with mock.patch.object(fos, "runner_identities", boom):
+            rows = json.loads(_run_main(self.home, "json"))
+        self.assertEqual({r["owned"] for r in rows}, {None})
+
+    def test_main_resolves_identities_for_the_catalogue_hosts(self):
+        seen = []
+
+        def fake(hosts, run=None):
+            seen.append(set(hosts))
+            return {"github.com": {"org"}}
+
+        with mock.patch.object(fos, "runner_identities", fake):
+            rows = json.loads(_run_main(self.home, "json", offline=False))
+        self.assertEqual(seen, [{"github.com", "example.com"}])
+        self.assertIs(rows[0]["owned"], True)
+
+    def test_owned_url_prints_the_verdict(self):
+        ids = {"github.com": {"acme"}}
+        for url, expected in (
+            ("https://github.com/acme/demo.git", "true"),
+            ("git@github.com:other/demo.git", "false"),
+            ("https://git.example/acme/demo.git", "null"),
+        ):
+            with (
+                self.subTest(url=url),
+                mock.patch.object(fos, "runner_identities", return_value=ids),
+            ):
+                self.assertEqual(_run_owned_url(url), expected)
+        with mock.patch.object(fos, "runner_identities", return_value=ids):
+            self.assertEqual(
+                _run_owned_url("https://github.com/acme/demo.git", "--offline"), "null"
+            )
+
+
+def _run_owned_url(url: str, *extra: str) -> str:
+    import sys
+
+    argv = sys.argv
+    sys.argv = ["find-org-skills.py", "--owned-url", url, *extra]
+    buf = io.StringIO()
+    try:
+        with redirect_stdout(buf):
+            fos.main()
+    finally:
+        sys.argv = argv
+    return buf.getvalue().strip()
 
 
 if __name__ == "__main__":

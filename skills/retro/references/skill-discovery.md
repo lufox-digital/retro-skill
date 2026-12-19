@@ -47,12 +47,28 @@ PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${C
 
 returns every skill in every configured marketplace — installed or not — as a
 JSON array of `{name, plugin, skill, description, description_source,
-catalogue_description, repo_url, marketplace, category, installed}`.
+catalogue_description, repo_url, marketplace, category, installed, owned}`.
 It reads the locally-synced marketplace manifests
 (`~/.claude/plugins/known_marketplaces.json` →
-`<installLocation>/.claude-plugin/marketplace.json`), so it is **offline** and
-**generic**: it covers whatever marketplaces are configured, never a hardcoded
-org. This is the authoritative ownership map.
+`<installLocation>/.claude-plugin/marketplace.json`), so the catalogue needs
+no network, and it is **generic**: it covers whatever marketplaces are
+configured, never a hardcoded org. This is the authoritative ownership map.
+
+`owned` says whether the person running retro may patch the entry's
+repository: `true` when the owner of `repo_url` is their own account or one
+of their organisations (`gh api user`, `gh api user/orgs`; on a GitLab host
+`glab api user` and the groups they hold Developer access to or more), `false`
+when the identity was read and the owner is not in it, `null` when it could
+not be read (no CLI, a failed call, no network, or a GitLab host for which
+`glab` stores no token of its own: a catalogue names the host, so retro sends
+no call and no environment token there). On github.com an empty organisation
+list (a fine-grained token) keeps the login and gives `null` for every other
+owner. These identity calls are the
+script's only network access of its own; `--offline` skips them and leaves `owned`
+`null`. On Codex, `codex plugin list --json` can still contact a remote
+marketplace (`partial-cli` below), and `--offline` does not stop it. Owned
+entries sort first, then unknown, then not owned; installed
+before not installed within each.
 
 Two descriptions exist per skill and they answer different questions. The
 catalogue text is a listing summary for a human; the `description` in the
@@ -116,6 +132,10 @@ diagnosis.
 Match the friction topic against the **full catalogue** `description` fields
 (installed + available), not just installed skills:
 
+- **Any match** → read `owned` first: `true` allows a `skill-update`, `false`
+  routes to an upstream PR or an owned skill, `null` asks the user whether
+  they maintain the repository, or, for an entry without `repo_url`, the skill
+  by name and path (`classification-heuristic.md`)
 - **1 match, installed** → inspect that owner's loaded/current states before
   deciding whether a `skill-update` is needed (use its `repo_url`)
 - **1 match, available but not installed** → inspect its source; surface that
@@ -201,10 +221,11 @@ If discovery fails (no manifest, no git remote, no user input):
 
 ## Performance
 
-- All local reads, no network: the marketplace registry, each marketplace
+- Local reads for the catalogue: the marketplace registry, each marketplace
   manifest, `installed_plugins.json`, each installed plugin's manifest, and
   every `SKILL.md` those plugins ship (a few hundred small files, well under a
-  second).
+  second). On Claude Code the only network calls are two identity calls per host for `owned`
+  (`--offline` skips them).
 - Cache the catalogue per session (`~/.cache/retro-skill/catalogue-<session>.json`)
 - The catalogue can hold hundreds of skills across marketplaces — keyword/
   category pre-filter before the LLM match, don't feed all descriptions at once.
