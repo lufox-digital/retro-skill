@@ -117,6 +117,24 @@ class MemoryStoreWriteTest(unittest.TestCase):
         )
         self.assertEqual(out, [])
 
+    def test_bash_write_before_a_failing_command_fires(self):
+        # The append ran; only the commit after it failed.
+        command = "printf x >> ~/.claude/CLAUDE.md && git commit -S -m x"
+        out = a21(
+            tool_use_pair(
+                "t1", "Bash", {"command": command}, "error: ssh_askpass", is_error=True
+            )
+        )
+        self.assertEqual([f["store"] for f in out], ["global-rules"])
+
+    def test_bash_write_a_hook_refused_does_not_fire(self):
+        command = "printf x >> ~/.claude/CLAUDE.md"
+        denial = "PreToolUse:Bash hook error: blocked by policy"
+        out = a21(
+            tool_use_pair("t1", "Bash", {"command": command}, denial, is_error=True)
+        )
+        self.assertEqual(out, [])
+
     def test_token_in_path_is_masked(self):
         token = "ghp_" + "Ab1" * 12
         path = f"/home/u/.claude/projects/-p-{token}/memory/{token}.md"

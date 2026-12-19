@@ -2768,7 +2768,8 @@ PERSONAL_STORE_HINTS = {
     "global-rules": (
         "~/.claude/CLAUDE.md, rules/ and docs/ load for this user only. Route "
         "a project fact to the project's AGENTS.md or docs and a technique to "
-        "the skill that owns it; keep here only the user's own preference."
+        "the skill that owns it. The user's own preference belongs here: "
+        "no action."
     ),
     "codex-rules": (
         "~/.codex/AGENTS.md loads for this user's Codex only. Route a project "
@@ -2888,6 +2889,14 @@ def _bash_write_targets(command: str) -> list[str]:
     return [p for p in out if p]
 
 
+# A Bash call that never ran: a PreToolUse hook or the user refused it.
+BASH_NOT_RUN_RE = re.compile(
+    HOOK_DENIAL_RE.pattern + r"|doesn't want to proceed with this tool use"
+    r"|permission to use \w+ has been denied",
+    re.IGNORECASE,
+)
+
+
 def _write_paths(name: str, inp: dict) -> list[str]:
     if name in MEMORY_WRITE_TOOLS:
         return [str(inp.get("file_path") or inp.get("notebook_path") or "")]
@@ -2918,12 +2927,18 @@ def signal_memory_store_write(tool_uses) -> list[dict]:
             by_file[key] = entry
         entry["turns"].append(i)
 
-    for i, name, inp, _result, is_error in tool_uses:
+    for i, name, inp, result, is_error in tool_uses:
         inp = inp or {}
+        # A rejected write left the file as it was. A Bash error is only a
+        # non-zero exit, though: a redirect or tee before the failing command
+        # has already written, so only a call that never ran is skipped.
+        if name == "Bash":
+            skipped = bool(is_error and BASH_NOT_RUN_RE.search(str(result or "")))
+        else:
+            skipped = bool(is_error)
         for path in _write_paths(name, inp):
             store = _personal_store(path)
-            # A rejected write left the file as it was.
-            if store and not is_error:
+            if store and not skipped:
                 add(i, path, store)
         code = inp.get("code")
         if name == CODE_MODE_TOOL and not is_error and isinstance(code, str):
