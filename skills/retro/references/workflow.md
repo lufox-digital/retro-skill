@@ -609,7 +609,8 @@ instead of deciding each one (ADR-014).
   its own candidate in the B8 row. B25 claims turns, not
   whole findings: when one A21 or B8 finding holds several turns, B25 claims
   those that state a decision, and the finding's row keeps a disposition line
-  for each other turn. A row whose `Read` is
+  for each other turn. Such a row counts turns: its `Pre-pass` reads
+  `1 finding / 4 turns`, and `Read` is the number of turns decided. A row whose `Read` is
   smaller than its `Pre-pass` gets one line naming the unread candidates and
   the reason, so a sample shows as one. Findings that a later phase added
   without a pre-pass candidate are counted in their signal's row with

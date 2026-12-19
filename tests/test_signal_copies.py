@@ -113,6 +113,9 @@ class SignalCopies(unittest.TestCase):
             with self.subTest(file=path.name):
                 flat = " ".join(read(path).split())
                 self.assertIn("B25 claims turns, not whole findings", flat)
+                # The row then counts turns, so Read can match Pre-pass.
+                self.assertIn("Such a row counts turns", flat)
+                self.assertIn("`1 finding / 4 turns`", flat)
 
     def test_done_mode_knows_every_not_assessable_line(self):
         lines = set(NOT_ASSESSABLE.findall(read(COMMAND)))

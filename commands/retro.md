@@ -645,7 +645,8 @@ other rows count as `Duplicate` of it. A B8 proposal for the instruction behind
 such a write is its own candidate in the B8 row. B25 claims turns, not
 whole findings: when one A21 or B8 finding holds several turns, B25 claims
 those that state a decision, and the finding's row keeps a disposition line
-for each other turn.
+for each other turn. Such a row counts turns: its `Pre-pass` reads
+`1 finding / 4 turns`, and `Read` is the number of turns decided.
 A row whose `Read` is smaller than its `Pre-pass` gets one line naming the
 unread candidates and why they were not read: a stated coverage limit, never a
 silent sample. A finding that a later phase added without a pre-pass candidate
