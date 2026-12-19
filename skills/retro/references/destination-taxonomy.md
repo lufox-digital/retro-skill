@@ -354,8 +354,8 @@ Rules, all binding:
   half-fails is visible rather than reported as done.
 
 Pair only when the second half is real. A hook shipped by the owning skill's
-plugin has no second half: installing the plugin installs the gate. A gate that is meaningful in exactly
-one repo — a project-specific path, a one-off migration guard — is a plain
+plugin has no second half: installing the plugin installs the gate. A gate that
+is meaningful in exactly one repo — a project-specific path, a one-off migration guard — is a plain
 `harness-artefact` with no second half; an upstream fact no skill currently
 duplicates is a plain `canonical-source` with no second half.
 
