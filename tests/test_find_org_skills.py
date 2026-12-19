@@ -630,7 +630,7 @@ class OwnershipTest(unittest.TestCase):
         with mock.patch.object(fos, "runner_identities", fake):
             rows = json.loads(_run_main(self.home, "json", offline=False))
         self.assertEqual(seen, [{"github.com", "example.com"}])
-        self.assertEqual(rows[0]["owned"], True)
+        self.assertIs(rows[0]["owned"], True)
 
     def test_owned_url_prints_the_verdict(self):
         ids = {"github.com": {"acme"}}
@@ -641,10 +641,10 @@ class OwnershipTest(unittest.TestCase):
         ):
             with (
                 self.subTest(url=url),
-                mock.patch.object(fos, "runner_identities", lambda h, run=None: ids),
+                mock.patch.object(fos, "runner_identities", return_value=ids),
             ):
                 self.assertEqual(_run_owned_url(url), expected)
-        with mock.patch.object(fos, "runner_identities", lambda h, run=None: ids):
+        with mock.patch.object(fos, "runner_identities", return_value=ids):
             self.assertEqual(
                 _run_owned_url("https://github.com/acme/demo.git", "--offline"), "null"
             )

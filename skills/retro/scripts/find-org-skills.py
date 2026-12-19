@@ -368,6 +368,7 @@ def _repo_url(source: Any) -> str:
 
 
 _SCP_URL = re.compile(r"^(?:[^@/]+@)?([^:/]+):(.+)$")
+GITHUB_HOST = "github.com"
 _SCHEME_URL = re.compile(
     r"^[a-z][a-z0-9+.-]*://(?:[^@/]+@)?([^/:]+)(?::\d+)?/(.*)$", re.IGNORECASE
 )
@@ -390,12 +391,12 @@ def _host_owner(url: str) -> tuple[str, str] | None:
     if m:
         host, path = m.group(1), m.group(2)
     elif url.count("/") == 1 and ":" not in url:
-        host, path = "github.com", url
+        host, path = GITHUB_HOST, url
     else:
         return None
     segments = [p for p in path.split("/") if p]
     host = host.lower()
-    if len(segments) < 2 or (host == "github.com" and len(segments) != 2):
+    if len(segments) < 2 or (host == GITHUB_HOST and len(segments) != 2):
         return None
     return host, "/".join(segments[:-1]).lower()
 
@@ -414,7 +415,7 @@ def owned(url: str, identities: dict[str, set[str] | None]) -> bool | None:
     names = identities.get(host)
     if names is None:
         return None
-    if host == "github.com":
+    if host == GITHUB_HOST:
         return owner in names
     return any(owner == n or owner.startswith(n + "/") for n in names)
 
@@ -453,7 +454,7 @@ def runner_identities(
     """
     out: dict[str, set[str] | None] = {}
     for host in sorted(set(hosts)):
-        if host == "github.com":
+        if host == GITHUB_HOST:
             cli, env = "gh", dict(os.environ)
             calls = (
                 (["api", "user"], "login"),
