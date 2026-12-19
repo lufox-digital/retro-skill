@@ -1184,7 +1184,8 @@ class PersonalStoresTest(unittest.TestCase):
             "detect_mechanical_for_root",
             REPO_ROOT / "skills" / "retro" / "scripts" / "detect-mechanical.py",
         )
-        assert spec is not None and spec.loader is not None
+        assert spec is not None
+        assert spec.loader is not None
         dm = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(dm)
         single = self.base / "single"

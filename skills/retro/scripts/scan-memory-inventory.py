@@ -98,7 +98,9 @@ def _load_masking():
 
 _masking = _load_masking()
 
-DEFAULT_PROJECTS_DIR = Path.home() / ".claude" / "projects"
+CLAUDE_DIR_NAME = ".claude"
+CLAUDE_MD = "CLAUDE.md"
+DEFAULT_PROJECTS_DIR = Path.home() / CLAUDE_DIR_NAME / "projects"
 INDEX_FILE = "MEMORY.md"
 TOMBSTONE_DIR = ".promoted"
 WHY_MARKER = "**Why:**"
@@ -274,7 +276,7 @@ def _read_finding(
 def _flagged_findings(cwd: Path) -> list[dict[str, Any]]:
     """Opt-in B8 findings for deprecated project-local rule stores."""
     findings: list[dict[str, Any]] = []
-    candidates: list[tuple[Path, str]] = [(cwd / "CLAUDE.md", "project-CLAUDE.md")]
+    candidates: list[tuple[Path, str]] = [(cwd / CLAUDE_MD, "project-CLAUDE.md")]
     feedback_dir = cwd / "docs" / "feedback"
     if feedback_dir.is_dir():
         candidates += [(p, "docs/feedback") for p in sorted(feedback_dir.glob("*.md"))]
@@ -374,6 +376,85 @@ def _managed_block(text: str, start: int, end: int) -> str | None:
     return None
 
 
+def _section_spans(text: str) -> list[tuple[str, int, int]]:
+    """(title, start, end) of each `## ` section; a `# ` heading ends one.
+    A heading line inside a code fence is a comment, not a heading."""
+    spans: list[tuple[str, int, int]] = []
+    section_start: int | None = None
+    title = ""
+    offset = 0
+    fence = ""  # the open ``` / ~~~ run
+    for line in text.splitlines(keepends=True):
+        fence, outside = _fence_step(line, fence)
+        if outside and line.startswith("## "):
+            if section_start is not None:
+                spans.append((title, section_start, offset))
+            section_start = offset
+            title = line[3:].strip()
+        elif outside and line.startswith("# ") and section_start is not None:
+            spans.append((title, section_start, offset))
+            section_start = None
+        offset += len(line)
+    if section_start is not None:
+        spans.append((title, section_start, offset))
+    return spans
+
+
+def _preamble_unit(
+    rules_file: Path, head: str, has_sections: bool, location: str
+) -> dict[str, Any] | None:
+    """The text before the first section, or a file without one, as a unit
+    when it holds more than headings and comments."""
+    prose = _prose_lines(head)
+    if not prose:
+        return None
+    first = next(
+        (ln[2:].strip() for ln in head.splitlines() if ln.startswith("# ")),
+        rules_file.name,
+    )
+    return {
+        "signal": "C2",
+        "name": "cross_project_pattern",
+        "source_path": str(rules_file),
+        "section_title": None,
+        "unit": "preamble" if has_sections else "file",
+        "content_sha256": hashlib.sha256(head.encode("utf-8")).hexdigest(),
+        "section_chars": len(head),
+        "title": first,
+        # Masked before it is cut, as in _section_unit.
+        "description": _masking.mask(prose[0])[:200],
+        "why": _extract_section(head, WHY_MARKER) or "",
+        "how_to_apply": _extract_section(head, HOWTO_MARKER) or "",
+        "current_location": location,
+    }
+
+
+def _section_unit(
+    rules_file: Path, title: str, raw_section: str, location: str
+) -> dict[str, Any] | None:
+    """One `## ` section as a finding, or None when it has no body."""
+    # Hash the exact slice, un-normalized — same race-check semantics as the
+    # raw-byte hashing of memory files (a whitespace-only edit is an edit).
+    body = raw_section.strip().partition("\n")[2].strip()
+    if not body:
+        return None
+    return {
+        "signal": "C2",
+        "name": "cross_project_pattern",
+        "source_path": str(rules_file),
+        "section_title": title,
+        "content_sha256": hashlib.sha256(raw_section.encode("utf-8")).hexdigest(),
+        "section_chars": len(raw_section),
+        "title": title,
+        # Masked before it is cut: a token cut short does not match
+        # its pattern, and its head would be printed.
+        "description": _masking.mask(body.splitlines()[0])[:200],
+        "why": _extract_section(body, WHY_MARKER) or "",
+        "how_to_apply": _extract_section(body, HOWTO_MARKER) or "",
+        "current_location": location,
+    }
+
+
 def _section_findings(
     rules_file: Path, location: str, whole_file: bool = False
 ) -> list[dict[str, Any]]:
@@ -387,92 +468,30 @@ def _section_findings(
         text = rules_file.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return []
-    findings: list[dict[str, Any]] = []
-    lines = text.splitlines(keepends=True)
-    section_start: int | None = None
-    title = ""
-    offset = 0
-    spans: list[tuple[str, int, int]] = []
-    fence = ""  # the open ``` / ~~~ run; a `# ` line inside is a comment
-    for line in lines:
-        fence, outside = _fence_step(line, fence)
-        if outside and line.startswith("## "):
-            if section_start is not None:
-                spans.append((title, section_start, offset))
-            section_start = offset
-            title = line[3:].strip()
-        elif outside and line.startswith("# ") and section_start is not None:
-            spans.append((title, section_start, offset))
-            section_start = None
-        offset += len(line)
-    if section_start is not None:
-        spans.append((title, section_start, offset))
+    spans = _section_spans(text)
     units: list[tuple[dict[str, Any], int, int]] = []
     if whole_file:
-        # A file without a `## ` section is one unit; so is the text before
-        # the first section when it holds more than headings and comments.
         head_end = spans[0][1] if spans else len(text)
-        head = text[:head_end]
-        prose = _prose_lines(head)
-        if prose:
-            first = next(
-                (ln[2:].strip() for ln in head.splitlines() if ln.startswith("# ")),
-                rules_file.name,
-            )
-            units.append(
-                (
-                    {
-                        "signal": "C2",
-                        "name": "cross_project_pattern",
-                        "source_path": str(rules_file),
-                        "section_title": None,
-                        "unit": "preamble" if spans else "file",
-                        "content_sha256": hashlib.sha256(
-                            head.encode("utf-8")
-                        ).hexdigest(),
-                        "section_chars": len(head),
-                        "title": first,
-                        # Masked before it is cut, as below.
-                        "description": _masking.mask(prose[0])[:200],
-                        "why": _extract_section(head, WHY_MARKER) or "",
-                        "how_to_apply": _extract_section(head, HOWTO_MARKER) or "",
-                        "current_location": location,
-                    },
-                    0,
-                    head_end,
-                )
-            )
+        pre = _preamble_unit(rules_file, text[:head_end], bool(spans), location)
+        if pre is not None:
+            units.append((pre, 0, head_end))
     for title, start, end in spans:
-        # Hash the exact slice, un-normalized — same race-check semantics as the
-        # raw-byte hashing of memory files (a whitespace-only edit is an edit).
-        raw_section = text[start:end]
-        section = raw_section.strip()
-        body = section.partition("\n")[2].strip()
-        if not body:
+        finding = _section_unit(rules_file, title, text[start:end], location)
+        if finding is None:
             continue
-        finding = {
-            "signal": "C2",
-            "name": "cross_project_pattern",
-            "source_path": str(rules_file),
-            "section_title": title,
-            "content_sha256": hashlib.sha256(raw_section.encode("utf-8")).hexdigest(),
-            "section_chars": len(raw_section),
-            "title": title,
-            # Masked before it is cut: a token cut short does not match
-            # its pattern, and its head would be printed.
-            "description": _masking.mask(body.splitlines()[0])[:200],
-            "why": _extract_section(body, WHY_MARKER) or "",
-            "how_to_apply": _extract_section(body, HOWTO_MARKER) or "",
-            "current_location": location,
-        }
         if whole_file:
             finding["unit"] = "section"
         units.append((finding, start, end))
+    if whole_file:
+        _mark_managed(text, units)
+    return [finding for finding, _start, _end in units]
+
+
+def _mark_managed(text: str, units: list[tuple[dict[str, Any], int, int]]) -> None:
+    """Name the tool-managed block a unit touches, as `managed_block`."""
     for finding, start, end in units:
-        if whole_file and (managed := _managed_block(text, start, end)):
+        if managed := _managed_block(text, start, end):
             finding["managed_block"] = managed
-        findings.append(finding)
-    return findings
 
 
 def _global_rules_findings(rules_file: Path) -> list[dict[str, Any]]:
@@ -555,15 +574,21 @@ def _projects_roots(memory_root: Path) -> list[Path]:
     for slug in sorted(memory_root.iterdir()):
         if not slug.is_dir():
             continue
-        guess = Path("/" + slug.name[1:].replace("-", "/"))
-        for candidate in (guess, *guess.parents):
-            if candidate == candidate.parent:
-                break
-            if _is_projects_root(candidate) and _owned_by_user(candidate):
-                if candidate not in roots:
-                    roots.append(candidate)
-                break
+        root = _nearest_root(Path("/" + slug.name[1:].replace("-", "/")))
+        if root is not None and root not in roots:
+            roots.append(root)
     return roots
+
+
+def _nearest_root(guess: Path) -> Path | None:
+    """The nearest ancestor of `guess` (itself included) that is a projects
+    root this user owns, or None."""
+    for candidate in (guess, *guess.parents):
+        if candidate == candidate.parent:
+            return None
+        if _is_projects_root(candidate) and _owned_by_user(candidate):
+            return candidate
+    return None
 
 
 def _personal_store_findings(
@@ -588,7 +613,7 @@ def _personal_store_findings(
     if codex_rules is not None and codex_rules.is_file():
         files.append((codex_rules, PERSONAL_STORE_LOCATIONS["codex"]))
     for root in roots:
-        for name in ("AGENTS.md", "CLAUDE.md"):
+        for name in ("AGENTS.md", CLAUDE_MD):
             if (root / name).is_file():
                 files.append((root / name, PERSONAL_STORE_LOCATIONS["projects-root"]))
     findings: list[dict[str, Any]] = []
@@ -1264,7 +1289,7 @@ def main() -> int:
     parser.add_argument(
         "--global-rules-file",
         type=Path,
-        default=Path.home() / ".claude" / "CLAUDE.md",
+        default=Path.home() / CLAUDE_DIR_NAME / CLAUDE_MD,
         help="Global rules file scanned unless --exclude-global-rules is given",
     )
     parser.add_argument(
@@ -1277,7 +1302,7 @@ def main() -> int:
     parser.add_argument(
         "--claude-dir",
         type=Path,
-        default=Path.home() / ".claude",
+        default=Path.home() / CLAUDE_DIR_NAME,
         help="Directory whose rules/ and docs/ are scanned",
     )
     parser.add_argument(
