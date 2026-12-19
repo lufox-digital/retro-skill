@@ -200,8 +200,9 @@ Phase 10 counts the decisions per signal.
   the project owner. A team or organisation convention → the owning skill (`find-org-skills.py`)
   or the team's record (wiki, ticket); `personal-rule` only for the user's own
   working preference. A rule written on the session's PRs or tickets stays
-  B20. One report line per item:
-  `B25: <decision> — user turn <n> — <where it lives now>`.
+  B20. Once the shared record is delivered and reachable, the personal copy is
+  removed (`promote-mode.md`). One report line per item:
+  `B25: <decision> — decided by <who> — user turn <n> — <where it lives now>`.
 
 ### Reusable-learning findings (scan even when nothing went wrong)
 
@@ -633,7 +634,9 @@ candidates were found, how many were read and how each read one was decided:
 ```
 
 `Read` is the sum of the five outcome columns. A proposal counts in the row of
-its first candidate; its candidates in other rows count as `Duplicate` of it.
+its first candidate, unless that signal's row names another signal that routes
+it (B25 over A6, A21 and B8); its candidates in other rows count as
+`Duplicate` of it.
 A row whose `Read` is smaller than its `Pre-pass` gets one line naming the
 unread candidates and why they were not read: a stated coverage limit, never a
 silent sample. A finding that a later phase added without a pre-pass candidate

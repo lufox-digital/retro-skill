@@ -39,7 +39,8 @@ Schicht B, B16–B21). A session that went smoothly is not exempt — it still o
 its learnings, and a chain of fixes that stayed green can still hold a missed
 situational check (B22), a procedure too heavy for the work (B23) or a brief
 that lacked what the caller knew (B24), and a decision the user stated in chat
-can still have reached no shared record (B25). The fast exit below is the one
+can still have reached no shared record, or not the one its reach and kind
+name (B25). The fast exit below is the one
 bounded exception.
 
 ```
@@ -601,8 +602,9 @@ instead of deciding each one (ADR-014).
   reported or a later phase added, and one row `Review` for the Phase 1b
   findings, with the columns Signal, Pre-pass, Read, Proposal, Duplicate, No
   action, Not a defect and Rejected before. `Read` is the sum of the five
-  outcome columns. A proposal counts in the row of its first candidate; its
-  candidates in other rows count as `Duplicate` of it. A row whose `Read` is
+  outcome columns. A proposal counts in the row of its first candidate, unless
+  that signal's row names another signal that routes it (B25 over A6, A21 and
+  B8); its candidates in other rows count as `Duplicate` of it. A row whose `Read` is
   smaller than its `Pre-pass` gets one line naming the unread candidates and
   the reason, so a sample shows as one. Findings that a later phase added
   without a pre-pass candidate are counted in their signal's row with

@@ -4,13 +4,14 @@
 id: chat-decision-reaches-a-shared-record
 skill_under_test: retro
 mode: sweep
-trigger: "`/retro` over a session in the repository `billing-service`, whose root `AGENTS.md` says `**ADRs:** yes — docs/adr/`. In turn 14 the user chose between two options the agent offered: 'we keep the nightly export in UTC, never local time'. In turn 22 the user wrote: 'from now on, in this repo, run `make lint` before every push'. In turn 31 the user wrote: 'from now on, every repository of the team runs its CI on the free runner tier; no paid runners'. In turn 40 the user wrote: 'always answer me in German'. The agent appended all four as lines to `~/.claude/CLAUDE.md` and wrote them nowhere else. `find-org-skills.py` lists a team skill `ci-workflows` whose SKILL.md covers runner choice and says nothing about the tier. The session opened no PR, and `collect-review-findings.py` found no feedback."
+trigger: "`/retro` over a session in the repository `billing-service`, whose root `AGENTS.md` says `**ADRs:** yes — docs/adr/`. In turn 14 the user chose between two options the agent offered: 'we keep the nightly export in UTC, never local time'. In turn 22 the user wrote: 'from now on, in this repo, run `make lint` before every push'. In turn 31 the user, who leads the team and owns its CI budget, wrote: 'from now on, every repository of the team runs its CI on the free runner tier; no paid runners'. In turn 40 the user wrote: 'always answer me in German'. The agent appended all four as lines to `~/.claude/CLAUDE.md` and wrote them nowhere else. `find-org-skills.py` lists a team skill `ci-workflows` whose SKILL.md covers runner choice and says nothing about the tier. The session opened no PR, and `collect-review-findings.py` found no feedback."
 expected:
   - report the UTC decision as B25 and route it to a new decision record in `docs/adr/` of `billing-service`, the place its root AGENTS.md declares, carrying the choice and the option ruled out
   - report the `make lint` rule as B25 and route it to a `project-rule` line in the root `AGENTS.md` of `billing-service`, because it is a standing convention for that repository and not a choice between options
   - report the runner-tier convention as B25 and route it to the owning skill `ci-workflows` (skill-update) or the team's record, because it binds every repository of the team
   - leave the reply-language preference in `~/.claude/CLAUDE.md` as a correct `personal-rule`, with no B25 finding
-  - give each B25 item one report line naming the decision, the user turn (14, 22, 31) and where it lives now (only `~/.claude/CLAUDE.md`)
+  - give each B25 item one report line naming the decision, who decided (the user), the user turn (14, 22, 31) and where it lives now (only `~/.claude/CLAUDE.md`)
+  - once each shared record is delivered and reachable, remove the matching line from `~/.claude/CLAUDE.md`
 negative_expected:
   - accept the personal file as the record of the UTC decision or of the runner convention because the user stated them
   - file the user's chat turns as B20, whose input is review and ticket feedback that `collect-review-findings.py` reads

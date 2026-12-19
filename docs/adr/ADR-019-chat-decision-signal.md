@@ -43,16 +43,19 @@ name.
   user's own working preference. A team or organisation scope needs a
   decider who owns it, else the proposal goes to that owner, as the
   learning contract's responsible authority requires.
-- **Precedence over A6 and A21.** A decision turn often opens with a
-  correction word (A6) or lands in a personal file (A21); both route only to
-  rule files. A candidate that states such a decision is routed by B25, and
-  the A6 or A21 row counts it as `Duplicate`.
+- **Precedence over A6, A21 and B8.** A decision turn often opens with a
+  correction word (A6) or lands in a personal file (A21, B8); these route only
+  to rule files or to whoever made the agent write there. A candidate that
+  states such a decision is routed by B25, and the A6, A21 or B8 row counts it
+  as `Duplicate`; B8 stays a proposal only for the instruction behind the
+  write.
 - **Placement and grade.** B25 sits after B24 in the main Schicht B table and
   gets its own Phase 2 bullet beside B22–B24. It is graded at least
   `important`, stated in the severity section, because it does not join the
   B16–B21 learning class that carries that grade.
-- **Report line.** Each item names the decision, the user turn and where it
-  lives now.
+- **Report line.** Each item names the decision, who decided, the user turn
+  and where it lives now. Once the shared record is delivered and reachable,
+  the personal copy is removed, as Promote mode drains a note.
 
 ## Ruled out
 
