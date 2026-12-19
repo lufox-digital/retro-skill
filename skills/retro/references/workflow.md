@@ -38,8 +38,9 @@ learnings (hard-won techniques, proactive improvements, code-review lessons;
 Schicht B, B16–B21). A session that went smoothly is not exempt — it still owes
 its learnings, and a chain of fixes that stayed green can still hold a missed
 situational check (B22), a procedure too heavy for the work (B23) or a brief
-that lacked what the caller knew (B24). The fast exit below is the one bounded
-exception.
+that lacked what the caller knew (B24), and a decision the user stated in chat
+can still have reached no shared record (B25). The fast exit below is the one
+bounded exception.
 
 ```
 Input: entire current session transcript

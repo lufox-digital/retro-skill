@@ -67,6 +67,7 @@ failure; a hypothesis remains a hypothesis. A justified no-op is valid.
 | **B22** missed situational check | The cause in the agent system, found first: `skill-update` to the skill that owned the work (discovered, not assumed), naming the warning sign and its check, with an eval stub of held-out variants and a small-fix control | `harness-artefact` (the counter-probe or covering test could not be run) / `project-rule` (the decision record was not reachable from the repo) / a clarification of the smallest-change rule that was read too narrowly, in the file that states it (`skill-update`, `project-rule` or `personal-rule`); never a general "consider the architecture" line |
 | **B23** skill over-specification | `skill-update` to the skill that prescribed the procedure: narrow its trigger condition, or remove the step (*Instruction pruning*) | `personal-rule` / `project-rule` when the rule lives there; no change when the step guarded a risk present in the session |
 | **B24** brief gap | `skill-update` to the skill or workflow script whose template produced the brief: add the missing field | `personal-rule` (briefs written by hand) / `project-rule` in addition to the template fix, never instead of it (a repository fact every brief needs, e.g. the test command) |
+| **B25** decision stated in chat | By the decision's reach: one repository → `project-rule`, its decision record where the root `AGENTS.md` declares one (`check-decision-records.py` reads the declaration; no declaration is E7, see *Decision records* in `destination-taxonomy.md`), else its `AGENTS.md`; across repositories → `skill-update` to the owning skill found through `find-org-skills.py` | `canonical-source` (a team or organisation convention whose record is the team's wiki or a ticket) / `personal-rule` only for the user's own working preference, never for a decision that binds others |
 | **C1** same friction again | `skill-update` (existing memory not enough) | `harness-artefact` (enforcement) |
 | **C2** cross-project pattern | `skill-update` (promote from feedback files) | `new-skill` |
 | **C3** memory drift | `skill-update` (skill should reference memory; also the signal `/retro promote` emits per stock memory file) | `project-rule`/`personal-rule` (LLM picks from `current_location` + content) |
@@ -422,6 +423,9 @@ consequence counts as shown when it follows from the delivered change and a
 cited record without a further assumption, for example an input format the
 ticket lists that the delivered parser rejects; name both sources. A consequence that needs
 an assumption about behaviour the records do not hold is `effect untested`.
+
+A decision stated in chat (B25) is graded at least `important`: until it
+reaches a shared record, everyone it binds except the user works without it.
 
 Use severity to rank proposals in the output. Higher severity first.
 

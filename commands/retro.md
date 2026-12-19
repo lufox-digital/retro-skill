@@ -185,6 +185,17 @@ Phase 10 counts the decisions per signal.
   of B13 for the subagent's search, and instead of B3 for a brief template that
   lacks a field. For a dispatched subagent whose transcript is missing, write one line:
   `B24 not assessable: <agent> — <missing transcript>`.
+- **Decision stated in chat (B25):** the user decided something in the
+  conversation that binds work beyond this session (a convention, a policy, a
+  choice between options, "from now on", "always", "never", "we keep X"), and
+  the session recorded it nowhere shared, or only in a personal file. Route it
+  by reach: one repository's decision → its decision record where the root
+  `AGENTS.md` declares one (`check-decision-records.py`), else its `AGENTS.md`;
+  a team or organisation convention → the owning skill (`find-org-skills.py`)
+  or the team's record (wiki, ticket); `personal-rule` only for the user's own
+  working preference. A rule written on the session's PRs or tickets stays
+  B20. One report line per item:
+  `B25: <decision> — user turn <n> — <where it lives now>`.
 
 ### Reusable-learning findings (scan even when nothing went wrong)
 

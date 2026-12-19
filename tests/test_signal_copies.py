@@ -63,9 +63,11 @@ class SignalCopies(unittest.TestCase):
         self.routed = ROW.findall(read(ROUTING))
 
     def test_both_tables_are_read(self):
-        for signal in ("A1", "A21", "B1", "B24", "C7", "D11", "E8"):
+        for signal in ("A1", "A21", "B1", "B24", "B25", "C7", "D11", "E8"):
             self.assertIn(signal, self.catalog)
         self.assertIn("B24", self.routed)
+        # B25: a decision the user stated in chat (ADR-019).
+        self.assertIn("B25", self.routed)
         for name, ids in (("catalog", self.catalog), ("routing", self.routed)):
             self.assertEqual(len(ids), len(set(ids)), f"duplicate row in {name}")
 

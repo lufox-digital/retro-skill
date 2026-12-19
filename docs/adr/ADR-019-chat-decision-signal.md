@@ -1,0 +1,68 @@
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<!-- SPDX-FileCopyrightText: Lufox Digital GmbH -->
+
+# ADR-019: Decision stated in chat as a B-signal
+
+**Status:** Accepted
+**Date:** 2026-12-19
+**Touches:** `skills/retro/references/friction-catalog.md`, `skills/retro/references/classification-heuristic.md`, `skills/retro/references/destination-taxonomy.md`, `commands/retro.md`, `skills/retro/references/workflow.md`, `skills/retro/SKILL.md`, `tests/test_signal_copies.py`
+
+## Context
+
+B20 (maintainer request) finds a rule a reviewer, maintainer or ticket owner
+wrote on the session's PRs, MRs or tickets; its input is
+`collect-review-findings.py`. No signal looked at the user's own chat turns.
+A decision the user made there — a convention, a policy, a choice between
+options — was carried out in the session and then lived in the conversation,
+or the agent wrote it into the user's personal rules file, where nobody else
+it binds reads it.
+
+An audit of 102 retro runs (session 8d4e6cdd) found that, since 2026-11-01,
+one user's personal rules file gained 38 rule lines with decision markers
+("decided YYYY-MM-DD", "(user, YYYY-MM-DD)", "company policy"), among them that the
+organisation's CI stays on a free plan and that project mail is filed in the
+project repository. None of them reached a shared record.
+
+## Decision
+
+Add **B25 Decision stated in chat**, LLM-judged in Phase 2: the user decides
+something in the conversation that binds work beyond the session, and the
+session records it nowhere shared, or only in a personal file.
+
+- **Boundary to B20 by source, not by person.** A chat turn is B25; forge and
+  tracker feedback the collector reads is B20. The user is often the
+  maintainer, so a boundary by role would leave the same sentence in both.
+- **Routing by reach.** One repository's decision goes to the decision record
+  its root `AGENTS.md` declares (the existing *Decision records* rules in
+  `destination-taxonomy.md`, E7 when none is declared), else its
+  `AGENTS.md`; a team or organisation convention goes to the owning skill
+  (`find-org-skills.py`) or the team's record; `personal-rule` keeps only the
+  user's own working preference.
+- **Placement and grade.** B25 sits after B24 in the main Schicht B table and
+  gets its own Phase 2 bullet beside B22–B24. It is graded at least
+  `important`, stated in the severity section, because it does not join the
+  B16–B21 learning class that carries that grade.
+- **Report line.** Each item names the decision, the user turn and where it
+  lives now.
+
+## Ruled out
+
+- **Widening B20 to chat turns.** B20's input and its routing table assume
+  feedback on a forge or tracker artefact; folding chat in would mix two
+  sources under one id, and B18–B20 ranges name the collector's output.
+- **Joining the B16–B21 learning class.** The range is restated on about
+  twenty lines; renumbering or widening it is a larger change than the signal.
+- **A Schicht A phrase detector** ("from now on", "always", "never"). The
+  markers are cheap to match, but whether a sentence binds others is a
+  judgment; a detector can come later as a hint, not a classifier.
+- **`personal-rule` as the default.** That is the state the audit measured.
+
+## Consequences
+
+- A personal file holding a decision that binds others is now a finding, not
+  a materialization.
+- The Sweep's fast exit (ADR-004) still skips Phase 2, so a short session's
+  decision is missed unless `/retro --full` runs; ADR-004's residual-risk
+  line names such a convention under B20, which this record narrows to B25.
+- No `B25 not assessable` line: the user's turns are always in the
+  transcript.
