@@ -803,7 +803,8 @@ is confirmed. Full detail in `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/prom
 - **Phase 1 is substituted** by `${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/scan-memory-inventory.py` — a
   filesystem inventory of `~/.claude/projects/<slug>/memory/*.md` and, by
   default, of the `##` sections of the global rules file `~/.claude/CLAUDE.md`
-  (each with its `section_chars`), not a transcript:
+  and the text before the first one (each with its `section_chars`), not a
+  transcript:
 
   ```bash
   PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_PLUGIN_ROOT}/skills/retro" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/scan-memory-inventory.py \

@@ -61,7 +61,7 @@ move makes their content visible to the destination's readers.
 
 - A plain `/retro promote` shows more findings; most stay where they are,
   because a preference of the user belongs in these files.
-- A projects root whose name holds a hyphen is found only with
+- A projects root with a hyphen anywhere in its path is found only with
   `--projects-root`.
 - A section whose text ends with a block's start marker is marked as
   managed, although its own text is the user's: in `~/.codex/AGENTS.md` this

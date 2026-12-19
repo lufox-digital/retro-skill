@@ -776,7 +776,11 @@ class GlobalRulesSourceTest(unittest.TestCase):
         _write(self.memory, "feedback_x.md", FEEDBACK)
         self.assertEqual(
             self._global_titles(self._main()),
-            ["Signed Git Commits - MANDATORY", "CI Re-runs Replay Same Commit"],
+            [
+                "Personal Preferences",
+                "Signed Git Commits - MANDATORY",
+                "CI Re-runs Replay Same Commit",
+            ],
         )
 
     def test_include_flag_is_still_accepted(self):
@@ -802,7 +806,7 @@ class GlobalRulesSourceTest(unittest.TestCase):
         shutil.rmtree(self.memory)
         envelope = self._main()
         self.assertTrue(envelope["available"])
-        self.assertEqual(len(self._global_titles(envelope)), 2)
+        self.assertEqual(len(self._global_titles(envelope)), 3)
 
     def test_section_chars_is_the_length_of_the_hashed_slice(self):
         first = GLOBAL_RULES[
@@ -812,7 +816,7 @@ class GlobalRulesSourceTest(unittest.TestCase):
         c2 = [
             f
             for f in self._main()["findings"]
-            if f["current_location"] == "global-claude-md"
+            if f["current_location"] == "global-claude-md" and f["unit"] == "section"
         ]
         self.assertEqual([f["section_chars"] for f in c2], [len(first), len(last)])
         self.assertEqual(
@@ -845,13 +849,17 @@ class GlobalRulesSourceTest(unittest.TestCase):
         titles = [f["title"] for f in c2]
         self.assertEqual(
             titles,
-            ["Signed Git Commits - MANDATORY", "CI Re-runs Replay Same Commit"],
+            [
+                "Personal Preferences",
+                "Signed Git Commits - MANDATORY",
+                "CI Re-runs Replay Same Commit",
+            ],
         )
         for f in c2:
             self.assertEqual(f["signal"], "C2")
             self.assertEqual(f["source_path"], str(self.rules))
             self.assertTrue(f["content_sha256"])
-        self.assertIn("silently fail", c2[0]["why"])
+        self.assertIn("silently fail", c2[1]["why"])
 
     def test_hash_lines_inside_a_code_fence_are_not_headings(self):
         """`# ` and `## ` in a fenced shell block are comments; they neither end
@@ -1168,16 +1176,56 @@ class PersonalStoresTest(unittest.TestCase):
         self.addCleanup(self.root.chmod, 0o755)
         self.assertEqual(smi._projects_roots(self.memory_root), [])
 
-    def test_the_global_rules_file_keeps_its_own_units(self):
+    def test_the_global_rules_file_has_a_preamble_unit(self):
         rules = self.base / "CLAUDE.md"
-        rules.write_text(
-            "# Rules\n\nLead.\n\n<!-- t:start -->\n## A\n\nx\n<!-- t:end -->\n",
+        head = "# Rules\n\n- Reply in the user's language.\n\n"
+        rules.write_text(head + "## A\n\nx\n", encoding="utf-8")
+        units = smi._global_rules_findings(rules)
+        self.assertEqual(
+            [(u["unit"], u["title"]) for u in units],
+            [("preamble", "Rules"), ("section", "A")],
+        )
+        self.assertEqual(units[0]["section_chars"], len(head))
+        self.assertEqual(units[0]["description"], "- Reply in the user's language.")
+
+    def test_a_section_opening_with_a_fence_is_described_by_its_content(self):
+        path = self.claude / "docs" / "cmds.md"
+        path.write_text(
+            "## Run\n\n```bash\nmake test\n```\n\n## Sub\n\n### Only a heading\n",
             encoding="utf-8",
         )
-        (finding,) = smi._global_rules_findings(rules)
-        self.assertEqual(finding["title"], "A")
-        self.assertNotIn("unit", finding)
-        self.assertNotIn("managed_block", finding)
+        self.assertEqual(
+            [u["description"] for u in self._units_of(path)],
+            ["make test", "### Only a heading"],
+        )
+
+    def _rooted_titles(self, *roots: Path) -> list[str]:
+        slug = str(self.root / "alpha" / "main").replace("/", "-")
+        (self.memory_root / slug / "memory").mkdir(parents=True, exist_ok=True)
+        flags = [arg for root in roots for arg in ("--projects-root", str(root))]
+        return [
+            u[2]
+            for u in self._units(self._main(*flags))
+            if u[0] == "projects-root-rules"
+        ]
+
+    def _hyphen_root(self) -> Path:
+        hyphen = self.base / "hy-phen"
+        _git_repo(hyphen / "one")
+        _git_repo(hyphen / "two")
+        (hyphen / "AGENTS.md").write_text("## Other\n\nx\n", encoding="utf-8")
+        return hyphen
+
+    def test_a_named_root_is_added_to_the_derived_ones(self):
+        self.assertEqual(
+            self._rooted_titles(self._hyphen_root()), ["Other", "Worktrees", "Root"]
+        )
+
+    def test_a_root_named_and_derived_is_read_once(self):
+        self.assertEqual(
+            self._rooted_titles(self._hyphen_root(), self.root),
+            ["Other", "Worktrees", "Root"],
+        )
 
     def test_frontmatter_alone_is_no_preamble(self):
         path = self.claude / "rules" / "scoped.md"

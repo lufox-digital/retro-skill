@@ -71,9 +71,9 @@ section from its full text: read it at `source_path` under `section_title`,
 because the finding's `description` holds only its first body line, and a
 section whose first line is generic hides the rule that follows it. Each
 finding carries `section_chars`, the length of the slice `content_sha256`
-covers; rank by it to start with the sections that cost the most context. Text
-directly under a `#` heading, before its first `##`, belongs to no section and
-is not emitted. Most sections stay where they are (rule 1), so the same
+covers; rank by it to start with the sections that cost the most context. The
+text before the first `##` is a unit of its own (`unit: preamble`), as in the
+personal stores, and each section carries `unit: section`. Most sections stay where they are (rule 1), so the same
 findings reappear on every run. Three binding rules:
 
 1. **Always-on behavior never leaves the file.** A skill loads only when
@@ -133,7 +133,7 @@ file, and its three rules apply to each unit, with four additions:
   directories the slugs encode and skips a directory that another user owns
   or anyone can write to, such as `/tmp`; a slug writes each `/` as `-`, so a
   root with a hyphen anywhere in its path is not found: pass it with
-  `--projects-root`.
+  `--projects-root`, which adds it to the roots found.
 
 Each finding carries the source note's verbatim `**Why:**` / `**How to apply:**`
 prose, its `origin_session_id`, a `current_location` tag (the load-bearing
