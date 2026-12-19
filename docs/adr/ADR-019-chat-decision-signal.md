@@ -19,9 +19,9 @@ it binds reads it.
 
 An audit of 102 retro runs (session 8d4e6cdd) found that, since 2026-11-01,
 one user's personal rules file gained 38 rule lines with decision markers
-("decided YYYY-MM-DD", "(user, YYYY-MM-DD)", "company policy"), among them that the
-organisation's CI stays on a free plan and that project mail is filed in the
-project repository. None of them reached a shared record.
+("decided YYYY-MM-DD", "(user, YYYY-MM-DD)", "company policy"), several of
+them conventions for the whole organisation. None of them reached a shared
+record.
 
 ## Decision
 
