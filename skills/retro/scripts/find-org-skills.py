@@ -367,7 +367,7 @@ def _repo_url(source: Any) -> str:
         first = repo.split("/", 1)[0]
         if "://" in repo or repo.startswith("git@") or ":" in first:
             return repo  # already a full URL / SSH spec
-        return f"https://github.com/{repo}"
+        return f"https://{GITHUB_HOST}/{repo}"
     url = source.get("url")
     return url if isinstance(url, str) else ""
 
@@ -513,9 +513,9 @@ def runner_identities(
             cli, env = "gh", dict(os.environ)
             calls = (
                 # --hostname: GH_HOST must not answer for github.com.
-                (["api", "--hostname", "github.com", "user"], "login"),
+                (["api", "--hostname", GITHUB_HOST, "user"], "login"),
                 (
-                    ["api", "--hostname", "github.com", "user/orgs", "--paginate"],
+                    ["api", "--hostname", GITHUB_HOST, "user/orgs", "--paginate"],
                     "login",
                 ),
             )
