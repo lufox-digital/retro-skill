@@ -368,8 +368,9 @@ PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${C
 
 Returns every skill in every configured marketplace — installed or not —
 `{name, plugin, skill, description, description_source, catalogue_description,
-repo_url, marketplace, category, installed, owned}` (generic; its only network
-calls read the runner's identity for `owned`, and `--offline` skips them). For installed plugins
+repo_url, marketplace, category, installed, owned}` (generic; its own network
+calls only read the runner's identity for `owned`, and `--offline` skips them;
+on Codex, `codex plugin list` can contact a remote marketplace either way). For installed plugins
 `description` is the routing text from the skill's own `SKILL.md`, one entry
 per skill; for plugins that are not installed it is the catalogue summary
 (`description_source: "catalogue"`), which can under-describe what the skill

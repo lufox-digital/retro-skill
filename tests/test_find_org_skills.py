@@ -637,14 +637,20 @@ class OwnershipTest(unittest.TestCase):
             }
             return subprocess.CompletedProcess(argv, 0, answers[tuple(argv)], "")
 
-        with mock.patch.dict(
-            os.environ,
-            {"GITLAB_TOKEN": "a", "GITLAB_ACCESS_TOKEN": "b", "OAUTH_TOKEN": "c"},
-        ):
+        # A literal list: the test must fail when the code's list loses a name.
+        tokens = {
+            "GITLAB_TOKEN": "a",
+            "GITLAB_ACCESS_TOKEN": "b",
+            "OAUTH_TOKEN": "c",
+            "CI_JOB_TOKEN": "d",
+            "GLAB_ENABLE_CI_AUTOLOGIN": "true",
+        }
+        with mock.patch.dict(os.environ, tokens):
             ids = fos.runner_identities({"git.example"}, run=run)
         self.assertEqual(ids, {"git.example": {"u"}})
+        self.assertTrue(envs)
         for env in envs:
-            self.assertFalse(set(env) & set(fos.GLAB_TOKEN_ENV))
+            self.assertFalse(set(env) & set(tokens))
 
     def test_a_failed_lookup_gives_null_never_false(self):
         def missing(argv, **kwargs):

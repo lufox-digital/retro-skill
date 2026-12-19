@@ -62,8 +62,10 @@ when the identity was read and the owner is not in it, `null` when it could
 not be read (no CLI, a failed call, no network, or a GitLab host for which
 `glab` stores no token of its own: a catalogue names the host, so retro sends
 no call and no environment token there). These identity calls are the
-script's only network access; `--offline` skips them and leaves `owned`
-`null`. Owned entries sort first, then unknown, then not owned; installed
+script's only network access of its own; `--offline` skips them and leaves `owned`
+`null`. On Codex, `codex plugin list --json` can still contact a remote
+marketplace (`partial-cli` below), and `--offline` does not stop it. Owned
+entries sort first, then unknown, then not owned; installed
 before not installed within each.
 
 Two descriptions exist per skill and they answer different questions. The

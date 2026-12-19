@@ -5,7 +5,7 @@
 
 **Status:** Accepted
 **Date:** 2026-12-19
-**Touches:** `skills/retro/scripts/find-org-skills.py`, `skills/retro/scripts/materialize-pr.sh`, `skills/retro/references/classification-heuristic.md`, `skills/retro/references/skill-discovery.md`, `skills/retro/references/patch-workflow.md`, `docs/SECURITY-ASSURANCE.md`, `tests/test_find_org_skills.py`, `tests/test_materialize_pr.py`
+**Touches:** `commands/retro.md`, `skills/retro/scripts/find-org-skills.py`, `skills/retro/scripts/materialize-pr.sh`, `skills/retro/references/classification-heuristic.md`, `skills/retro/references/skill-discovery.md`, `skills/retro/references/patch-workflow.md`, `docs/SECURITY-ASSURANCE.md`, `tests/test_find_org_skills.py`, `tests/test_materialize_pr.py`
 
 ## Context
 

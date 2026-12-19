@@ -46,7 +46,9 @@ from `gh api user` and `gh api user/orgs` for github.com, and from
 `glab api user` and `glab api groups?min_access_level=30` with
 `GITLAB_HOST` set for every other host the catalogue names. A missing CLI,
 a failed call or no network gives `null`, never `false`. These calls are
-the only network access; `--offline` skips them. Entries sort owned first,
+the only network access of the script itself; `--offline` skips them. On
+Codex, `codex plugin list --json` can still contact a remote marketplace,
+and `--offline` does not stop it. Entries sort owned first,
 then unknown, then not owned, and installed before not installed within each.
 `--owned-url URL` prints only the verdict for one URL (`true`, `false` or
 `null`); `materialize-pr.sh` decides from it whether to run a target's hooks.
