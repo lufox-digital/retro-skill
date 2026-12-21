@@ -37,7 +37,7 @@ repos:
       - id: betterleaks
 
   - repo: https://github.com/lufox-digital/skill-repo-skill
-    rev: v4.5.7
+    rev: v4.6.0
     hooks:
       - id: validate-skill
       - id: check-version-parity
