@@ -18,7 +18,8 @@ SCRIPTS = Path(__file__).resolve().parent.parent / "skills" / "retro" / "scripts
 SPEC = importlib.util.spec_from_file_location(
     "derive_session_scope", SCRIPTS / "derive-session-scope.py"
 )
-assert SPEC is not None and SPEC.loader is not None
+assert SPEC is not None
+assert SPEC.loader is not None
 dss = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(dss)
 
@@ -149,6 +150,10 @@ class PrintedForgeWriteTest(unittest.TestCase):
                     f"echo {text} > x.sh && chmod +x x.sh && ./x.sh",
                     f"echo {text} | tee x.sh; timeout 60 ./x.sh",
                     f"echo {text} | sudo tee x.sh; bash x.sh",
+                    f"echo {text} | sudo -u node tee x.sh; bash x.sh",
+                    f"echo {text} | docker exec -i -u node app $SHELL",
+                    f"echo {text} > c.txt; while read -r l; do $l; done < c.txt",
+                    f"echo {text} > x.tmp && mv x.tmp x.sh && bash x.sh",
                     f"echo {text} > x.sh; docker exec c ./x.sh",
                     f"echo {text} > /dev/shm/x.sh; bash /dev/shm/x.sh",
                     f"F=x.sh; echo {text} > $F; bash x.sh",

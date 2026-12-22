@@ -332,11 +332,12 @@ quoted or not, the call is unresolved. It recognises:
 - printed text kept in a variable (`X=$(echo …)`), the list of a `for` loop,
   a function, a here-string, a heredoc or a `< <(…)`, when the call also holds
   one of these commands anywhere;
-- printed text written to a file without a suffix or with a script suffix
-  (`.sh`, `.py`, …; never a note such as `x.md`), when the file's name stands
-  again later and the call holds one of these commands, a starter such as
-  `timeout` or `docker exec`, or the file as a command (`./x.sh`); or when a
-  variable names the file (`> "$OUT"`) and the call holds one of these commands.
+- printed text written to a file, when the file's name stands again later and
+  the call holds one of these commands, a starter such as `timeout` or
+  `docker exec`, or the file as a command (`./x.sh`); or when a variable names
+  the file (`> "$OUT"`) and the call holds one of these commands. A file named
+  as a note or data (`.md`, `.rst`, `.log`, `.json`, `.jsonl`, `.yml`, `.yaml`)
+  never counts.
 
 This is a caution, not a finding that the text ran. Other ways to run printed
 or stored text are not followed, for example a pipe into a function or into
