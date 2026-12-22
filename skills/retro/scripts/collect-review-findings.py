@@ -118,6 +118,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlparse
 
+# The tests load this script by path, so its directory is not on sys.path there.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from utf8_stdio import use_utf8_output
+
 HERE = Path(__file__).resolve().parent
 
 
@@ -1727,6 +1731,7 @@ def _scan_cutoff(parser: argparse.ArgumentParser, args) -> datetime | None:
 
 
 def main(argv: list[str]) -> int:
+    use_utf8_output()
     parser = _MaskingParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

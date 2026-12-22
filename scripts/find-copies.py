@@ -86,6 +86,11 @@ def copies(term: str, repo: Path) -> list[str]:
 
 
 def main(argv: list[str] | None = None, repo: Path = REPO_ROOT) -> int:
+    # The printed lines hold non-ASCII; a redirected stdout takes the locale's
+    # encoding, on Windows cp1252.
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure is not None:
+        reconfigure(encoding="utf-8", errors="backslashreplace")
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

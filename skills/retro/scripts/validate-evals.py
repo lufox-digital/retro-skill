@@ -28,6 +28,10 @@ import json
 import sys
 from pathlib import Path
 
+# The tests load this script by path, so its directory is not on sys.path there.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from utf8_stdio import use_utf8_output
+
 REQUIRED_SCALARS = ("id", "trigger")
 REQUIRED_LISTS = ("expected", "negative_expected")
 
@@ -190,6 +194,7 @@ def validate(evals_dir: Path, min_scenarios: int) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    use_utf8_output()
     parser = argparse.ArgumentParser(description="Validate retro's own eval scenarios.")
     parser.add_argument(
         "--evals-dir",

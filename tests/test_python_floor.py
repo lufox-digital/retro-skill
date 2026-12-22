@@ -29,6 +29,7 @@ LOADED_BY_PATH = {
     "projects-root.py",
     "sibling_loader.py",
     "transcript-results.py",
+    "utf8_stdio.py",
 }
 
 # The PEP 723 reference regex.

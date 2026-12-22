@@ -11,7 +11,8 @@
 detect-mechanical.py — Schicht A mechanical friction detector for retro-skill.
 
 Reads a Claude Code session transcript (JSONL) and emits a structured list of
-mechanical friction candidates. Output is JSON, consumed by the LLM in Schicht B.
+mechanical friction candidates. Both the JSON consumed in Schicht B and the
+plain-text report use UTF-8, including when redirected to a file.
 
 Usage:
     uv run detect-mechanical.py --transcript-file <path> [--output-format json]
@@ -82,6 +83,7 @@ except ImportError:  # pragma: no cover - depends on how the script is started
 # The tests load this script by path, so its directory is not on sys.path there.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sibling_loader import load_sibling
+from utf8_stdio import use_utf8_output
 
 
 def _load_sibling(filename: str):
@@ -3509,6 +3511,7 @@ def _report_json(summary: dict) -> str:
 
 
 def main() -> int:
+    use_utf8_output()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--transcript-file", required=True, type=Path)
     parser.add_argument("--output-format", choices=["json", "text"], default="json")

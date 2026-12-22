@@ -87,6 +87,10 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+# The tests load this script by path, so its directory is not on sys.path there.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from utf8_stdio import use_utf8_output
+
 try:
     from markdown_it import MarkdownIt
     from markdown_it.rules_block import StateBlock, html_block
@@ -1326,6 +1330,7 @@ def cmd_drain(args) -> int:
 
 
 def main() -> int:
+    use_utf8_output()
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command")
 

@@ -46,6 +46,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+# The tests load this script by path, so its directory is not on sys.path there.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from utf8_stdio import use_utf8_output
+
 ASSERTION_PATTERN_KEYS = ("pattern", "value")
 
 # The revision and the paths arrive as CLI arguments an agent composed, so they
@@ -189,6 +193,7 @@ def check_file(repo: Path, base: str, path: str) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    use_utf8_output()
     parser = argparse.ArgumentParser(
         description="Refuse a new or tightened eval that carries no samples."
     )

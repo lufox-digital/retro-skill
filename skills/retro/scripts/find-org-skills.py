@@ -74,6 +74,10 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
+# The tests load this script by path, so its directory is not on sys.path there.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from utf8_stdio import use_utf8_output
+
 
 def _load_json(path: Path) -> Any | None:
     try:
@@ -810,6 +814,7 @@ def codex_catalogue(codex_home: Path, user_home: Path) -> list[dict[str, Any]]:
 
 
 def main() -> int:
+    use_utf8_output()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", choices=("auto", "claude", "codex"), default="auto")
     parser.add_argument("--claude-home", type=Path)

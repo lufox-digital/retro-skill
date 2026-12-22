@@ -264,6 +264,7 @@ retro-skill/
 │       ├── mask-secrets.py           # credential masking for the text five scripts quote
 │       ├── transcript-results.py     # output of Code Mode calls for the transcript readers
 │       ├── projects-root.py          # projects-root test shared by A21 and Promote
+│       ├── utf8_stdio.py             # UTF-8 output on any locale (a redirect on Windows is cp1252)
 │       ├── opencode-transcript.py    # renders an opencode session as layer-A JSONL
 │       ├── codex-transcript.py       # renders a Codex rollout as layer-A JSONL
 │       ├── scan-memory-inventory.py  # Promote: memory backlog pre-pass

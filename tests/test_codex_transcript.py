@@ -1083,15 +1083,15 @@ class CommandLineTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         report = detect(result.stdout.decode("utf-8").splitlines())
         self.assertIn("A1", [f["signal"] for f in report["findings"]])
-        # Any stdout encoding: the surrogate's escape is ASCII. Text the
-        # encoding cannot hold still fails visibly; it is never turned into
-        # an escape JSON does not have, with exit 0.
+        # The report is UTF-8 whatever PYTHONIOENCODING names, so every
+        # character but a lone surrogate is written as it is. The surrogate
+        # becomes its JSON escape, never an escape JSON does not have.
         cases = (
-            ("ascii", "\ud800", True),
-            ("latin-1", "Größe \ud800", True),
-            ("ascii", "Größe 😀", False),
+            ("ascii", "\ud800"),
+            ("latin-1", "Größe \ud800"),
+            ("ascii", "Größe 😀"),
         )
-        for encoding, text, writable in cases:
+        for encoding, text in cases:
             with self.subTest(encoding=encoding, text=text):
                 rows[1]["payload"]["output"] = (
                     f"Process exited with code 1\nOutput:\nerror: {text} bad"
@@ -1115,11 +1115,8 @@ class CommandLineTest(unittest.TestCase):
                         check=False,
                         env={**os.environ, "PYTHONIOENCODING": encoding},
                     )
-                if not writable:
-                    self.assertNotEqual(out.returncode, 0)
-                    continue
                 self.assertEqual(out.returncode, 0, out.stderr)
-                snippets = json.dumps(json.loads(out.stdout.decode(encoding)))
+                snippets = json.dumps(json.loads(out.stdout.decode("utf-8")))
                 self.assertIn(json.dumps(text)[1:-1], snippets)
 
     def test_too_deep_nesting_is_refused(self) -> None:

@@ -69,6 +69,10 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+# The tests load this script by path, so its directory is not on sys.path there.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from utf8_stdio import use_utf8_output
+
 # One level of balanced parentheses inside the URL, as in Wikipedia's
 # `Foo_(bar)`; `[^)\s]+` stopped at the first `)` and probed a truncated URL.
 MD_LINK = re.compile(r"\[[^\]]*\]\((https?://(?:[^()\s]|\([^()\s]*\))+)\)")
@@ -266,6 +270,7 @@ def probe(
 
 
 def main() -> int:
+    use_utf8_output()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument(
         "--skill-dir",

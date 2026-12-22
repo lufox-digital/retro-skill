@@ -54,6 +54,7 @@ from markdown_it import MarkdownIt
 # The tests load this script by path, so its directory is not on sys.path there.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sibling_loader import load_sibling
+from utf8_stdio import use_utf8_output
 
 
 def _load_sibling(filename: str):
@@ -1280,6 +1281,7 @@ def learning_effectiveness(observations: Any) -> dict[str, Any]:
 
 
 def main() -> int:
+    use_utf8_output()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--projects-dir", type=Path, default=DEFAULT_PROJECTS_DIR)
     parser.add_argument("--project", help="Specific project slug (e.g. -home-sme-p)")
