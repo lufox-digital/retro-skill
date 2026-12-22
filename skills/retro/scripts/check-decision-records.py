@@ -1505,7 +1505,7 @@ def _text(report: dict) -> str:
 def _read_changed_list(source: str) -> str:
     """The changed-path list named by --changed-files-from, or stdin for "-"."""
     if source == "-":
-        return sys.stdin.read()
+        return sys.stdin.buffer.read().decode("utf-8")
     # S8707: an explicit caller-selected list, read-only at the caller's
     # privilege; no path read from repository content is opened here.
     # See docs/SECURITY-ASSURANCE.md.

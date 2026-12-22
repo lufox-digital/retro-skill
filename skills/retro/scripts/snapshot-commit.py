@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 from typing import IO
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from utf8_stdio import use_utf8_output
 
 ROOT = Path("tree")

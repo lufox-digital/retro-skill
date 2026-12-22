@@ -29,10 +29,13 @@ SCRIPTS = REPO_ROOT / "skills" / "retro" / "scripts"
 TEXT = "ü€✓"
 
 
-def run(script: Path, *args: str | Path, **env: str) -> subprocess.CompletedProcess:
+def run(
+    script: Path, *args: str | Path, stdin: bytes = b"", **env: str
+) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, str(script), *map(str, args)],
         env={**clean_git_env(), "PYTHONIOENCODING": "cp1252:strict", **env},
+        input=stdin,
         capture_output=True,
         check=False,
         timeout=120,
@@ -164,6 +167,18 @@ class Utf8OutputTest(unittest.TestCase):
                     fmt,
                 )
                 self.assertIn(TEXT, out)
+
+    def test_check_decision_records_reads_paths_from_stdin(self) -> None:
+        out = run(
+            SCRIPTS / "check-decision-records.py",
+            "--repo",
+            self.tmp,
+            "--changed-files-from",
+            "-",
+            stdin=f"/abs/{TEXT}.py\n".encode(),
+        )
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn(f"/abs/{TEXT}.py", out.stdout.decode("utf-8"))
 
     def test_check_upstream_sources(self) -> None:
         (self.tmp / "SKILL.md").write_text("# x\n", encoding="utf-8")
@@ -298,7 +313,8 @@ class EveryCommandTest(unittest.TestCase):
                 if not isinstance(node, ast.Call):
                     continue
                 given = {k.arg: k.value for k in node.keywords}
-                if "capture_output" not in given:
+                as_text = {"text", "universal_newlines", "encoding"} & given.keys()
+                if "capture_output" not in given and not as_text:
                     continue
                 with self.subTest(script=path.name, line=node.lineno):
                     encoding = given.get("encoding")
