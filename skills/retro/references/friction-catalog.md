@@ -311,10 +311,56 @@ than the default anywhere; a REST write on any other endpoint (code scanning, wo
 `pr-merge.sh` included, is never attributed; a `$(…)` command substitution
 inside double quotes (`echo "#5: $(gh pr merge …)"`) runs, only the text
 around it is text; inside it the quoting starts afresh, and an escaped
-`\$(` is text. Whenever a call that writes to a PR, MR or issue names a
+`\$(` is text. A write or `pr-merge.sh` given to `echo` or `printf` as plain
+words is printed, not run: it is not attributed and does not make the call
+unresolved by itself. That covers `/bin/echo` and `echo` directly behind
+`builtin` or `command`; behind anything else (`env`, `sudo`, `timeout`,
+`command -p`) the write is still read as one that ran. When the
+script recognises a command of the same call that may run the printed text,
+quoted or not, the call is unresolved. It recognises:
+
+- a pipe into a shell (`bash`, `sh`, `zsh`, `dash`, `ksh`, `fish`) or an
+  interpreter (`python3 -`, `node`, `ruby`, `perl`), also when `sudo`,
+  `env`, `timeout`, `docker exec` or a similar command starts it; into
+  `ssh`, `su`, `parallel` or `at`; or into a command named by a variable
+  (`while read -r l; do $l; done`). Behind a pipe, an interpreter with a
+  program of its own (a script file, `python3 -c '…'`) and a shell given a
+  script file read the text as data, and the text ends there; in the cases
+  below they do count;
+- `$(echo …)` or `<(echo …)` given to one of these, to `eval` or to
+  `source`, or used as the command;
+- printed text kept in a variable (`X=$(echo …)`), the list of a `for` loop,
+  a function, a here-string, a heredoc or a `< <(…)`, when the call also holds
+  one of these commands anywhere;
+- printed text written to a file without a suffix or with a script suffix
+  (`.sh`, `.py`, …; never a note such as `x.md`), when the file's name stands
+  again later and the call holds one of these commands, a starter such as
+  `timeout` or `docker exec`, or the file as a command (`./x.sh`); or when a
+  variable names the file (`> "$OUT"`) and the call holds one of these commands.
+
+This is a caution, not a finding that the text ran. Other ways to run printed
+or stored text are not followed, for example a pipe into a function or into
+`./run.sh`, a file run through a glob or through a variable set before the
+`echo` (`F=./x.sh; echo … > x.sh; $F`), `exec > x.sh` before the `echo`, an
+argument of a function, or a write stored without `echo` or `printf`
+(`X="gh …"; eval "$X"`). Such a write can run and leave no entry, so add its PR
+or MR with `--pr-list`.
+
+Whenever a call that writes to a PR, MR or issue names a
 target no write claimed — a report line, or any URL when a heredoc script may
-have printed it — the call is listed as unresolved, so every write through
-these tools ends attributed, unresolved or refused, never silently gone. A
+have printed it — the call is listed as unresolved. A write that
+stands in the call as a command of its own ends attributed, unresolved or
+refused when the script sees it. It sees `pr-merge.sh`; `gh` or `glab`, then
+directly `pr`, `mr` or `issue`, then directly `create`, `edit`, `update`,
+`comment`, `note`, `merge`, `ready`, `review`, `close`, `reopen`, `approve`,
+`rebase` or `delete`; and a `gh api` or `glab api` write whose method
+(`-X PATCH`, unquoted) or first field (`-f x=y`, with the space) stands before
+any `|`, `;` or `&`, also a quoted one. Other spellings
+(`gh -R o/r pr close 5`, `gh pr -R o/r close 5`, `gh api … --jq '.a | .b' -X
+PATCH`) and verbs (`lock`, `transfer`) leave no entry; add the PR or MR with
+`--pr-list`. A write that runs only as
+printed, stored or quoted text (`eval "gh …"`, `ssh host 'gh …'`) can be missed,
+also when the output names its target; add its PR or MR with `--pr-list`. A
 call the harness refused (`is_error` without `Exit code N`) ran nothing. A
 call with a write whose command the parser cannot read whole — a truncated
 command, text that is not shell, or two lines the grammar joins into one

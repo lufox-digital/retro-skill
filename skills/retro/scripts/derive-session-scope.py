@@ -1807,6 +1807,7 @@ def _wrapper_targets(command: str, result: str) -> list[dict[str, Any]] | None:
         m
         for m in PR_MERGE_WRAPPER_RE.finditer(blank)
         if shell.runs_at(m.start())
+        and _printing_group(shell, m.start()) is None
         and not any(
             option in PR_MERGE_NO_WRITE_OPTIONS
             for option in shell.literal_args_after(m.start())
@@ -2010,6 +2011,229 @@ def _sole_shell_flags(flags: list[str]) -> bool:
     )
 
 
+# A forge command given to one of these as an argument is printed, not run;
+# also behind one of the wrappers and by path (`/bin/echo`).
+PRINTING_COMMANDS = frozenset({"echo", "printf"})
+PRINTING_WRAPPERS = frozenset({"builtin", "command"})
+# Commands that run text they are given: on stdin, as an argument or in a file.
+TEXT_RUNNERS = NESTED_PROGRAM_HEADS | {"dash", "ksh", "fish"}
+TEXT_RUNNERS |= {"ssh", "su", "parallel", "at"}
+# Commands that start the shell or interpreter named among their arguments.
+# Words such as `.` or `at` are ordinary arguments there (`sudo cp x .`).
+STARTERS = RUNNER_PROGRAMS | {"docker", "podman", "kubectl", "ddev", "uv"}
+STARTERS |= {"docker-compose", "oc", "lxc", "wsl", "wsl.exe", "vagrant", "busybox"}
+STARTERS |= {"setsid", "stdbuf", "chroot", "nsenter", "flock", "doas", "runuser"}
+STARTERS |= {"gosu", "sshpass", "poetry", "pipenv", "systemd-run", "ionice", "unbuffer"}
+STARTED = TEXT_RUNNERS - {".", "source", "eval", "at"}
+# Of these, the ones that read stdin as data once they have a program of their
+# own (`python3 hook.py`, `bash x.sh`); the options that take a value; and the
+# shell flags after which stdin or an argument is the program.
+STDIN_PROGRAMS = SHELLS | {"dash", "ksh", "fish"} | {"python", "python3"}
+STDIN_PROGRAMS |= {"node", "ruby", "perl"}
+# An option that takes the next word: also a cluster (`-euo pipefail`).
+PROGRAM_VALUE_OPTION_RE = re.compile(r"[-+][a-zA-Z]*[oO]|--rcfile|--init-file|-X|-W")
+STDIN_PATHS = frozenset({"-", "/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"})
+SHELL_TEXT_FLAG_RE = re.compile(r"-[a-z]*[cs][a-z]*")
+EXPANSION_NODES = frozenset(["simple_expansion", "expansion", "command_substitution"])
+
+
+# What holds printed text for another command of the call. A `<(…)` is one when
+# it is a redirect (`read -r X < <(…)`), not an argument.
+KEEPING_NODES = frozenset(
+    ["variable_assignment", "function_definition"]
+    + ["file_redirect", "herestring_redirect", "heredoc_body"]
+)
+DEVICES = frozenset({"/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty"})
+
+
+def _head(shell: _Shell, node) -> str:
+    return os.path.basename(_word(shell, node))
+
+
+def _is_expansion(node) -> bool:
+    """Whether a word is a variable or a substitution alone, quoted or not."""
+    while node.type in ("string", "command_name") and node.named_child_count == 1:
+        node = node.named_children[0]
+    return node.type in EXPANSION_NODES
+
+
+def _printing_group(shell: _Shell, index: int) -> list[Any] | None:
+    """The words of the `echo` or `printf` that has the text at `index` among
+    its arguments, from that command's name on; None for any other command."""
+    command = shell._command_around(index)
+    if command is None:
+        return None
+    offset = shell._byte[index]
+    for group in _simple_commands(shell, command):
+        if not group[0].end_byte <= offset < group[-1].end_byte:
+            continue
+        if _head(shell, group[0]) in PRINTING_WRAPPERS:
+            group = group[1:]
+        if _head(shell, group[0]) in PRINTING_COMMANDS and group[0].end_byte <= offset:
+            return group
+    return None
+
+
+def _has_a_program(head: str, args: list[str]) -> bool:
+    """Whether an interpreter or a shell is given its program as an argument,
+    so that its stdin is data. Unclear cases count as no."""
+    if head not in STDIN_PROGRAMS:
+        return False
+    words = iter(args)
+    for word in words:
+        if word in STDIN_PATHS:
+            return False
+        if not head.startswith("python") and SHELL_TEXT_FLAG_RE.fullmatch(word):
+            return False
+        if PROGRAM_VALUE_OPTION_RE.fullmatch(word):
+            next(words, None)
+        elif word[:1] not in ("-", "+"):
+            return True
+    return False
+
+
+def _program_name(shell: _Shell, word) -> str:
+    """The base name of a command word, `python3.13` as `python3`."""
+    return re.sub(r"(?<=^python)[\d.]+$", "3", _head(shell, word))
+
+
+def _with_a_program(shell: _Shell, words: list[Any], group: list[Any]) -> set[int]:
+    """The positions of the words that are an interpreter or a shell with a
+    program of its own among the words after it."""
+    return {
+        at
+        for at, word in enumerate(words)
+        if _has_a_program(
+            _program_name(shell, word), [_word(shell, w) for w in group[at + 1 :]]
+        )
+    }
+
+
+def _reads_as_data(shell: _Shell, stage) -> bool:
+    """Whether a pipeline stage is an interpreter or a shell with a program of
+    its own: what comes out of it is that program's output."""
+    if stage.type == "redirected_statement":
+        stage = stage.child_by_field_name("body")
+    if stage is None or stage.type != "command":
+        return False
+    group = _simple_commands(shell, stage)[0]
+    words = group if _head(shell, group[0]) in STARTERS else group[:1]
+    return bool(_with_a_program(shell, words, group))
+
+
+def _runs_text(shell: _Shell, node, piped: bool = False) -> bool:
+    """Whether a command in the tree under `node` may run text it is given: its
+    name is in `TEXT_RUNNERS` or unknown (`$X`), or a command such as `sudo` or
+    `docker` starts one of them. With `piped` the text comes on stdin."""
+    for command in (n for n in shell._subtree(node) if n.type == "command"):
+        for group in _simple_commands(shell, command):
+            name = _head(shell, group[0])
+            words = group if name in STARTERS else group[:1]
+            if piped and _with_a_program(shell, group[:1], group):
+                continue
+            # The program of a started interpreter; not the end of the search,
+            # since in `docker exec -u node c sh` the word is a user.
+            programs = _with_a_program(shell, words, group) if piped else set()
+            for at, word in enumerate(words):
+                if at in programs:
+                    continue
+                head = _program_name(shell, word)
+                if head in (STARTED if at else TEXT_RUNNERS):
+                    return True
+                unknown = at == 0 or (name in RUNNER_PROGRAMS and not programs)
+                if unknown and _is_expansion(word):
+                    return True
+    return False
+
+
+def _printed_text_may_run(shell: _Shell, group: list[Any]) -> bool:
+    """Whether the text a printing command writes may be run by the same call.
+
+    The text is followed outwards: into the later stages of a pipeline, into
+    the command a `$(…)` or `<(…)` around it belongs to, and into what keeps it:
+    a variable (also of a `for` loop), a `< <(…)`, a function or a file. For
+    these, any command of the call that runs text counts, for a file only when
+    the call names it again. An extra hit leaves the call unresolved, a missed
+    one would drop a write. `exec > x.sh` is not followed."""
+    kept = _word(shell, group[1]) == "-v"  # `printf -v X` sets X
+    files: list[Any] = []
+    node = group[0]
+    while (parent := node.parent) is not None:
+        if parent.type == "pipeline":
+            later = [c for c in parent.named_children if c.start_byte > node.start_byte]
+            if any(_runs_text(shell, c, piped=True) for c in later):
+                return True
+            data = next((c for c in later if _reads_as_data(shell, c)), None)
+            files += [
+                w
+                for c in later[: later.index(data) if data else None]
+                for w in _written_files(shell, c)
+            ]
+            if data:
+                break  # the text ends here
+        elif parent.type == "redirected_statement":
+            files += _written_files(shell, parent)
+        elif parent.type == "command" and node.type != "command_name":
+            if _runs_text(shell, parent):
+                return True
+            words = [_word(shell, w) for w in _simple_commands(shell, parent)[0]]
+            kept = kept or words[:2] == ["printf", "-v"]
+        elif parent.type == "command_name":
+            if node.type in CODE_NODES:
+                return True  # `$(echo …)`: the text is the command
+        elif parent.type in KEEPING_NODES or (
+            parent.type == "for_statement" and node.type != "do_group"
+        ):
+            kept = True
+        node = parent
+    if kept and _runs_text(shell, shell.root):
+        return True
+    return any(
+        _runs_text(shell, word)  # `> >(bash)`
+        if word.type == "process_substitution"
+        else _file_may_run(shell, word)
+        for word in files
+    )
+
+
+def _written_files(shell: _Shell, node) -> list[Any]:
+    """The words that name a file written under `node`: redirects and `tee`,
+    without a descriptor (`2>&1`) and a device (`/dev/null`)."""
+    found = []
+    for n in shell._subtree(node):
+        if n.type == "file_redirect" and not any(c.type == "<" for c in n.children):
+            found += n.children_by_field_name("destination")
+        elif n.type == "command":
+            words = _simple_commands(shell, n)[0]
+            tee = [i for i, w in enumerate(words) if _head(shell, w) == "tee"]
+            found += words[tee[0] + 1 :] if tee else []
+    return [w for w in found if w.type != "number" and _word(shell, w) not in DEVICES]
+
+
+def _file_may_run(shell: _Shell, word) -> bool:
+    """Whether the call names a file it wrote again, and holds a command that
+    runs text, a runner (`timeout 60 ./x.sh`) or the file itself (`./x.sh`).
+    A file named by a variable counts as named again; a note (`x.md`) is no
+    program."""
+    if _is_expansion(word):
+        return _runs_text(shell, shell.root)
+    name = _head(shell, word)
+    later = shell._data[word.end_byte :].decode("utf-8", "surrogatepass")
+    if "." in name and not name.endswith(SCRIPT_SUFFIXES):
+        return False
+    if not name or not re.search(rf"(?<![\w.-]){re.escape(name)}(?![\w.-])", later):
+        return False
+    if _runs_text(shell, shell.root):
+        return True
+    heads = {
+        _head(shell, group[0])
+        for n in shell._walk()
+        if n.type == "command"
+        for group in _simple_commands(shell, n)
+    }
+    return bool(heads & (STARTERS | {name}))
+
+
 def _program_runs_more(text: str) -> bool:
     """Whether a shell program holds a write in text, or runs a shell, an
     interpreter, `eval` or `source` of its own: then the strict rule reads
@@ -2076,7 +2300,17 @@ def _forge_write_artefacts(
     # `pr-merge.sh` written into a heredoc or a quoted text is a write in text.
     if any(_is_text(command, m) for m in PR_MERGE_WRAPPER_RE.finditer(command)):
         about_prs = text_writes = True
+    shell = _shell(command)
+    for write in [*writes, *PR_MERGE_WRAPPER_RE.finditer(command)]:
+        printing = _printing_group(shell, write.start())
+        if printing is None:
+            continue
+        about_prs = True  # a report in the output says that more than echo ran
+        if _printed_text_may_run(shell, printing):
+            unresolved = True
     for write in writes:
+        if not _is_text(command, write) and _printing_group(shell, write.start()):
+            continue  # printed as plain words
         if _is_text(command, write):
             # Written into a heredoc or a quoted text: a heredoc may be a
             # script the same call runs, so it is never attributed.
