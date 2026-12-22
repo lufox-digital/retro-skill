@@ -11,6 +11,7 @@ detect-mechanical.py have such tests in their own files too.
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 import sqlite3
@@ -26,14 +27,6 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = REPO_ROOT / "skills" / "retro" / "scripts"
 # cp1252 holds the umlaut and the euro sign, not the check mark.
 TEXT = "ü€✓"
-
-# Their stdout is ASCII whatever they read: escaped JSON, or a fixed text.
-ASCII_ONLY = {
-    "collect-session-metrics.py",
-    "prepare-behavior-evals.py",
-    "snapshot-commit.py",
-    "steering-size.py",
-}
 
 
 def run(script: Path, *args: str | Path, **env: str) -> subprocess.CompletedProcess:
@@ -148,7 +141,17 @@ class Utf8OutputTest(unittest.TestCase):
     def test_check_decision_records(self) -> None:
         repo = self.tmp / TEXT
         repo.mkdir()
-        (repo / "AGENTS.md").write_text("# x\n", encoding="utf-8")
+        (repo / "docs" / "adr").mkdir(parents=True)
+        for name, text in (
+            ("AGENTS.md", "## Key Decisions\n\n- **ADRs:** yes — `docs/adr/`\n"),
+            ("docs/adr/AGENTS.md", "# ADRs\n"),
+            (
+                "docs/adr/ADR-001-x.md",
+                f"# ADR-001: {TEXT}\n\n**Status:** Accepted\n**Touches:** `a.py`\n",
+            ),
+            ("a.py", ""),
+        ):
+            (repo / name).write_text(text, encoding="utf-8")
         for fmt in ("json", "text"):
             with self.subTest(fmt=fmt):
                 out = self.stdout(
@@ -156,12 +159,11 @@ class Utf8OutputTest(unittest.TestCase):
                     "--repo",
                     repo,
                     "--changed-file",
-                    TEXT,
+                    "a.py",
                     "--output-format",
                     fmt,
                 )
-                if fmt == "json":
-                    self.assertIn(TEXT, out)
+                self.assertIn(TEXT, out)
 
     def test_check_upstream_sources(self) -> None:
         (self.tmp / "SKILL.md").write_text("# x\n", encoding="utf-8")
@@ -227,6 +229,34 @@ class Utf8OutputTest(unittest.TestCase):
         self.assertEqual(out.returncode, 1, out.stderr)
         self.assertIn(TEXT, out.stderr.decode("utf-8"))
 
+    def test_the_output_of_a_cli_keeps_its_characters(self) -> None:
+        answer = self.tmp / "answer.json"
+        answer.write_text(json.dumps(TEXT, ensure_ascii=False), encoding="utf-8")
+        program = self.tmp / "program.py"
+        program.write_text(
+            "import runpy, sys\n"
+            "script = runpy.run_path(sys.argv[1])\n"
+            "script['use_utf8_output']()\n"
+            "print(script['default_runner'](['cat', sys.argv[2]]))\n",
+            encoding="utf-8",
+        )
+        # The C locale without its UTF-8 mode decodes as ASCII.
+        out = run(
+            program,
+            SCRIPTS / "collect-review-findings.py",
+            answer,
+            LC_ALL="C",
+            PYTHONUTF8="0",
+            PYTHONCOERCECLOCALE="0",
+        )
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout.decode("utf-8"), TEXT + "\n")
+
+    def test_an_argument_quoted_on_stderr(self) -> None:
+        out = run(SCRIPTS / "steering-size.py", "--proposed", TEXT)
+        self.assertEqual(out.returncode, 2, out.stderr)
+        self.assertIn(TEXT, out.stderr.decode("utf-8"))
+
     def test_find_copies(self) -> None:
         out = run(REPO_ROOT / "scripts" / "find-copies.py", "Schicht A")
         self.assertEqual(out.returncode, 0, out.stderr)
@@ -252,16 +282,28 @@ def commands() -> list[Path]:
 
 
 class EveryCommandTest(unittest.TestCase):
-    def test_each_command_writes_utf8_or_is_listed_as_ascii_only(self) -> None:
-        without = {
-            path.name
-            for path in commands()
-            if not re.search(
-                r"(?m)^def main\(.*\n    use_utf8_output\(\)$",
-                path.read_text(encoding="utf-8"),
-            )
-        }
-        self.assertEqual(without, ASCII_ONLY)
+    def test_each_command_writes_utf8(self) -> None:
+        for path in commands():
+            with self.subTest(script=path.name):
+                self.assertRegex(
+                    path.read_text(encoding="utf-8"),
+                    r"(?m)^(?:def main\(.*|if __name__ == .*)\n    use_utf8_output\(\)$",
+                )
+
+    def test_each_captured_output_is_decoded_as_utf8(self) -> None:
+        # Decoded with the code page, a git path or a gh comment is printed as
+        # its UTF-8 bytes read one by one.
+        for path in sorted(SCRIPTS.glob("*.py")):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if not isinstance(node, ast.Call):
+                    continue
+                given = {k.arg: k.value for k in node.keywords}
+                if "capture_output" not in given:
+                    continue
+                with self.subTest(script=path.name, line=node.lineno):
+                    encoding = given.get("encoding")
+                    self.assertIsInstance(encoding, ast.Constant)
+                    self.assertEqual(getattr(encoding, "value", None), "utf-8")
 
 
 if __name__ == "__main__":

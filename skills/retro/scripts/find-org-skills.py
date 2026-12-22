@@ -481,7 +481,8 @@ def _glab_token(args: list[str], env: dict[str, str], run: Callable[..., Any]) -
         result = run(
             ["glab", "config", "get", "token", *args],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
             timeout=30,
             env=env,
@@ -544,7 +545,8 @@ def runner_identities(
                 result = run(
                     [cli, *args],
                     capture_output=True,
-                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
                     check=False,
                     timeout=30,
                     env=env,
@@ -778,7 +780,8 @@ def codex_catalogue(codex_home: Path, user_home: Path) -> list[dict[str, Any]]:
         result = subprocess.run(
             ["codex", "plugin", "list", "--json"],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             check=True,
             timeout=30,
             env={**os.environ, "CODEX_HOME": str(codex_home)},

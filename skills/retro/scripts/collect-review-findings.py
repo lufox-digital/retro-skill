@@ -890,7 +890,8 @@ def default_runner(command: list[str]) -> Any:
         out = subprocess.run(
             command,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=120,
             check=False,
             env=glab_env(command, dict(os.environ)),

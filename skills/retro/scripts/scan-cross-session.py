@@ -602,7 +602,8 @@ def _git_lines(directory: str, *args: str) -> list[str] | None:
         out = subprocess.run(
             ["git", "-C", directory, *args],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=10,
             check=False,  # a directory outside any repository is an ordinary answer
             env=env,

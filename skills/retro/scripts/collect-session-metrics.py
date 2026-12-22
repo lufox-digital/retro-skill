@@ -22,9 +22,14 @@ import copy
 import hashlib
 import json
 import math
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+# The tests load this script by path, so its directory is not on sys.path there.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from utf8_stdio import use_utf8_output
 
 COUNTS = (
     "input_tokens",
@@ -328,6 +333,7 @@ def combine(reports: list[dict[str, Any]], subagent_usage: str) -> dict[str, Any
 
 
 def main() -> None:
+    use_utf8_output()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--transcript-file", type=Path, required=True)
     parser.add_argument("--subagent-transcript", type=Path, action="append", default=[])

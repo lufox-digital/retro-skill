@@ -460,7 +460,8 @@ def _git_path(directory: Path, *query: str) -> Path | None:
         out = subprocess.run(
             ["git", "-C", str(directory), "rev-parse", *query],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=10,
             check=False,  # a non-repository path is an ordinary answer here
             env=env,

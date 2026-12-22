@@ -124,7 +124,8 @@ def _base_text(repo: Path, base: str, path: str) -> str | None:
     result = subprocess.run(
         ["git", "-C", str(repo), "show", "--end-of-options", f"{base}:{path}"],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
         env=env,
     )
