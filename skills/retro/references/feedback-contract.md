@@ -144,7 +144,10 @@ owning project, but are not universal rules of this skill.
 ## Coverage and exit status
 
 The report distinguishes `UNRESOLVED REF`, `UNSUPPORTED`, `NOT READ`, and
-`TRUNCATED`. JSON reports `complete: false` for any of those, or for unresolved
+`TRUNCATED`. The text report prints one `UNRESOLVED REF` line per reference,
+with the number of its contexts. The JSON lists every context: one `artefacts`
+entry with `status: "unresolved"` each, the reference in `url` and the context
+in `context`. JSON reports `complete: false` for any of those, or for unresolved
 forge writes (`unresolved_forge_commands`): calls of the session or its
 subagents that wrote to a PR, MR or issue whose target neither its output nor
 its own words name in a shape the scope script can prove (`gh pr edit 5 -R

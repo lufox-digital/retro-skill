@@ -935,6 +935,25 @@ class SecondRoundTest(unittest.TestCase):
         self.assertIn("UNRESOLVED REF TYPO3-14", text)
         self.assertNotIn("NO SUCH", text)
 
+    def test_repeated_references_share_one_line_and_keep_their_contexts_in_json(self):
+        items = [
+            crf.ticket_item("NRS-5035", "observed", "ctx-a"),
+            crf.ticket_item("NRV-7191", "observed", "ctx-b"),
+            crf.ticket_item("NRS-5035", "observed", "ctx-c"),
+        ]
+        result = crf.collect(items, None)
+        lines = [
+            line
+            for line in crf.render_text(result).splitlines()
+            if line.startswith("UNRESOLVED REF")
+        ]
+        self.assertEqual(len(lines), 2)
+        self.assertIn("NRS-5035 (2 contexts, first: ctx-a;", lines[0])
+        self.assertIn("NRV-7191 (context: ctx-b):", lines[1])
+        self.assertEqual(
+            [a["context"] for a in result["artefacts"]], ["ctx-a", "ctx-b", "ctx-c"]
+        )
+
     def test_truncated_changelog_and_thread_comments_are_named(self):
         raw = _fixture("normalized-feedback.json")
         raw["artefacts"][0]["truncated"] = ["changelog"]
