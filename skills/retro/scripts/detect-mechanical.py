@@ -3251,7 +3251,10 @@ def _script_tails(argv: list[str], script: str) -> list[list[str]]:
             j += 2 if argv[j] in _A22_PYTHON_VALUES else 1
         if j < len(argv) and _basename(argv[j]) == script:
             return [argv[j + 1 :]]
-        return _wrapped_script(argv, j, script)
+        # Only a shell runs a .sh file, and bash -n only checks its syntax.
+        if program in {"bash", "sh"} and "-n" not in argv[i + 1 : j]:
+            return _wrapped_script(argv, j, script)
+        return []
     return []
 
 

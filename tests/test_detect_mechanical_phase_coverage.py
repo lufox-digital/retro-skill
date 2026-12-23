@@ -322,6 +322,8 @@ class PhaseCoverage(unittest.TestCase):
             "cat /tmp/retro/run.sh find-org-skills.py",
             "bash /tmp/retro/run.sh --note find-org-skills.py",
             "python3 /tmp/retro/read.py find-org-skills.py",
+            "python3 /tmp/retro/run.sh find-org-skills.py",
+            "bash -n /tmp/retro/run.sh find-org-skills.py",
         ):
             with self.subTest(call=call):
                 events = (
