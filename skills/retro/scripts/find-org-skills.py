@@ -74,6 +74,10 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
+# The tests load this script by path, so its directory is not on sys.path there.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from utf8_stdio import use_utf8_output
+
 
 def _load_json(path: Path) -> Any | None:
     try:
@@ -477,7 +481,8 @@ def _glab_token(args: list[str], env: dict[str, str], run: Callable[..., Any]) -
         result = run(
             ["glab", "config", "get", "token", *args],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
             timeout=30,
             env=env,
@@ -540,7 +545,8 @@ def runner_identities(
                 result = run(
                     [cli, *args],
                     capture_output=True,
-                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
                     check=False,
                     timeout=30,
                     env=env,
@@ -774,7 +780,8 @@ def codex_catalogue(codex_home: Path, user_home: Path) -> list[dict[str, Any]]:
         result = subprocess.run(
             ["codex", "plugin", "list", "--json"],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             check=True,
             timeout=30,
             env={**os.environ, "CODEX_HOME": str(codex_home)},
@@ -810,6 +817,7 @@ def codex_catalogue(codex_home: Path, user_home: Path) -> list[dict[str, Any]]:
 
 
 def main() -> int:
+    use_utf8_output()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", choices=("auto", "claude", "codex"), default="auto")
     parser.add_argument("--claude-home", type=Path)

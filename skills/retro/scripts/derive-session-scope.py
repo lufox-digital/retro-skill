@@ -63,6 +63,7 @@ from urllib.parse import unquote as unquote_url
 # The tests load this script by path, so its directory is not on sys.path there.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sibling_loader import load_sibling
+from utf8_stdio import use_utf8_output
 
 
 def _load_sibling(filename: str):
@@ -459,7 +460,8 @@ def _git_path(directory: Path, *query: str) -> Path | None:
         out = subprocess.run(
             ["git", "-C", str(directory), "rev-parse", *query],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="surrogateescape",  # a path can hold bytes that are no UTF-8
             timeout=10,
             check=False,  # a non-repository path is an ordinary answer here
             env=env,
@@ -2904,6 +2906,7 @@ def render_text(scope: dict[str, Any]) -> str:
 
 
 def main(argv: list[str]) -> int:
+    use_utf8_output()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--transcript-file", required=True, type=Path)
     parser.add_argument("--output-format", choices=("text", "json"), default="text")

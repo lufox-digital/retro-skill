@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sys
@@ -619,6 +620,38 @@ class TestPagedReads(unittest.TestCase):
         evs += call("m1", "e1", "Edit", {"file_path": "/f"})
         evs += read("m2", "r2", "/f", offset=600, limit=200)
         self.assertEqual(a12(evs), [])
+
+
+class TestReportEncoding(unittest.TestCase):
+    def test_redirected_report_uses_utf8_on_a_legacy_code_page(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "résumé-✓.jsonl"
+            path.write_text(
+                '{"type":"user","message":{"content":"hi"}}\n', encoding="utf-8"
+            )
+            for fmt in ("json", "text"):
+                with self.subTest(fmt=fmt):
+                    proc = subprocess.run(
+                        [
+                            sys.executable,
+                            str(SCRIPT),
+                            "--transcript-file",
+                            str(path),
+                            "--output-format",
+                            fmt,
+                            "--signals",
+                            "A1",
+                        ],
+                        env={**os.environ, "PYTHONIOENCODING": "cp1252:strict"},
+                        capture_output=True,
+                        check=False,
+                        timeout=120,
+                    )
+                    self.assertEqual(proc.returncode, 0, proc.stderr)
+                    report = proc.stdout.decode("utf-8")
+                    if fmt == "json":
+                        report = json.loads(report)["transcript"]
+                    self.assertIn(path.name, report)
 
 
 # --- A-F12: malformed lines must not crash the run ---------------------------------

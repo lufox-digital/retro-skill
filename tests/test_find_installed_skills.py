@@ -132,7 +132,7 @@ class FindInstalledSkillsTest(unittest.TestCase):
 
     def test_the_interpreter_uv_found_fills_the_descriptions(self):
         """The resolved path, not a python3 from PATH, runs the description
-        pass, isolated with -I."""
+        pass, isolated with -I, which ignores PYTHONUTF8."""
         bin_dir = self.home / "fakebin"
         extra = fake_uv.install(bin_dir, interpreter=True)
         result = self._run(path=f"{bin_dir}{os.pathsep}{os.environ['PATH']}", **extra)
@@ -140,11 +140,11 @@ class FindInstalledSkillsTest(unittest.TestCase):
         self.assertEqual(len(json.loads(result.stdout)), len(SKILLS))
         self.assertEqual(fake_uv.unsafe(bin_dir), [])
         filled = [
-            a[:2]
+            a[:4]
             for a in fake_uv.interpreter_calls(bin_dir)
             if a and a[-1].endswith("/find-org-skills.py")
         ]
-        self.assertEqual(filled, [["-I", "-c"]])
+        self.assertEqual(filled, [["-I", "-X", "utf8", "-c"]])
 
     def test_a_module_in_the_working_directory_is_not_imported(self):
         """python -c puts the working directory first on sys.path, so a json.py

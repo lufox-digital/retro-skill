@@ -763,7 +763,8 @@ class MaterializePrTest(unittest.TestCase):
 
     def test_the_interpreter_uv_found_runs_the_python_steps(self):
         """The resolved path, not a python3 from PATH, runs the path lookup
-        in start and the masking in finish, each isolated with -I."""
+        in start and the masking in finish, each isolated with -I, which
+        ignores PYTHONUTF8."""
         self.env.update(fake_uv.install(self.bin, interpreter=True))
         token = "ghp_" + "A1b2C3d4E5" * 4
         hook = f'echo "remote: https://x:{token}@github.com/o/r"\nexit 1\n'
@@ -772,8 +773,9 @@ class MaterializePrTest(unittest.TestCase):
         ran = fake_uv.interpreter_calls(self.bin)
         abspath = [a for a in ran if "os.path.abspath" in " ".join(a)]
         masking = [a for a in ran if a and a[-1].endswith("/mask-secrets.py")]
-        self.assertEqual([a[:2] for a in abspath], [["-I", "-c"]])
-        self.assertEqual([a[:2] for a in masking], [["-I", "-c"]])
+        flags = ["-I", "-X", "utf8", "-c"]
+        self.assertEqual([a[:4] for a in abspath], [flags])
+        self.assertEqual([a[:4] for a in masking], [flags])
         self.assertNotIn(token, body)
         self.assertIn("[REDACTED]", body)
 

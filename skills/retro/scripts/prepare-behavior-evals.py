@@ -22,7 +22,12 @@ import hashlib
 import importlib.util
 import json
 import shutil
+import sys
 from pathlib import Path
+
+# The tests load this script by path, so its directory is not on sys.path there.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from utf8_stdio import use_utf8_output
 
 
 def load_validator():
@@ -183,6 +188,7 @@ def prepare(args: argparse.Namespace) -> dict:
 
 
 def main() -> int:
+    use_utf8_output()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--skill-dir", type=Path, default=Path(__file__).resolve().parent.parent

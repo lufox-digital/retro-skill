@@ -105,8 +105,13 @@ import re
 import sqlite3
 import sys
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote
+
+# The tests load this script by path, so its directory is not on sys.path there.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from utf8_stdio import use_utf8_output
 
 DEFAULT_DB = "~/.local/share/opencode/opencode.db"
 #: A block of a very large tool output is worth keeping for the friction signals
@@ -733,6 +738,7 @@ def _render_legacy(conn: sqlite3.Connection, session_id: str) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    use_utf8_output()
     parser = argparse.ArgumentParser(
         prog="opencode-transcript",
         description=__doc__,

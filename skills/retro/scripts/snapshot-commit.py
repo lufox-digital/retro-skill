@@ -20,6 +20,9 @@ import sys
 from pathlib import Path
 from typing import IO
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from utf8_stdio import use_utf8_output
+
 ROOT = Path("tree")
 
 
@@ -100,6 +103,7 @@ def snapshot(repo: Path, revision: str) -> None:
 
 
 if __name__ == "__main__":
+    use_utf8_output()
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     snapshot(Path(sys.argv[1]), sys.argv[2])

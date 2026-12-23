@@ -34,7 +34,12 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 from pathlib import Path
+
+# The tests load this script by path, so its directory is not on sys.path there.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from utf8_stdio import use_utf8_output
 
 CLAUDE_MD = "CLAUDE.md"
 CODE_SPAN = re.compile(r"(`+).*?\1", re.DOTALL)
@@ -119,6 +124,7 @@ def build_report(repo: Path | None, home: Path, proposed: dict[str, Path]) -> di
 
 
 def main(argv: list[str] | None = None) -> int:
+    use_utf8_output()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--repo", type=Path, help="repository root the session worked in"

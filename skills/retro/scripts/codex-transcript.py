@@ -134,6 +134,7 @@ SHELL_FLAGS = {"-c", "-lc", "-ic", "-lic", "-Command"}
 # The tests load this script by path, so its directory is not on sys.path there.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sibling_loader import load_sibling
+from utf8_stdio import use_utf8_output
 
 
 def _load_sibling(filename: str):
@@ -859,6 +860,7 @@ def render(rows: list[dict[str, Any]], token: str | None = None) -> list[str]:
 
 
 def main() -> None:
+    use_utf8_output()
     parser = argparse.ArgumentParser(
         prog="codex-transcript",
         description=__doc__,
@@ -875,10 +877,6 @@ def main() -> None:
         parser.exit(2, f"codex-transcript: {error}\n")
     except RecursionError:
         parser.exit(2, "codex-transcript: a line is nested too deeply to parse\n")
-    reconfigure = getattr(sys.stdout, "reconfigure", None)
-    if reconfigure is not None:
-        # A lone surrogate in a JSON string cannot be encoded as UTF-8.
-        reconfigure(encoding="utf-8", errors="backslashreplace")
     for line in lines:
         print(line)
 

@@ -99,6 +99,10 @@ from markdown_it import MarkdownIt
 from markdown_it.token import Token
 from mdit_py_plugins.front_matter import front_matter_plugin
 
+# The tests load this script by path, so its directory is not on sys.path there.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from utf8_stdio import use_utf8_output
+
 AGENTS_MD = "AGENTS.md"
 INACTIVE_STATUSES = (
     "superseded",
@@ -1501,7 +1505,7 @@ def _text(report: dict) -> str:
 def _read_changed_list(source: str) -> str:
     """The changed-path list named by --changed-files-from, or stdin for "-"."""
     if source == "-":
-        return sys.stdin.read()
+        return sys.stdin.buffer.read().decode("utf-8")
     # S8707: an explicit caller-selected list, read-only at the caller's
     # privilege; no path read from repository content is opened here.
     # See docs/SECURITY-ASSURANCE.md.
@@ -1516,6 +1520,7 @@ def _unique_keys(pairs: list[tuple[str, object]]) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
+    use_utf8_output()
     ap = argparse.ArgumentParser(
         description="Read the decision-record declaration and anchors of a repository."
     )
