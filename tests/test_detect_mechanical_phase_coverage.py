@@ -299,6 +299,58 @@ class PhaseCoverage(unittest.TestCase):
         )
         self.assertEqual(_findings(events), [])
 
+    def test_a_script_named_to_a_wrapper_is_a_call(self):
+        # Case one is the wrapper call of a real run (2026-12-23).
+        for call in (
+            "bash '/tmp/claude-1001/s/1/scratchpad/retro'/run.sh find-org-skills.py 2>/tmp/e >/tmp/o",
+            "/tmp/retro/run.sh find-org-skills.py --offline",
+        ):
+            with self.subTest(call=call):
+                events = (
+                    [_command()]
+                    + PHASE_1
+                    + PHASE_1B
+                    + PHASE_2B
+                    + PHASE_4B
+                    + _bash("wr", call)
+                    + [_text("B21: none")]
+                )
+                self.assertEqual(_findings(events), [])
+
+    def test_a_script_name_that_no_wrapper_runs_is_no_call(self):
+        for call in (
+            "cat /tmp/retro/run.sh find-org-skills.py",
+            "bash /tmp/retro/run.sh --note find-org-skills.py",
+            "python3 /tmp/retro/read.py find-org-skills.py",
+        ):
+            with self.subTest(call=call):
+                events = (
+                    [_command()]
+                    + PHASE_1
+                    + PHASE_1B
+                    + PHASE_2B
+                    + PHASE_4B
+                    + _bash("wr", call)
+                    + [_text("B21: none")]
+                )
+                self.assertEqual(_missing(_findings(events)), ["find-org-skills.py"])
+
+    def test_the_self_check_through_a_wrapper_is_not_phase_1(self):
+        call = _bash(
+            "sc",
+            "bash /tmp/run.sh detect-mechanical.py --signals A22 --since-command retro",
+        )
+        events = (
+            [_command()]
+            + PHASE_1B
+            + PHASE_2B
+            + PHASE_4
+            + PHASE_4B
+            + call
+            + [_text("B21: none")]
+        )
+        self.assertEqual(_missing(_findings(events)), ["detect-mechanical.py"])
+
     def test_a_b21_statement_in_the_report_file_counts(self):
         write = _call(
             "rw",

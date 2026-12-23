@@ -3203,6 +3203,21 @@ def _a22_word(node, data: bytes) -> str:
     return words[0] if len(words) == 1 else text
 
 
+def _wrapped_script(argv: list[str], i: int, script: str) -> list[list[str]]:
+    """The run of script that a shell script at argv[i] starts.
+
+    A session that calls several retro scripts writes a wrapper once and names
+    the script as its first argument: bash run.sh find-org-skills.py --offline.
+    """
+    if (
+        i + 1 < len(argv)
+        and argv[i].endswith(".sh")
+        and _basename(argv[i + 1]) == script
+    ):
+        return [argv[i + 2 :]]
+    return []
+
+
 def _script_tails(argv: list[str], script: str) -> list[list[str]]:
     """The arguments after script for each run of it that argv starts."""
     i, launched = 0, False
@@ -3223,6 +3238,8 @@ def _script_tails(argv: list[str], script: str) -> list[list[str]]:
         if program == "uv" and argv[i + 1 : i + 2] == ["run"]:
             i, launched = _skip_options(argv, i + 2, _A22_UV_RUN_VALUES), True
             continue
+        if program.endswith(".sh") and program != word:
+            return _wrapped_script(argv, i, script)
         if not (_A22_INTERPRETER.match(program) or word.startswith("$")):
             return []
         j = i + 1
@@ -3234,7 +3251,7 @@ def _script_tails(argv: list[str], script: str) -> list[list[str]]:
             j += 2 if argv[j] in _A22_PYTHON_VALUES else 1
         if j < len(argv) and _basename(argv[j]) == script:
             return [argv[j + 1 :]]
-        return []
+        return _wrapped_script(argv, j, script)
     return []
 
 
