@@ -461,7 +461,7 @@ def _git_path(directory: Path, *query: str) -> Path | None:
             ["git", "-C", str(directory), "rev-parse", *query],
             capture_output=True,
             encoding="utf-8",
-            errors="replace",
+            errors="surrogateescape",  # a path can hold bytes that are no UTF-8
             timeout=10,
             check=False,  # a non-repository path is an ordinary answer here
             env=env,
