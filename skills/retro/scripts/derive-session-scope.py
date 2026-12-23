@@ -2059,25 +2059,41 @@ def _is_expansion(node) -> bool:
     return node.type in EXPANSION_NODES
 
 
+# What a redirect behind its last command is attached to as a whole.
+LIST_NODES = frozenset(["list", "pipeline", "negated_command"])
+
+
+def _commands(shell: _Shell, command) -> list[list[Any]]:
+    """`_simple_commands` with the words behind a redirect: the grammar puts
+    them into it (`echo >&2 gh pr close 5`, `tee >/dev/null x.sh`), and they
+    are arguments of the command before it."""
+    groups = _simple_commands(shell, command)
+    node = command
+    while node.parent is not None and node.parent.type in LIST_NODES:
+        if node.parent.named_children[-1] != node:
+            return groups
+        node = node.parent
+    if node.parent is not None and node.parent.type == "redirected_statement":
+        for redirect in node.parent.named_children:
+            if redirect.type == "file_redirect":
+                words = redirect.children_by_field_name("destination")[1:]
+                groups[-1] = [*groups[-1], *words]
+    return groups
+
+
 def _groups_around(shell: _Shell, index: int) -> list[list[Any]]:
-    """The simple commands around `index`. The grammar puts the words after a
-    redirect into it (`echo >&2 gh pr close 5`); they are arguments of the
-    command before it."""
+    """The simple commands around `index`, also when it is behind a redirect."""
     node = shell._node_at(index)
     while node is not None and node.type not in ("command", "file_redirect"):
         node = node.parent
-    if node is None or node.type == "command":
-        return _simple_commands(shell, node) if node else []
-    arguments = node.children_by_field_name("destination")[1:]
-    statement = node.parent
-    command = statement.child_by_field_name("body") if statement else None
-    # In "a || echo >&2 x" the body is the list; the redirect is its last command's.
-    while command is not None and command.type in ("list", "pipeline"):
-        command = command.named_children[-1]
-    if command is None or command.type != "command" or not arguments:
+    if node is not None and node.type == "file_redirect":
+        statement = node.parent
+        node = statement.child_by_field_name("body") if statement else None
+        while node is not None and node.type in LIST_NODES:
+            node = node.named_children[-1]
+    if node is None or node.type != "command":
         return []
-    *_, last = _simple_commands(shell, command)
-    return [[*last, *arguments]]
+    return _commands(shell, node)
 
 
 def _printing_group(shell: _Shell, index: int) -> list[Any] | None:
@@ -2175,7 +2191,7 @@ def _runs_text(shell: _Shell, node, piped: bool = False) -> bool:
         _group_runs_text(shell, group, piped)
         for command in shell._subtree(node)
         if command.type == "command"
-        for group in _simple_commands(shell, command)
+        for group in _commands(shell, command)
     )
 
 
@@ -2186,7 +2202,7 @@ def _ends_the_text(shell: _Shell, stage) -> bool:
         stage = stage.child_by_field_name("body")
     if stage is None or stage.type != "command":
         return False
-    group = _simple_commands(shell, stage)[0]
+    group = _commands(shell, stage)[0]
     words = group if _head(shell, group[0]) in STARTERS else group[:1]
     return any(_reads_as_data(shell, group, at) for at in range(len(words)))
 
@@ -2194,7 +2210,7 @@ def _ends_the_text(shell: _Shell, stage) -> bool:
 def _keeps_text(shell: _Shell, node, parent) -> bool:
     """Whether `parent` holds the printed text of `node` for another command."""
     if parent.type == "command":  # `printf -v X "$(echo …)"`
-        words = _simple_commands(shell, parent)[0]
+        words = _commands(shell, parent)[0]
         return [_word(shell, w) for w in words[:2]] == ["printf", "-v"]
     if parent.type == "for_statement":
         return node.type != "do_group"  # its value list
@@ -2253,10 +2269,10 @@ def _written_files(shell: _Shell, node) -> list[Any]:
     found = []
     for n in shell._subtree(node):
         if n.type == "file_redirect" and not any(c.type == "<" for c in n.children):
-            # The words after the first are arguments, see `_groups_around`.
+            # The words after the first are arguments, see `_commands`.
             found += n.children_by_field_name("destination")[:1]
         elif n.type == "command":
-            words = _simple_commands(shell, n)[0]
+            words = _commands(shell, n)[0]
             tee = [i for i, w in enumerate(words) if _head(shell, w) == "tee"]
             found += words[tee[0] + 1 :] if tee else []
     return [w for w in found if w.type != "number" and _word(shell, w) not in DEVICES]
@@ -2283,7 +2299,7 @@ def _file_may_run(shell: _Shell, word) -> bool:
         _head(shell, group[0])
         for n in shell._walk()
         if n.type == "command"
-        for group in _simple_commands(shell, n)
+        for group in _commands(shell, n)
     }
     return bool(heads & (STARTERS | {name}))
 
