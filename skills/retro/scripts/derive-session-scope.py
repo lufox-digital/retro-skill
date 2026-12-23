@@ -2059,14 +2059,32 @@ def _is_expansion(node) -> bool:
     return node.type in EXPANSION_NODES
 
 
+def _groups_around(shell: _Shell, index: int) -> list[list[Any]]:
+    """The simple commands around `index`. The grammar puts the words after a
+    redirect into it (`echo >&2 gh pr close 5`); they are arguments of the
+    command before it."""
+    node = shell._node_at(index)
+    while node is not None and node.type not in ("command", "file_redirect"):
+        node = node.parent
+    if node is None or node.type == "command":
+        return _simple_commands(shell, node) if node else []
+    arguments = node.children_by_field_name("destination")[1:]
+    statement = node.parent
+    command = statement.child_by_field_name("body") if statement else None
+    # In "a || echo >&2 x" the body is the list; the redirect is its last command's.
+    while command is not None and command.type in ("list", "pipeline"):
+        command = command.named_children[-1]
+    if command is None or command.type != "command" or not arguments:
+        return []
+    *_, last = _simple_commands(shell, command)
+    return [[*last, *arguments]]
+
+
 def _printing_group(shell: _Shell, index: int) -> list[Any] | None:
     """The words of the `echo` or `printf` that has the text at `index` among
     its arguments, from that command's name on; None for any other command."""
-    command = shell._command_around(index)
-    if command is None:
-        return None
     offset = shell._byte[index]
-    for group in _simple_commands(shell, command):
+    for group in _groups_around(shell, index):
         if not group[0].end_byte <= offset < group[-1].end_byte:
             continue
         if _head(shell, group[0]) in PRINTING_WRAPPERS:
@@ -2119,6 +2137,8 @@ def _reads_as_data(shell: _Shell, group: list[Any], at: int) -> bool:
     is a user."""
     after = group[at + 1 :]
     args = [_word(shell, w) for w in after]
+    if at and _word(shell, group[at - 1]) in ("-u", "--user"):
+        return False
     if not _has_a_program(_program_name(shell, group[at]), args):
         return False
     return (
@@ -2233,7 +2253,8 @@ def _written_files(shell: _Shell, node) -> list[Any]:
     found = []
     for n in shell._subtree(node):
         if n.type == "file_redirect" and not any(c.type == "<" for c in n.children):
-            found += n.children_by_field_name("destination")
+            # The words after the first are arguments, see `_groups_around`.
+            found += n.children_by_field_name("destination")[:1]
         elif n.type == "command":
             words = _simple_commands(shell, n)[0]
             tee = [i for i, w in enumerate(words) if _head(shell, w) == "tee"]
