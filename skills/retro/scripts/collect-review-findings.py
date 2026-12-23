@@ -1450,6 +1450,24 @@ def plain(body: str) -> str:
     return oneline(text)
 
 
+def _unresolved_ref_lines(unresolved: list[dict[str, Any]]) -> list[str]:
+    """One line per reference and reason. The JSON output holds every context,
+    which a feedback file has to name."""
+    groups: dict[tuple[str, str], list[str]] = {}
+    for a in unresolved:
+        groups.setdefault((a["url"], a["reason"]), []).append(a["context"])
+    lines = []
+    for (ref, reason), contexts in groups.items():
+        where = f"context: {contexts[0]}"
+        if len(contexts) > 1:
+            where = (
+                f"{len(contexts)} contexts, first: {contexts[0]};"
+                " --output-format json lists them"
+            )
+        lines.append(f"UNRESOLVED REF {ref} ({where}): {reason}")
+    return lines
+
+
 def _tally(result: dict[str, Any], mentioned_skipped: int) -> list[str]:
     arts = result["artefacts"]
     read = [a for a in arts if a["fetched"]]
@@ -1499,10 +1517,7 @@ def _tally(result: dict[str, Any], mentioned_skipped: int) -> list[str]:
         for url in result.get("placeholders_skipped") or []
     ]
     lines += [f"UNSUPPORTED {a['url']}: {oneline(a['error'])}" for a in unsupported]
-    lines += [
-        f"UNRESOLVED REF {a['url']} (context: {a['context']}): {a['reason']}"
-        for a in unresolved
-    ]
+    lines += _unresolved_ref_lines(unresolved)
     lines += [
         f"TRUNCATED {a['url']}: {', '.join(a['truncated'])} held more than one page"
         for a in read
