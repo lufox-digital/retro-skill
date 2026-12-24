@@ -682,12 +682,12 @@ def _unwrapped(
     group: list[Any], words: list[str]
 ) -> tuple[list[Any], list[str], str] | None:
     """(word nodes, words, head) of one simple command with a leading wrapper
-    peeled off: `sudo -u me git …` starts at git or cd. None when a wrapper
-    wraps neither."""
+    peeled off: `sudo -u me git …` starts at git, cd or ssh. None when a
+    wrapper wraps none of them."""
     head = os.path.basename(words[0])
     if head not in COMMAND_WRAPPERS:
         return group, words, head
-    starts = [i for i, w in enumerate(words) if w in ("git", "cd")]
+    starts = [i for i, w in enumerate(words) if w in ("git", "cd", "ssh")]
     if not starts:
         return None
     return group[starts[0] :], words[starts[0] :], words[starts[0]]
@@ -1508,6 +1508,74 @@ def _http_writes(command: str) -> list[tuple[str, str]]:
         write = _curl_write(words)
         if write:
             found.append(write)
+    return found
+
+
+# A push for review to a Gerrit server and a review sent over its SSH command
+# line. Gerrit is read by no built-in reader, so both are listed as unresolved.
+GERRIT_REF_RE = re.compile(r"refs/(?:for|publish)/[^\s%,'\"]+")
+GERRIT_URL_RE = re.compile(r"^remote:\s+(https?://\S+/\+/\d+)", re.MULTILINE)
+GERRIT_REVIEW_RE = re.compile(r"\bgerrit\s+review\b(?P<args>.*)", re.DOTALL)
+COMMIT_ID_RE = re.compile(r"[0-9a-f]{7,40}")
+# The text of a review may name other commits and numbers.
+GERRIT_MESSAGE_RE = re.compile(
+    r"""(?<!\S)(?:-m|--message)[ =]+(?:"[^"]*"|'[^']*'|\S+)"""
+)
+GERRIT_REJECTED_RE = re.compile(r"^ ! \[(?:remote )?rejected\]", re.MULTILINE)
+
+
+def _gerrit_push(words: list[str], result: str) -> list[str]:
+    """What one git command (`words[0]` is git) pushed for review: a line per
+    change its output names, one without an address when it names none."""
+    if "push" not in words or {"-n", "--dry-run"}.intersection(words):
+        return []
+    refs = [m.group(0) for w in words if (m := GERRIT_REF_RE.search(w))]
+    if not refs:
+        return []
+    urls = list(dict.fromkeys(GERRIT_URL_RE.findall(result)))
+    if not urls and GERRIT_REJECTED_RE.search(result):
+        return []  # the server took nothing
+    return [f"git push {refs[0]} {url}" for url in urls] or [f"git push {refs[0]}"]
+
+
+def _reviewed_change(arg: str) -> str:
+    """The change number of `99110,2` or a commit id, else an empty string. A
+    commit id needs a digit, so that no word passes for one."""
+    name, _comma, patch_set = arg.strip("'\"").partition(",")
+    if name.isdecimal() and patch_set.isdecimal():
+        return name
+    is_commit = COMMIT_ID_RE.fullmatch(name) and any(c.isdecimal() for c in name)
+    return name if is_commit else ""
+
+
+def _gerrit_review(words: list[str]) -> list[str]:
+    """The changes one ssh command (`words[0]` is ssh) reviewed, each as the
+    command names it: by number or by commit id."""
+    review = GERRIT_REVIEW_RE.search(" ".join(words[1:]))
+    if review is None or "--help" in review["args"]:
+        return []
+    args = GERRIT_MESSAGE_RE.sub("", review["args"]).split()
+    changes = [change for arg in args if (change := _reviewed_change(arg))]
+    lines = [f"gerrit review {change}" for change in dict.fromkeys(changes)]
+    return lines or ["gerrit review"]  # a variable: written, target unknown
+
+
+def _gerrit_writes(command: str, result: str) -> list[str]:
+    """Every write to a Gerrit change the call ran as its own command."""
+    shell = _shell(command)
+    found: list[str] = []
+    for node in shell._walk():
+        if node.type != "command":
+            continue
+        for group in _simple_commands(shell, node):
+            unwrapped = _unwrapped(group, [_word(shell, w) for w in group])
+            if unwrapped is None:
+                continue
+            _nodes, words, head = unwrapped
+            if head == "git":
+                found += _gerrit_push(words, result)
+            elif head == "ssh":
+                found += _gerrit_review(words)
     return found
 
 
@@ -2534,9 +2602,9 @@ class _ArtefactScan:
     def mention(self, text: str) -> None:
         self.keep(_with_origin(artefacts_in_text(text), "mentioned"))
 
-    def http_writes(self, command: str, result: str, is_error: bool) -> None:
-        """A curl write's target is not a native artefact: unknown, never
-        silence. A refused call ran nothing."""
+    def outward_writes(self, command: str, result: str, is_error: bool) -> None:
+        """The target of a curl write or a Gerrit write is not a native
+        artefact: unknown, never silence. A refused call ran nothing."""
         if refused(result, is_error):
             return
         command = _joined(command)
@@ -2545,6 +2613,10 @@ class _ArtefactScan:
             squeeze(f"curl -X {method} {url}", 200)
             for method, url in _http_writes(command)
         ]
+        # Every patch set is a push of its own; the change is listed once.
+        for line in _gerrit_writes(command, result):
+            if (line := squeeze(line, 200)) not in self.unresolved:
+                self.unresolved.append(line)
 
     def tool_use(self, block: dict[str, Any]) -> None:
         payload = block.get("input") or {}
@@ -2581,7 +2653,7 @@ class _ArtefactScan:
                         "only_project_ids": not lost and not threads,
                     }
                 )
-            self.http_writes(command, result, bool(block.get("is_error")))
+            self.outward_writes(command, result, bool(block.get("is_error")))
         elif MCP_WRITE_RE.search(name):
             self.keep(
                 _mcp_write_artefacts(payload, result, bool(block.get("is_error")))

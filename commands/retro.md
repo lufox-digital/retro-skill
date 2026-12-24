@@ -94,7 +94,12 @@ without `REF` is a write whose target the transcript does not name — read the 
 the PR, MR or issue it wrote to by hand. `UNRESOLVED curl -X POST <URL>` is an
 HTTP write outside the forge CLIs, for example a ticket created in another
 tracker: read what it created and supply that tracker's feedback with
-`--feedback-file`. Field meanings and how to read them:
+`--feedback-file`. `UNRESOLVED git push refs/for/…` and
+`UNRESOLVED gerrit review …` are writes to a Gerrit change, named by address,
+number or commit; without a name, read the command. For a commit, the public
+query `<Gerrit address>/changes/?q=commit:<sha>` returns the number (`_number`).
+Look in the skill that owns the Gerrit server for a script that writes the
+feedback file, else read the comments through Gerrit's REST API. Field meanings and how to read them:
 `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/friction-catalog.md` § Feedback from outside the transcript.
 
 ### Fast exit (Sweep only)

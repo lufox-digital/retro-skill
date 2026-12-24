@@ -396,7 +396,9 @@ POST|PUT|PATCH|DELETE`, or a body or upload without `-G`) to a host other
 than loopback is never attributed, not even against a forge API: it is listed
 as unresolved as `curl -X <METHOD> <URL>`, query string and userinfo dropped,
 so a ticket created in a tracker the core does not read shows up as a gap to
-fill with `--feedback-file`. Only a curl the call runs as its own command
+fill with `--feedback-file`. A push to `refs/for/…` and a `gerrit review` over
+`ssh` are listed the same way, with the address, number or commit of the Gerrit
+change; a push the server rejected is not. Only a curl the call runs as its own command
 counts, also as the whole program of `bash -c '…'` (see below); one inside a
 heredoc, a script file, a double-quoted shell program, a shell with another
 option (`-e`, `-u`, `-n`, a long option) or a shell beside other commands is

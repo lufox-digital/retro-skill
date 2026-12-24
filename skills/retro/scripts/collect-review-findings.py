@@ -59,7 +59,8 @@ An outward HTTP write through `curl` (a method of POST, PUT, PATCH or DELETE,
 or a body) is never attributed to an artefact: it is listed in
 `unresolved_forge_commands` as `curl -X <METHOD> <URL>`, without query string
 or userinfo, so a ticket created in a tracker this script does not read shows
-as a gap, to be filled with `--feedback-file`.
+as a gap, to be filled with `--feedback-file`. A push for review to a Gerrit
+server (`refs/for/…`) and a `gerrit review` over ssh are listed the same way.
 
 A PR/MR a script opened inside one call never shows in the transcript. Its
 list — one URL, or one JSON object with `url`, per line — goes in with
