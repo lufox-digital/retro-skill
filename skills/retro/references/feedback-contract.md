@@ -165,6 +165,11 @@ uses the host of the git remote. The list also holds every outward HTTP write th
 than loopback, as `curl -X <METHOD> <URL>` with query string and userinfo
 dropped: such a write may have created a ticket or a comment in a tracker the
 core does not read, so its feedback has to come in through `--feedback-file`.
+A push for review to a Gerrit server (`git push … refs/for/…`) and a
+`gerrit review` over `ssh` are listed there too, as
+`git push refs/for/<branch> <change URL>` and
+`gerrit review <change number or commit> on <server>`: no built-in reader reads
+Gerrit, and the integration that owns the server supplies the comments.
 Never translate incomplete coverage into "no feedback" or a green
 Done gate. A human may explicitly reject an irrelevant candidate with a reason;
 Done mode records that as a *rejected* row in gate 2, and the collector reports

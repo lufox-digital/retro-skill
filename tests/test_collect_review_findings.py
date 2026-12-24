@@ -2598,6 +2598,115 @@ class HttpWriteUnresolvedTest(unittest.TestCase):
         )
 
 
+class GerritWriteUnresolvedTest(unittest.TestCase):
+    """A push for review and a review on a Gerrit server are listed as
+    unresolved: no built-in reader reads Gerrit, so silence there is not
+    "no feedback"."""
+
+    # Output of a real push to review.typo3.org, commit subject shortened.
+    PUSHED = (
+        "remote: Processing changes: refs: 1, updated: 1, done\n"
+        "remote:\nremote: SUCCESS\nremote:\n"
+        "remote:   https://review.typo3.org/c/Packages/TYPO3.CMS/+/99110"
+        " [FEATURE] Scroll tabs [WIP]\n"
+        "remote:\nTo ssh://review.typo3.org:29418/Packages/TYPO3.CMS.git\n"
+        " * [new reference]   HEAD -> refs/for/main%wip"
+    )
+    LINE = (
+        "git push refs/for/main https://review.typo3.org/c/Packages/TYPO3.CMS/+/99110"
+    )
+
+    def unresolved(self, *calls):
+        rows = [
+            ({"command": cmd, **({"__error": True} if error else {})}, result)
+            for cmd, result, error in calls
+        ]
+        return dss.collect_artefacts(_transcript(rows))["unresolved_forge_commands"]
+
+    def test_a_push_names_the_change_once_for_all_patch_sets(self):
+        cmd = "git -C '/p/core' push origin HEAD:refs/for/main%wip"
+        call = (cmd, self.PUSHED, False)
+        self.assertEqual(self.unresolved(call, call), [self.LINE])
+
+    def test_the_report_is_incomplete_and_shows_the_change(self):
+        cmd = "git push origin HEAD:refs/for/main%wip"
+        transcript = _transcript([({"command": cmd}, self.PUSHED)])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            crf.main(["x", "--transcript-file", str(transcript)])
+        self.assertIn(f"UNRESOLVED {self.LINE}", out.getvalue())
+
+    def test_a_push_without_an_address_is_listed_by_its_ref(self):
+        cmd = "timeout 60 git push origin HEAD:refs/for/main > /tmp/log 2>&1"
+        self.assertEqual(self.unresolved((cmd, "", False)), ["git push refs/for/main"])
+
+    def test_a_review_over_ssh_names_its_change(self):
+        want = ["gerrit review 92025 on review.example.org"]
+        for cmd in (
+            "ssh -p 29418 me@review.example.org gerrit review --json 92025,8 < r.json",
+            "ssh -p 29418 me@review.example.org 'gerrit review --code-review +1 92025,8'",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertEqual(self.unresolved((cmd, "", False)), want)
+
+    def test_a_review_by_commit_id_or_behind_a_wrapper_is_listed(self):
+        sha = "44663f55bdd3b0e0c783d488a5da3bf1bbd72ff2"
+        ssh = "ssh -p 29418 me@review.example.org gerrit review"
+        for cmd, want in (
+            (f"{ssh} --json '{sha}' < v.json", sha),
+            (f"{ssh} --code-review +1 -m 'defaced page' {sha}", sha),
+            (f"timeout 40 {ssh} --json 99086,2 < r.json", "99086"),
+            (f"""{ssh} -m '"see 44663f55bd, PHP 8,4"' 99086,2""", "99086"),
+            (f"""{ssh} -m '"Fix --help output"' 99086,2""", "99086"),
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertEqual(
+                    self.unresolved((cmd, "", False)),
+                    [f"gerrit review {want} on review.example.org"],
+                )
+
+    def test_a_review_of_a_change_in_a_variable_is_not_silent(self):
+        cmd = 'ssh -p 29418 me@r.example.org gerrit review --json "$c,1" < r.json'
+        self.assertEqual(
+            self.unresolved((cmd, "", False)), ["gerrit review on r.example.org"]
+        )
+
+    def test_a_rejection_does_not_hide_a_second_push(self):
+        cmd = (
+            "git -C /a push origin HEAD:refs/for/main > /tmp/log 2>&1;"
+            " git -C /b push origin HEAD:refs/for/14.3"
+        )
+        rejected = " ! [remote rejected] HEAD -> refs/for/14.3 (no new changes)"
+        self.assertEqual(
+            self.unresolved((cmd, rejected, False)),
+            ["git push refs/for/main", "git push refs/for/14.3"],
+        )
+
+    def test_a_change_pushed_by_a_subagent_too_is_listed_once(self):
+        cmd = "git push origin HEAD:refs/for/main%wip"
+        paths = [_transcript([({"command": cmd}, self.PUSHED)]) for _ in range(2)]
+        data = dss.scan_transcripts(paths, "", None)
+        self.assertEqual(data["unresolved_forge_commands"], [self.LINE])
+
+    def test_what_wrote_nothing_to_gerrit_is_not_listed(self):
+        rejected = " ! [remote rejected] HEAD -> refs/for/main (no new changes)"
+        push = "git push origin HEAD:refs/for/main"
+        for call in (
+            (push, "Exit code 1\n" + rejected, True),
+            (push, "PreToolUse:Bash hook error: denied", True),
+            (f"{push} --dry-run", self.PUSHED, False),
+            ("git push -qn origin HEAD:refs/for/main", "", False),
+            ("git -C /p grep push -- refs/for/main", "a", False),
+            ("git push origin main", "main -> main", False),
+            (f"echo '{push}'", push, False),
+            ("grep -rn 'refs/for/main' docs", "docs/a.md:1:refs/for/main", False),
+            ("ssh -p 29418 me@r.example.org gerrit review --help", "usage", False),
+            ("ssh -p 29418 me@r.example.org gerrit query change:92025", "{}", False),
+        ):
+            with self.subTest(call=call[0]):
+                self.assertEqual(self.unresolved(call), [])
+
+
 class ArtifactTabTest(unittest.TestCase):
     """A link to a tab of a PR or MR names that PR or MR (adversarial review)."""
 
