@@ -1521,21 +1521,33 @@ COMMIT_ID_RE = re.compile(r"[0-9a-f]{7,40}")
 GERRIT_MESSAGE_RE = re.compile(
     r"""(?<!\S)(?:-m|--message)[ =]+(?:"[^"]*"|'[^']*'|\S+)"""
 )
+# `-n` alone or in a cluster such as `-qn`.
+DRY_RUN_FLAG_RE = re.compile(r"-[a-z]*n[a-z]*")
 GERRIT_REJECTED_RE = re.compile(r"^ ! \[(?:remote )?rejected\]", re.MULTILINE)
 
 
-def _gerrit_push(words: list[str], result: str) -> list[str]:
-    """What one git command (`words[0]` is git) pushed for review: a line per
-    change its output names, one without an address when it names none."""
-    if "push" not in words or {"-n", "--dry-run"}.intersection(words):
-        return []
-    refs = [m.group(0) for w in words if (m := GERRIT_REF_RE.search(w))]
-    if not refs:
-        return []
+def _gerrit_ref(words: list[str]) -> str:
+    """The review ref one git command (`words[0]` is git) pushes to, or an
+    empty string."""
+    index = 1
+    while index < len(words) and words[index].startswith("-"):
+        index += 2 if words[index] in GIT_VALUE_OPTIONS | {"-C"} else 1
+    if words[index : index + 1] != ["push"]:
+        return ""
+    args = words[index + 1 :]
+    if any(arg == "--dry-run" or DRY_RUN_FLAG_RE.fullmatch(arg) for arg in args):
+        return ""
+    refs = [m.group(0) for arg in args if (m := GERRIT_REF_RE.search(arg))]
+    return refs[0] if refs else ""
+
+
+def _gerrit_pushes(refs: list[str], result: str) -> list[str]:
+    """What the pushes of one call to `refs` wrote: a line per change the
+    output names, one without an address when it names none."""
     urls = list(dict.fromkeys(GERRIT_URL_RE.findall(result)))
-    if not urls and GERRIT_REJECTED_RE.search(result):
-        return []  # the server took nothing
-    return [f"git push {refs[0]} {url}" for url in urls] or [f"git push {refs[0]}"]
+    if not urls and len(refs) == 1 and GERRIT_REJECTED_RE.search(result):
+        return []  # with two pushes the rejection may belong to either
+    return [f"git push {ref} {url}" for ref in refs for url in urls or [""]]
 
 
 def _reviewed_change(arg: str) -> str:
@@ -1550,20 +1562,26 @@ def _reviewed_change(arg: str) -> str:
 
 def _gerrit_review(words: list[str]) -> list[str]:
     """The changes one ssh command (`words[0]` is ssh) reviewed, each as the
-    command names it: by number or by commit id."""
+    command names it, by number or by commit id, with the server it went to."""
     review = GERRIT_REVIEW_RE.search(" ".join(words[1:]))
-    if review is None or "--help" in review["args"]:
+    args = GERRIT_MESSAGE_RE.sub("", review["args"]).split() if review else []
+    if review is None or "--help" in args:
         return []
-    args = GERRIT_MESSAGE_RE.sub("", review["args"]).split()
+    server = next((w.rpartition("@")[2] for w in words if "@" in w), "")
+    suffix = f" on {server}" if server else ""
     changes = [change for arg in args if (change := _reviewed_change(arg))]
-    lines = [f"gerrit review {change}" for change in dict.fromkeys(changes)]
-    return lines or ["gerrit review"]  # a variable: written, target unknown
+    # Without a change the command names it by a variable: written, not known.
+    return [
+        " ".join(filter(None, ("gerrit review", change))) + suffix
+        for change in dict.fromkeys(changes or [""])
+    ]
 
 
 def _gerrit_writes(command: str, result: str) -> list[str]:
     """Every write to a Gerrit change the call ran as its own command."""
     shell = _shell(command)
-    found: list[str] = []
+    refs: list[str] = []
+    reviews: list[str] = []
     for node in shell._walk():
         if node.type != "command":
             continue
@@ -1572,11 +1590,11 @@ def _gerrit_writes(command: str, result: str) -> list[str]:
             if unwrapped is None:
                 continue
             _nodes, words, head = unwrapped
-            if head == "git":
-                found += _gerrit_push(words, result)
+            if head == "git" and (ref := _gerrit_ref(words)):
+                refs.append(ref)
             elif head == "ssh":
-                found += _gerrit_review(words)
-    return found
+                reviews += _gerrit_review(words)
+    return [line.rstrip() for line in _gerrit_pushes(refs, result)] + reviews
 
 
 def _blank_texts(command: str) -> str:
@@ -2849,7 +2867,13 @@ def scan_transcripts(
                 by_url[item["url"]] = item
         merged["tickets"] |= set(data["tickets"])
         merged["reference_candidates"] += data["reference_candidates"]
-        merged["unresolved_forge_commands"] += data["unresolved_forge_commands"]
+        merged["unresolved_forge_commands"] += [
+            line
+            for line in data["unresolved_forge_commands"]
+            # A change that a subagent pushed as well is still one change.
+            if not line.startswith(("git push refs/", "gerrit review"))
+            or line not in merged["unresolved_forge_commands"]
+        ]
         merged["review_thread_writes"] += data["review_thread_writes"]
         merged["project_id_writes"] += data["project_id_writes"]
     merged["tickets"] = sorted(merged["tickets"])
