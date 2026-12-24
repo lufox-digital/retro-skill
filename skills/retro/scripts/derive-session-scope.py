@@ -1522,7 +1522,7 @@ GERRIT_MESSAGE_RE = re.compile(
     r"""(?<!\S)(?:-m|--message)[ =]+(?:"[^"]*"|'[^']*'|\S+)"""
 )
 # `-n` alone or in a cluster such as `-qn`.
-DRY_RUN_FLAG_RE = re.compile(r"-[a-z]*n[a-z]*")
+DRY_RUN_FLAG_RE = re.compile(r"-[a-mo-z]*n[a-z]*")
 GERRIT_REJECTED_RE = re.compile(r"^ ! \[(?:remote )?rejected\]", re.MULTILINE)
 
 
