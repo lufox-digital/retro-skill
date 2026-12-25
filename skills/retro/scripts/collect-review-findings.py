@@ -1457,16 +1457,10 @@ def _unresolved_ref_lines(unresolved: list[dict[str, Any]]) -> list[str]:
     groups: dict[tuple[str, str], list[str]] = {}
     for a in unresolved:
         groups.setdefault((a["url"], a["reason"]), []).append(a["context"])
-    lines = []
-    for (ref, reason), contexts in groups.items():
-        where = f"context: {contexts[0]}"
-        if len(contexts) > 1:
-            where = (
-                f"{len(contexts)} contexts, first: {contexts[0]};"
-                " --output-format json lists them"
-            )
-        lines.append(f"UNRESOLVED REF {ref} ({where}): {reason}")
-    return lines
+    return [
+        f"UNRESOLVED REF {ref} ({scope.contexts_text(contexts)}): {reason}"
+        for (ref, reason), contexts in groups.items()
+    ]
 
 
 def _tally(result: dict[str, Any], mentioned_skipped: int) -> list[str]:
