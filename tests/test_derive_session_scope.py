@@ -546,6 +546,23 @@ class SubagentScopeTest(unittest.TestCase):
         self.assertEqual(scope["transcripts"], [str(self.main), str(self.agent)])
         self.assertIn("transcripts read: 1 main + 1 subagent", dss.render_text(scope))
 
+    def test_the_text_names_each_reference_candidate_once(self) -> None:
+        scope = dss.collect(self.main)
+        scope["tickets"] = ["ABC-1", "ABC-2"]
+        scope["reference_candidates"] = [
+            {"ref": "ABC-1", "context": "ctx-a"},
+            {"ref": "ABC-2", "context": "ctx-b"},
+            {"ref": "ABC-1", "context": "ctx-c"},
+        ]
+        lines = [ln.strip() for ln in dss.render_text(scope).splitlines()]
+        self.assertEqual(
+            [ln for ln in lines if ln.startswith("ABC-")],
+            [
+                "ABC-1 (2 contexts, first: ctx-a; --output-format json lists them)",
+                "ABC-2 (context: ctx-b)",
+            ],
+        )
+
     def test_a_transcript_not_named_by_a_session_id_reads_only_itself(self) -> None:
         fixed = self.main.rename(self.root / "retro-codex-session.jsonl")
         (self.root / self.SID).rename(self.root / "retro-codex-session")

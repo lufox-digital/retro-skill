@@ -2932,6 +2932,17 @@ def collect(transcript: Path, gitlab_host: str = "") -> dict[str, Any]:
 TEXT_UNRESOLVED_LIMIT = 20
 
 
+def contexts_text(contexts: list[str]) -> str:
+    """Where a reference was seen, for one line of text output. The JSON output
+    holds every context."""
+    if len(contexts) == 1:
+        return f"context: {contexts[0]}"
+    return (
+        f"{len(contexts)} contexts, first: {contexts[0]};"
+        " --output-format json lists them"
+    )
+
+
 def _written_lines(scope: dict[str, Any], owned: list[dict[str, Any]]) -> list[str]:
     if not owned and not scope["tickets"]:
         return []
@@ -2939,9 +2950,11 @@ def _written_lines(scope: dict[str, Any], owned: list[dict[str, Any]]) -> list[s
     lines += [f"  {a['origin']:<8} {a['url']}" for a in owned]
     if scope["tickets"]:
         lines.append("  Unresolved reference candidates (not tracker identities):")
+        contexts: dict[str, list[str]] = {}
+        for ref in scope.get("reference_candidates", []):
+            contexts.setdefault(ref["ref"], []).append(ref["context"])
         lines += [
-            f"    {ref['ref']} (context: {ref['context']})"
-            for ref in scope.get("reference_candidates", [])
+            f"    {ref} ({contexts_text(seen)})" for ref, seen in contexts.items()
         ]
     return lines
 
