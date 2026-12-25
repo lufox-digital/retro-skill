@@ -44,16 +44,18 @@ mechanical:
     desc: "Skill discovery helper exists"
 
   - id: RT-07
-    type: command
-    pattern: "uv run --with tree-sitter==0.26.0 --with tree-sitter-bash==0.25.1 python -m unittest discover -s tests -q"
+    type: regex
+    target: .github/workflows/lint.yml
+    pattern: "python -m unittest discover -s tests"
     severity: error
-    desc: "Detector test suite passes (guards A1/A14 signal regressions)"
+    desc: "CI runs the detector test suite (guards A1/A14 signal regressions)"
 
   - id: RT-06
-    type: command
-    pattern: "bash -n skills/retro/scripts/find-installed-skills.sh"
+    type: regex
+    target: .github/workflows/validate.yml
+    pattern: "shellcheck-severity: style"
     severity: error
-    desc: "Skill discovery script is syntactically valid bash"
+    desc: "CI checks the shell scripts, among them the skill discovery script, with ShellCheck"
 
   - id: RT-10
     type: file_exists
