@@ -2493,6 +2493,31 @@ class UnresolvedSurfacedTest(unittest.TestCase):
             ["gh pr merge --merge"],
         )
 
+    def test_a_repeated_write_has_one_line_with_its_runs(self):
+        query = "gh api graphql -F query=@'/tmp/s/state.graphql' -f n='r' -F p=173"
+        commands = [query, "gh pr merge --merge", query, query]
+        lines = crf._unresolved_lines(commands, {query: "lookup failed"})
+        self.assertEqual(
+            lines,
+            [
+                f"UNRESOLVED {query} (3 runs) — lookup failed",
+                "UNRESOLVED gh pr merge --merge",
+            ],
+        )
+
+    def test_the_limit_counts_different_writes(self):
+        limit = crf.TEXT_UNRESOLVED_LIMIT
+        commands = [f"gh pr merge b{n}" for n in range(limit + 2)]
+        lines = crf._unresolved_lines(commands * 3)
+        self.assertEqual(len(lines), limit + 1)
+        self.assertEqual(
+            lines[-1], "UNRESOLVED … 2 more (6 runs); --output-format json has all"
+        )
+        self.assertEqual(
+            crf._unresolved_lines(commands)[-1],
+            "UNRESOLVED … 2 more; --output-format json has all",
+        )
+
 
 class HttpWriteUnresolvedTest(unittest.TestCase):
     """An outward HTTP write through curl is listed as unresolved with its

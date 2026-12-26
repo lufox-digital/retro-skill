@@ -92,7 +92,10 @@ with `--feedback-file`; see `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/feedb
 Treat `complete: false`, `UNSUPPORTED` and `TRUNCATED` as incomplete evidence,
 not silence. Bodies are trimmed in text; read a finding in full from
 `--output-format json` before classifying it. A GitLab host other than `--gitlab-host` is not contacted. Treat `NOT READ`
-and `UNRESOLVED` lines as unknown, never as "no findings": an `UNRESOLVED` line
+and `UNRESOLVED` lines as unknown, never as "no findings" (`(N runs)` in such a
+line: N calls gave this same line; they can have different targets, since a
+`curl` line leaves out the body and a `gh` line the directory, so find the
+target of each): an `UNRESOLVED` line
 without `REF` is a write whose target the transcript does not name — read the command and add
 the PR, MR or issue it wrote to by hand. `UNRESOLVED curl -X POST <URL>` is an
 HTTP write outside the forge CLIs, for example a ticket created in another
