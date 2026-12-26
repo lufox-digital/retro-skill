@@ -60,9 +60,12 @@ On a repeat `/retro` in one session, add `--scan-since <time of the previous
 retro>` (ISO 8601, UTC without an offset): earlier findings were already proposed. The review collector
 in Phase 1b takes the same option.
 
-Output is one JSON object: `coverage.status`, `findings_total` and
-`findings[]`, each finding with `signal` (`A1`, …) and `name` and further
-fields that differ per signal. The field list is in
+Output is one JSON object: `coverage.status`, `findings_total`,
+`findings_by_signal` and `findings[]`, each finding with `signal` (`A1`, …) and
+`name` and further fields that differ per signal. Identical A1 errors share one
+finding; its `repeats` is the number of candidates it stands for, and both
+totals count those. When its `distinct_calls` is above 1, open the calls at
+`turns` before you decide: the same text can have different causes. The field list is in
 `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/workflow.md` § Shared pipeline;
 read it, or a signal's `keys`, before filtering. Read this output before
 scanning the transcript yourself — it saves tokens.
@@ -636,7 +639,8 @@ proposal, the one-line ones included.
 
 **Coverage per signal.** For every signal the pre-pass reported or a later
 phase added, and in one row `Review` for the Phase 1b findings, state how many
-candidates were found, how many were read and how each read one was decided:
+candidates were found (`findings_by_signal` in the Phase 1 output), how many were
+read and how each read one was decided:
 
 ```
 | Signal | Pre-pass | Read | Proposal | Duplicate | No action | Not a defect | Rejected before |

@@ -70,6 +70,13 @@ def tool_use_pair(
     ]
 
 
+# What a wait returns once the user's inotify instances are used up, as recorded.
+INOTIFY_WAIT = (
+    "Exit code 124\n"
+    "tail: inotify cannot be used, reverting to polling: Too many open files"
+)
+
+
 class TestSchichtA(unittest.TestCase):
     def assert_signal(self, events: list[dict], expected_signal: str):
         signals = self._run_all(events)
@@ -182,6 +189,16 @@ class TestSchichtA(unittest.TestCase):
                 )
                 self.assert_not_signal(evs, "A1")
 
+    def test_A1_a_planned_wait_that_reports_missing_inotify_is_no_error(self):
+        evs = tool_use_pair(
+            "u1",
+            "Bash",
+            {"command": "timeout 5 tail -f /dev/null"},
+            INOTIFY_WAIT,
+            is_error=True,
+        )
+        self.assert_not_signal(evs, "A1")
+
     def test_A1_a_run_out_of_time_or_a_failed_wait_is_an_error(self):
         for command, result in (
             ("timeout 60 make check", "Exit code 124"),
@@ -197,12 +214,57 @@ class TestSchichtA(unittest.TestCase):
             ("cd\n'/p' && timeout 60 tail -f /dev/null", "Exit code 124"),
             ("timeout 60 tail -f /dev/null", "Exit code 137"),
             ("timeout 60 tail -f /dev/null", "Exit code 124\ntail: error"),
+            ("timeout 60 tail -f app.log", INOTIFY_WAIT),
+            ("timeout 60 tail -f /dev/null", INOTIFY_WAIT + "\ntail: error"),
+            ("timeout 60 tail -f /dev/null", INOTIFY_WAIT.replace("124", "1")),
         ):
             with self.subTest(command=command, result=result):
                 evs = tool_use_pair(
                     "u1", "Bash", {"command": command}, result, is_error=True
                 )
                 self.assert_signal(evs, "A1")
+
+    def _errors(self, *calls: tuple[str, str]) -> list[dict]:
+        evs = []
+        for n, (command, result) in enumerate(calls):
+            evs += tool_use_pair(
+                f"u{n}", "Bash", {"command": command}, result, is_error=True
+            )
+        path = write_jsonl(evs)
+        self.addCleanup(path.unlink)
+        return detect.merged_tool_errors(
+            detect.extract_tool_uses(detect.load_jsonl(path))
+        )
+
+    def test_A1_identical_errors_are_one_finding_with_every_turn(self):
+        limit = "Exit code 1\nGraphQL: API rate limit already exceeded for user ID 1."
+        found = self._errors(
+            ("gh pr ready 1 -R o/r", limit),
+            ("make check", "Exit code 2\nmake: *** [check] Error 2"),
+            ("gh pr ready 2 -R o/r", limit),
+            ("gh pr edit 1 -R o/r", limit),
+        )
+        self.assertEqual(
+            [(f["turn"], f.get("repeats"), f.get("turns")) for f in found],
+            [(0, 3, [0, 4, 6]), (2, None, None)],
+        )
+        self.assertEqual(found[0]["distinct_calls"], 3)
+        self.assertEqual(detect.candidates_by_signal(found), {"A1": 4})
+
+    def test_A1_errors_that_differ_stay_apart(self):
+        long = "Exit code 1\n" + "x" * 300
+        for calls in (
+            # The snippet is cut before the difference.
+            (("a", long + "1"), ("a", long + "2")),
+            # A bare exit status names no cause, so the command decides.
+            (("make a", "Exit code 1"), ("make b", "Exit code 1")),
+        ):
+            with self.subTest(calls=calls):
+                self.assertEqual(
+                    [f.get("repeats") for f in self._errors(*calls)], [None, None]
+                )
+        same = self._errors(("make a", "Exit code 1"), ("make a", "Exit code 1"))
+        self.assertEqual([(f["repeats"], f["distinct_calls"]) for f in same], [(2, 1)])
 
     def test_A11_head_on_repo_file_fires(self):
         evs = tool_use_pair(
@@ -1175,6 +1237,31 @@ class TestSchichtA(unittest.TestCase):
             }
         )
         self.assert_not_signal(evs, "A13")
+
+    def test_A13_a_test_file_run_as_a_script_is_a_test_run(self):
+        def claims(command: str) -> list[dict]:
+            uses = [(0, "Bash", {"command": command}, "Ran 83 tests\nOK", False)]
+            text = "Alle 83 Tests laufen grün."
+            return detect.signal_skipped_verification([(1, text)], uses)
+
+        for command in (
+            # As recorded, with the scratch directory shortened.
+            "cd '/tmp/s/rev233' && python3 -B scripts/test_check_security_txt.py 2>&1",
+            "cd '/tmp/s/rev233' && setsid -w python3 -B scripts/test_check_security_txt.py < /dev/null 2>&1",
+            "python test_x.py",
+            'python3.12 "${DIR}/tests/test_x.py"',
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(claims(command), [])
+        for command in (
+            "cat scripts/test_check_security_txt.py",
+            "python3 edit.py tests/test_x.py",
+            "python3 -m py_compile tests/test_x.py",
+            "python3 -c \"print(open('test_x.py').read())\"",
+            "python3 scripts/latest_x.py",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(len(claims(command)), 1)
 
     def test_A18_permission_reapproval_spread(self):
         # Same `git status` 4× spread far apart → allowlist candidate.

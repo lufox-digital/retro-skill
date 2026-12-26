@@ -308,7 +308,8 @@ PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${C
 
 The detector reports `coverage.status` as `supported`, `empty`, or `unsupported`.
 `unsupported` exits 2, writes the reason to standard error, and sets
-`findings_total` to `null`: no analysis ran, so this is not a clean assessment.
+`findings_total` and `findings_by_signal` to `null`: no analysis ran, so this is
+not a clean assessment.
 Native Codex `response_item` envelopes need a transcript adapter before the
 pre-pass. `supported` recognizes the message envelope; it does not promise that
 all content blocks or pending tool results were measured. A call made from a
@@ -320,7 +321,15 @@ were loaded, not that the original file contained no bytes.
 
 The JSON is one object. Its top-level keys are `transcript`, `coverage`
 (read `coverage.status`), `events_total`, `user_messages`, `tool_uses`,
-`findings_total` and `findings`. Every entry of `findings` carries `signal`
+`findings_total`, `findings_by_signal` and `findings`. Identical tool errors
+(A1) share one entry of `findings`, with `repeats` (the number of calls),
+`distinct_calls` (how many of them differ) and `turns` (all of them); an entry
+without `repeats` stands for one candidate. When `distinct_calls` is above 1,
+open the calls at `turns` before you decide: the same text can have different
+causes.
+`findings_total` and `findings_by_signal` count candidates, so take the
+coverage table's `Pre-pass` numbers from `findings_by_signal`, never from the
+length of `findings`. Every entry of `findings` carries `signal`
 (`A1`, `C6`, …) and `name` (`tool_error`, `wait_loop`, …); where a finding has
 a location it is `turn`, `turns`, or `first_turn` and `last_turn`; the
 aggregate signals (A4, A5, A9, A18, C6) have none. Each of these four fields
