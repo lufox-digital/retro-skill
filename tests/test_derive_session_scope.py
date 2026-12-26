@@ -23,6 +23,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from outside_repository import temp_parent
+
 SCRIPT = (
     Path(__file__).resolve().parent.parent
     / "skills"
@@ -118,7 +120,7 @@ class RequestLogEventsTest(unittest.TestCase):
 
 class BareLayoutTest(unittest.TestCase):
     def setUp(self) -> None:
-        root = Path(tempfile.mkdtemp())
+        root = Path(tempfile.mkdtemp(dir=temp_parent()))
         self.addCleanup(shutil.rmtree, root, True)
         self.project = root / "proj"
         self.bare = self.project / ".bare"
@@ -250,7 +252,7 @@ class RelativePathTest(unittest.TestCase):
     COMMANDS = ("git -C .bare fetch origin", "cd ../fix-x && git status")
 
     def setUp(self) -> None:
-        root = Path(tempfile.mkdtemp())
+        root = Path(tempfile.mkdtemp(dir=temp_parent()))
         self.addCleanup(shutil.rmtree, root, True)
         self.project = root / "proj"
         self.bare = self.project / ".bare"
@@ -347,7 +349,7 @@ class PathVariableTest(unittest.TestCase):
     this took that shape, and each was listed only as an unresolved `$W`."""
 
     def setUp(self) -> None:
-        root = Path(tempfile.mkdtemp())
+        root = Path(tempfile.mkdtemp(dir=temp_parent()))
         self.addCleanup(shutil.rmtree, root, True)
         self.root = root
         self.repo = root / "repoA"
@@ -394,7 +396,7 @@ class PathVariableSemanticsTest(unittest.TestCase):
     relative values, single quotes, subshells and `unset`."""
 
     def setUp(self) -> None:
-        root = Path(tempfile.mkdtemp())
+        root = Path(tempfile.mkdtemp(dir=temp_parent()))
         self.addCleanup(shutil.rmtree, root, True)
         self.root = root
         self.repo = root / "repoA"
