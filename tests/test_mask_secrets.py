@@ -204,6 +204,48 @@ class SecretAssignmentTest(unittest.TestCase):
 
 
 class AlternativesTest(unittest.TestCase):
+    def test_a_letter_outside_ascii_beside_a_credential_does_not_hide_it(self):
+        # Text without spaces between words, as in Chinese, and output decoded
+        # as UTF-8 put such a letter directly beside the credential.
+        for name, sample in SAMPLES.items():
+            match = ms.SECRET.search(sample)
+            assert match is not None
+            before, found, after = (
+                sample[: match.start()],
+                match.group(0),
+                sample[match.end() :],
+            )
+            for text in (
+                f"\u5bc6\u94a5{found}{after}",
+                f"{before}\u00e9{found}\u00e9{after}",
+            ):
+                with self.subTest(name, text=text[:1]):
+                    out = ms.mask(text)
+                    self.assertNotIn(SECRET_PART[name], out)
+                    self.assertIn(ms.MARKER, out)
+        for text in (
+            "\u00e9curl -u alice:" + "cu5" * 4 + " https://x.example.org",
+            "\u00e9redis://:" + "cu5/" * 4 + "@host",
+        ):
+            with self.subTest(text[:6]):
+                self.assertNotIn("cu5", ms.mask(text))
+
+    def test_a_token_inside_the_scheme_of_a_credentialed_url_is_masked(self):
+        # The scheme stays readable, and it may hold `-`, `+` and `.`. Two
+        # outputs without a line break between them give the second text.
+        key = "sk-proj-" + "A1" * 12
+        for text in (
+            "\u00e9https+" + key + "://u:p@host",
+            f"key-{key}https://u:p@host",
+        ):
+            with self.subTest(text[:5]):
+                out = ms.mask(text)
+                self.assertNotIn(key, out)
+                self.assertNotIn("u:p", out)
+        self.assertEqual(
+            ms.mask("git+https://u:p@host/x"), f"git+https://{ms.MARKER}@host/x"
+        )
+
     def test_every_alternative_has_exactly_one_sample(self):
         # Adding an alternative without a sample, or dropping one, fails here.
         self.assertEqual(set(SAMPLES), set(ms.ALTERNATIVES))

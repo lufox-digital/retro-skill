@@ -90,7 +90,15 @@ ALTERNATIVES: dict[str, str] = {
     r"[\"']?\s*[=:]\s*[\"']?))[A-Za-z0-9/+=]{40}(?![A-Za-z0-9/+=])",
 }
 
-SECRET = re.compile("|".join(f"(?P<{n}>{rx})" for n, rx in ALTERNATIVES.items()))
+# A credential is ASCII, so its boundary is one too: for a plain `\b`, the `é` in
+# `éghp_…` continues the word, and the token would ship in clear.
+# Only `\b` changes; `\s` keeps matching a no-break space.
+ASCII_BOUNDARY = r"(?a:\b)"
+SECRET = re.compile(
+    "|".join(f"(?P<{n}>{rx})" for n, rx in ALTERNATIVES.items()).replace(
+        r"\b", ASCII_BOUNDARY
+    )
+)
 
 # `curl -u user:password`: the password is masked, the user stays; only inside
 # a curl command, so `docker run -u 1000:1000` keeps its ids. This cannot be an
@@ -98,7 +106,7 @@ SECRET = re.compile("|".join(f"(?P<{n}>{rx})" for n, rx in ALTERNATIVES.items())
 # and every other secret in that span (`-H "Authorization: Bearer …"`, a
 # credentialed URL) would then ship in clear, as would a second `-u`. So it is
 # a pass of its own over each curl command, after the alternatives have run.
-CURL_COMMAND = re.compile(r"\bcurl\b[^\n|;&]*")
+CURL_COMMAND = re.compile(ASCII_BOUNDARY + r"curl" + ASCII_BOUNDARY + r"[^\n|;&]*")
 # One optional `=` or whitespace run after the option, not `[\s=]*`: that and
 # the user part `[^\s:'"]*` both match `=`, so a long run of `=` without a
 # `:` backtracked quadratically (Sonar S8786). The separator stays optional,
@@ -141,7 +149,7 @@ SECRET_ASSIGNMENT = re.compile(
 # password, and the characters of a query, a list or a placeholder end the search.
 # The bound keeps the run time linear.
 URL_SLASH_PASSWORD = re.compile(
-    r"(?P<keep>\b[A-Za-z][A-Za-z0-9+.-]*://)(?:[^\s/@:'\"]+:(?!\d{1,5}/)|:)"
+    r"(?P<keep>(?a:\b)[A-Za-z][A-Za-z0-9+.-]*://)(?:[^\s/@:'\"]+:(?!\d{1,5}/)|:)"
     r"(?!\$\w+/)(?:\[REDACTED\]|[^\s'\"?#,()<>{}\[\]]){1,200}(?=@)"
 )
 
@@ -151,8 +159,12 @@ def _mask_curl_users(command: re.Match[str]) -> str:
 
 
 def _replace(m: re.Match[str]) -> str:
-    keep = m.groupdict().get(f"{m.lastgroup}_keep")
-    return (keep or "") + MARKER
+    keep = m.groupdict().get(f"{m.lastgroup}_keep") or ""
+    if m.lastgroup == "url_credentials":
+        # A scheme may hold `-`, `+` and `.`, so a token in front of `://` is
+        # part of it.
+        keep = SECRET.sub(_replace, keep)
+    return keep + MARKER
 
 
 def mask(text: str) -> str:
