@@ -159,8 +159,12 @@ def _mask_curl_users(command: re.Match[str]) -> str:
 
 
 def _replace(m: re.Match[str]) -> str:
-    keep = m.groupdict().get(f"{m.lastgroup}_keep")
-    return (keep or "") + MARKER
+    keep = m.groupdict().get(f"{m.lastgroup}_keep") or ""
+    if m.lastgroup == "url_credentials":
+        # A scheme may hold `-`, `+` and `.`, so a token in front of `://` is
+        # part of it.
+        keep = SECRET.sub(_replace, keep)
+    return keep + MARKER
 
 
 def mask(text: str) -> str:
