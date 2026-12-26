@@ -30,8 +30,12 @@ jobs:
     permissions:
       contents: read
     with:
+      # The tests run with TMPDIR inside an unrelated repository and one git
+      # configuration entry in the environment, so none may depend on either.
       test-command: |
         uv run --python "$PYTHON_VERSION" python -m py_compile skills/retro/scripts/*.py
+        outer="$(mktemp -d)"; trap 'rm -rf "$outer"' EXIT; git -C "$outer" init -q; mkdir "$outer/tmp"
+        export TMPDIR="$outer/tmp" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=example.outer GIT_CONFIG_VALUE_0=1
         uv run --python "$PYTHON_VERSION" \
           --with tree-sitter==0.26.0 --with tree-sitter-bash==0.25.1 \
           --with markdown-it-py==4.3.0 --with mdit-py-plugins==0.7.0 --with PyYAML==6.0.4 \

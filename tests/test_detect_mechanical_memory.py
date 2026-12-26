@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from outside_repository import temp_parent
 from test_detect_mechanical import detect, tool_use_pair, write_jsonl
 
 # Case 1: the Edit a real session made to a memory note on 2026-11-04,
@@ -392,7 +393,7 @@ class PersonalStoreWriteTest(unittest.TestCase):
         )
 
     def test_projects_root_named_from_home_fires(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(dir=temp_parent()) as tmp:
             root = Path(tmp)
             for name in ("a", "b"):
                 (root / name / ".git").mkdir(parents=True)
@@ -417,7 +418,7 @@ class PersonalStoreWriteTest(unittest.TestCase):
         )
 
     def test_projects_root_of_bare_layout_projects_fires(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(dir=temp_parent()) as tmp:
             root = Path(tmp)
             for name in ("a", "b"):
                 (root / name / ".bare").mkdir(parents=True)
@@ -438,7 +439,7 @@ class PersonalStoreWriteTest(unittest.TestCase):
             self.assertEqual(a21(events), [])
 
     def test_projects_root_rules_file_fires(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(dir=temp_parent()) as tmp:
             root = Path(tmp)
             (root / "a" / ".git").mkdir(parents=True)
             (root / "b" / ".bare").mkdir(parents=True)
