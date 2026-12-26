@@ -86,6 +86,25 @@ def snippets(events: list[dict], since: str) -> list[str]:
     return [f["snippet"] for f in json.loads(out.stdout)["findings"]]
 
 
+class RepeatedErrorCountTest(unittest.TestCase):
+    """Identical errors share an entry; every count in the report keeps the calls."""
+
+    LIMIT = "GraphQL: API rate limit already exceeded for user ID 1."
+    REPEATED = call("r1", LIMIT, NEW) + call("r2", LIMIT, NEW) + call("r3", LIMIT, NEW)
+
+    def test_the_totals_count_calls_not_entries(self):
+        report = json.loads(run(EVENTS + self.REPEATED).stdout)
+        self.assertEqual(len(report["findings"]), 3)
+        self.assertEqual(report["findings_total"], 5)
+        self.assertEqual(report["findings_by_signal"], {"A1": 5})
+
+    def test_the_text_output_names_both_numbers(self):
+        out = run(EVENTS + self.REPEATED, "--output-format", "text").stdout
+        self.assertIn("Findings: 5 in 3 entries", out)
+        out = run(EVENTS, "--output-format", "text").stdout
+        self.assertIn("Findings: 2\n", out)
+
+
 class ScanSinceTest(unittest.TestCase):
     def test_without_it_everything_is_read(self):
         report = json.loads(run(EVENTS).stdout)

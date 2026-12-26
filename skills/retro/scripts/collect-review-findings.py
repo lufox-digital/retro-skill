@@ -113,6 +113,7 @@ import os
 import re
 import subprocess
 import sys
+from collections import Counter
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -1535,7 +1536,8 @@ def _tally(result: dict[str, Any], mentioned_skipped: int) -> list[str]:
     )
 
 
-# How many unresolved writes the text rendering shows; the JSON has all.
+# How many different unresolved writes the text rendering shows; the JSON has
+# every run.
 TEXT_UNRESOLVED_LIMIT = 20
 
 
@@ -1544,18 +1546,23 @@ def _unresolved_lines(
 ) -> list[str]:
     """Forge writes whose target no transcript read names: unknown, never
     "nothing written". Each is a command to read before the retro is complete.
+    Equal lines are printed once with the number of runs, whose targets can differ.
     A write whose review-thread or project-id lookup failed says why."""
     reasons = reasons or {}
+    runs = Counter(commands)
     lines = [
         "UNRESOLVED "
         + " ".join(c.split())[:160]
+        + (f" ({n} runs)" if n > 1 else "")
         + (f" — {reasons[c]}" if c in reasons else "")
-        for c in commands[:TEXT_UNRESOLVED_LIMIT]
+        for c, n in list(runs.items())[:TEXT_UNRESOLVED_LIMIT]
     ]
-    if len(commands) > TEXT_UNRESOLVED_LIMIT:
+    if len(runs) > TEXT_UNRESOLVED_LIMIT:
+        hidden = list(runs.values())[TEXT_UNRESOLVED_LIMIT:]
         lines.append(
-            f"UNRESOLVED … {len(commands) - TEXT_UNRESOLVED_LIMIT} more;"
-            " --output-format json has all"
+            f"UNRESOLVED … {len(hidden)} more"
+            + (f" ({sum(hidden)} runs)" if sum(hidden) > len(hidden) else "")
+            + "; --output-format json has all"
         )
     return lines
 

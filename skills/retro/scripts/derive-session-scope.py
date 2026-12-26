@@ -278,7 +278,7 @@ RUNNER_PROGRAMS = frozenset(
     }
 )
 # Options under which `pr-merge.sh` writes nothing.
-PR_MERGE_NO_WRITE_OPTIONS = ("--dry-run", "--version", "--help")
+PR_MERGE_NO_WRITE_OPTIONS = frozenset({"--dry-run", "--version", "--help"})
 PR_MERGE_REPORT_RE = re.compile(
     r"^pr-merge: (?:posted Self-review attestation for \S+ on )?"
     r"(?P<project>[\w.-]+/[\w.-]+)#(?P<number>\d+)(?: merged| queued|$)",
@@ -287,6 +287,13 @@ PR_MERGE_REPORT_RE = re.compile(
 PR_MERGE_NO_WRITE_RE = re.compile(
     r"^pr-merge: (?:not merging|dry-run|.*#\d+ failed)", re.MULTILINE
 )
+# Lines of the wrapper and of the `pr-status.sh` it calls. They can name a PR
+# without saying what was written: `pr-merge: waiting on o/r#N — …`,
+# `pr-status: could not read the gate for o/r#N; …`.
+PR_MERGE_LINE_STARTS = ("pr-merge: ", "pr-status: ")
+# `--retarget-stacked` writes to other PRs than the one the run is given.
+PR_MERGE_RETARGET_RE = re.compile(r"^pr-merge: retargeted ", re.MULTILINE)
+PR_MERGE_VALUE_OPTIONS = frozenset({"-R", "--repo", "--interval", "--max-wait"})
 # A heredoc the same call runs: fed to an interpreter (`python3 - <<'PY'`), or
 # written to a file (`cat > x.sh <<'EOF'`) that the call then executes.
 # A shell runs every line; another interpreter runs a command only through a
@@ -1886,19 +1893,61 @@ def _joined(command: str) -> str:
     return command.replace("\\\n", "  ")
 
 
+def _wrapper_words(args: list[str]) -> tuple[str, str]:
+    """The `owner/repo` (lower case) and number a `pr-merge.sh` run is given."""
+    project = number = ""
+    words = iter(args)
+    for word in words:
+        if word in PR_MERGE_VALUE_OPTIONS:
+            value = next(words, "")
+            if word in ("-R", "--repo"):
+                project = value.lower()
+        elif word.isdigit():
+            number = word
+    return project, number
+
+
+def _wrapper_mentions(
+    runs: list[list[str]], result: str
+) -> list[dict[str, Any]] | None:
+    """The PR each run is given with `-R owner/repo N`, when a line of its
+    output names the same PR; None when one run's words or output do not. The
+    words alone prove nothing: a silent run stays unresolved."""
+    if PR_MERGE_RETARGET_RE.search(result):
+        return None
+    named = {
+        (m["project"].lower(), m["number"]): m
+        for line in result.splitlines()
+        if line.startswith(PR_MERGE_LINE_STARTS)
+        for m in SLUG_REF_RE.finditer(line)
+        if m["sep"] == "#"
+    }
+    lines = [named.get(_wrapper_words(args)) for args in runs]
+    if not all(lines):
+        return None
+    return [
+        dict(
+            artefact(GITHUB_HOST, m["project"], "pull", int(m["number"])),
+            origin="acted",
+        )
+        for m in lines
+        if m
+    ]
+
+
 def _wrapper_targets(command: str, result: str) -> list[dict[str, Any]] | None:
     """What `pr-merge.sh` merged or commented on, from its own report lines;
-    [] when it says it wrote nothing, None when it says neither."""
+    [] when it says it wrote nothing; the PR it was given when its output only
+    names that PR (it stopped before a report); None when it says neither."""
     blank = _blank_texts(command)
     shell = _shell(command)
     runs = [
-        m
+        args
         for m in PR_MERGE_WRAPPER_RE.finditer(blank)
         if shell.runs_at(m.start())
         and _printing_group(shell, m.start()) is None
-        and not any(
-            option in PR_MERGE_NO_WRITE_OPTIONS
-            for option in shell.literal_args_after(m.start())
+        and not PR_MERGE_NO_WRITE_OPTIONS.intersection(
+            args := shell.literal_args_after(m.start())
         )
     ]
     if not runs:
@@ -1912,7 +1961,7 @@ def _wrapper_targets(command: str, result: str) -> list[dict[str, Any]] | None:
     ]
     if found or PR_MERGE_NO_WRITE_RE.search(result):
         return found
-    return None
+    return _wrapper_mentions(runs, result)
 
 
 def _runs_a_program(command: str) -> bool:

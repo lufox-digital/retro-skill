@@ -152,6 +152,8 @@ forge writes (`unresolved_forge_commands`): calls of the session or its
 subagents that wrote to a PR, MR or issue whose target neither its output nor
 its own words name in a shape the scope script can prove (`gh pr edit 5 -R
 o/r` names its own; see the friction catalog for when its words count).
+The text report prints equal lines once, with the number of runs, which can have
+different targets; the JSON lists every run.
 `gh pr create … && gh pr ready <branch> …` is not one of them, since the
 create printed its URL; a create whose output was discarded or that reported
 a failure is. A write on a GitLab project's numeric id stays on the list

@@ -332,6 +332,9 @@ A13_VERIFICATION_CMD = re.compile(
     r"|make\s+(?:test|check|lint)|tox|nox"
     r"|ruff|flake8|mypy|pyright|eslint|tsc|phpstan|psalm|rector|golangci-lint"
     r"|npm\s+run\s+build|yarn\s+build|pnpm\s+build|cargo\s+build|go\s+build|tsc\s+--build"
+    # A test file run as a script: `python3 -B scripts/test_x.py`. Only options
+    # may stand before it, so `python3 edit.py test_x.py` is no test run.
+    r"|python(?:3(?:\.\d+)?)?(?:\s+-\S+)*\s+[\w./~${}\"'+-]*(?<!\w)test_\w+\.py"
     r")\b",
 )
 A13_LOOKBACK_BASH_CMDS = (
@@ -1308,11 +1311,24 @@ PLANNED_WAIT = re.compile(
 )
 
 
+# What such a wait may print besides its exit status: `tail` says this when the
+# user's inotify instances are used up, and it waits all the same.
+WAIT_RESULTS = frozenset(
+    {
+        "Exit code 124",
+        (
+            "Exit code 124\n"
+            "tail: inotify cannot be used, reverting to polling: Too many open files"
+        ),
+    }
+)
+
+
 def _is_planned_wait(inp: dict, result: str) -> bool:
     command = inp.get("command") if isinstance(inp, dict) else None
     return (
         isinstance(command, str)
-        and result.strip() == "Exit code 124"
+        and result.strip() in WAIT_RESULTS
         and bool(PLANNED_WAIT.fullmatch(command.strip().removesuffix(";").rstrip()))
     )
 
@@ -1365,8 +1381,14 @@ def _repeats_inner_error(tool_uses, k: int) -> bool:
     return False
 
 
-def signal_tool_errors(tool_uses) -> list[dict]:
-    out = []
+# A result that names no cause: the same text after two commands is two errors.
+EXIT_STATUS_ONLY = re.compile(r"(?:Exit code \d+)?")
+
+
+def _tool_errors(tool_uses) -> Iterable[tuple[tuple[str, str, str], str, dict]]:
+    """Each failed call as an A1 finding, after the key that identical errors
+    share (the tool, the whole result and, where that names no cause, the call)
+    and the call itself."""
     for k, (i, name, inp, result, is_error) in enumerate(tool_uses):
         if _is_planned_wait(inp, result) or _repeats_inner_error(tool_uses, k):
             continue
@@ -1376,16 +1398,50 @@ def signal_tool_errors(tool_uses) -> list[dict]:
         # success output that merely contains the word "error" ("0 errors",
         # "all checks passed") is not flagged.
         if is_error or (A1_ERROR_MARKER.search(head) and not A1_BENIGN.search(head)):
-            out.append(
-                {
-                    "signal": "A1",
-                    "name": "tool_error",
-                    "turn": i,
-                    "tool": name,
-                    "snippet": squeeze(result, 200),
-                }
-            )
+            call = json.dumps(inp, sort_keys=True, default=str)
+            bare = EXIT_STATUS_ONLY.fullmatch(result.strip())
+            finding = {
+                "signal": "A1",
+                "name": "tool_error",
+                "turn": i,
+                "tool": name,
+                "snippet": squeeze(result, 200),
+            }
+            yield (name, result, call if bare else ""), call, finding
+
+
+def signal_tool_errors(tool_uses) -> list[dict]:
+    """A1: one finding per failed call."""
+    return [finding for _key, _call, finding in _tool_errors(tool_uses)]
+
+
+def merged_tool_errors(tool_uses) -> list[dict]:
+    """A1 as the report lists it: identical errors are one finding with
+    `repeats` (how many calls), `distinct_calls` (how many different ones) and
+    `turns` (all of them); `turn` is the first."""
+    groups: dict[tuple[str, str, str], list[tuple[str, dict]]] = defaultdict(list)
+    for key, call, finding in _tool_errors(tool_uses):
+        groups[key].append((call, finding))
+    out = []
+    for same in groups.values():
+        finding = same[0][1]
+        if len(same) > 1:
+            finding |= {
+                "repeats": len(same),
+                "distinct_calls": len({call for call, _ in same}),
+                "turns": [f["turn"] for _, f in same],
+            }
+        out.append(finding)
     return out
+
+
+def candidates_by_signal(findings: list[dict]) -> dict[str, int]:
+    """How many candidates each signal found: an entry with `repeats` stands
+    for that many, any other entry for one."""
+    counts: dict[str, int] = defaultdict(int)
+    for f in findings:
+        counts[f["signal"]] += f.get("repeats", 1)
+    return dict(counts)
 
 
 #: Tools whose `description` is the agent's label for the call, not an argument.
@@ -3573,6 +3629,7 @@ def main() -> int:
             "tool_uses": 0,
             "coverage": coverage,
             "findings_total": None,
+            "findings_by_signal": None,
             "findings": [],
         }
         print(f"Unsupported transcript: {coverage['reason']}", file=sys.stderr)
@@ -3643,6 +3700,8 @@ def main() -> int:
             findings.extend(func(user_texts))
         elif func is signal_skill_reminder_vs_invoke:
             findings.extend(func(events))
+        elif func is signal_tool_errors:
+            findings.extend(merged_tool_errors(tool_uses))
         elif func is signal_tool_count_vs_task:
             findings.extend(func(tool_uses, user_texts))
         elif func is signal_skipped_verification:
@@ -3693,13 +3752,15 @@ def main() -> int:
             )
         )
 
+    by_signal = candidates_by_signal(findings)
     summary = {
         "transcript": str(args.transcript_file),
         "events_total": len(events),
         "user_messages": len(user_texts),
         "tool_uses": len(tool_uses),
         "coverage": coverage,
-        "findings_total": len(findings),
+        "findings_total": sum(by_signal.values()),
+        "findings_by_signal": by_signal,
         "findings": findings,
     }
     if since_event is not None:
@@ -3720,7 +3781,15 @@ def main() -> int:
                 f"--scan-since {summary['scan_since']}: "
                 f"{events_before} events before it were not read"
             )
-        print(f"Findings: {summary['findings_total']}")
+        listed = len(findings)
+        print(
+            f"Findings: {summary['findings_total']}"
+            + (
+                f" in {listed} entries (identical errors share one, with `repeats`)"
+                if listed < summary["findings_total"]
+                else ""
+            )
+        )
         for f in findings:
             print(f"  - [{f['signal']}] {f['name']}: {f}")
     return 0

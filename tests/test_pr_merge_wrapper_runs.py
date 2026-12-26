@@ -78,6 +78,70 @@ class PrMergeWrapperRuns(unittest.TestCase):
         self.assertFalse(unresolved)
         self.assertEqual([a["url"] for a in found], ["https://github.com/o/r/pull/5"])
 
+    def test_run_that_stopped_names_the_pr_it_was_given(self):
+        """Commands and outputs as recorded, with repository and path renamed."""
+        run = "timeout 170 '/x/scripts/pr-merge.sh' -R 'o/r' '1571' --self-reviewed"
+        waiting = "/x/scripts/pr-merge.sh -R o/r 1571 --self-reviewed --wait --interval 90 --max-wait 6600"
+        for command, result in (
+            (
+                run,
+                (
+                    "Exit code 2\nunexpected end of JSON input\n"
+                    "pr-status: GraphQL query failed\n"
+                    "pr-status: could not read the gate for o/r#1571; cause on stderr above\n"
+                    "pr-merge: pr-status.sh failed"
+                ),
+            ),
+            (
+                waiting,
+                (
+                    "Exit code 137\npr-merge: O/r#1571 is already in the merge queue — "
+                    "waiting for it, not enqueueing again: already in the merge queue"
+                ),
+            ),
+            (
+                waiting,
+                (
+                    "Exit code 1\npr-merge: waiting on o/r#1571 — await-capacity: "
+                    "required check(s) queued 11 min and not started"
+                ),
+            ),
+        ):
+            with self.subTest(result=result[:60]):
+                found, unresolved, *_ = dss._forge_write_artefacts(
+                    command, result, "gitlab.example"
+                )
+                self.assertFalse(unresolved)
+                self.assertEqual(
+                    [(a["url"].lower(), a["origin"]) for a in found],
+                    [("https://github.com/o/r/pull/1571", "acted")],
+                )
+
+    def test_run_stays_unresolved_unless_words_and_output_agree(self):
+        gate = "pr-status: could not read the gate for o/r#5; cause on stderr above"
+        for command, result in (
+            (RUNS[1], "Exit code 137"),
+            (RUNS[1], gate.replace("#5", "#6")),
+            (RUNS[1], gate.replace("o/r", "o/renamed")),
+            (RUNS[1], "a note about o/r#5"),
+            ('/x/pr-merge.sh -R "$REPO" 5', gate),
+            ("/x/pr-merge.sh -R o/r --interval 5", gate),
+            ("/x/pr-merge.sh 5", gate),
+            # Another PR was written to as well.
+            (
+                "/x/pr-merge.sh -R o/r 5 --retarget-stacked",
+                "pr-merge: retargeted o/r#8 to main\n" + gate,
+            ),
+            # The second run says nothing.
+            ("/x/pr-merge.sh -R o/r 5; /x/pr-merge.sh -R o/r 7", gate),
+        ):
+            with self.subTest(command=command, result=result[:60]):
+                found, unresolved, *_ = dss._forge_write_artefacts(
+                    command, result, "gitlab.example"
+                )
+                self.assertTrue(unresolved)
+                self.assertEqual(found, [])
+
     def test_option_inside_a_substitution_does_not_count(self):
         found, unresolved, *_ = dss._forge_write_artefacts(
             "/x/pr-merge.sh -R o/r 5 $(echo --version)",

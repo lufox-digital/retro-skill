@@ -42,7 +42,7 @@ Fast, deterministic, regex/count-based, with Bash syntax parsing for A20 polling
 
 | # | Signal | Detection | Hint at |
 |---|---|---|---|
-| A1 | Tool error rate | `exit_code != 0` or `is_error: true` in tool_use_result; not a Claude Code call that only waits (`timeout N tail -f /dev/null`, exit 124, also after the `cd '<dir>' &&` that Code Mode's `.cwd()` puts in front), nor a Code Mode script's error that only passes on an inner call's error, which is listed itself | Wrong tool, wrong args, missing tool |
+| A1 | Tool error rate | `exit_code != 0` or `is_error: true` in tool_use_result; not a Claude Code call that only waits (`timeout N tail -f /dev/null`, exit 124, also after the `cd '<dir>' &&` that Code Mode's `.cwd()` puts in front and with `tail`'s line that inotify cannot be used), nor a Code Mode script's error that only passes on an inner call's error, which is listed itself. Identical errors are one finding with `repeats` | Wrong tool, wrong args, missing tool |
 | A2 | Tool retry cluster | Same tool with identical arguments (the `description` label of a Bash, REPL, Monitor or Agent call aside) in ≥3 assistant messages, the third at most 5 messages after the first, with or without an error; a polling loop counts. The error record of a failed Code Mode script is no call | Tool misunderstanding, missing docs |
 | A3 | Tool output verbosity | `len(tool_result) > X` without subsequent filter | Token waste, wrong tool (cat vs head, full Read vs Range) |
 | A4 | Tool call count vs task | Total tool calls / user messages ratio above threshold | Inefficiency for simple task |
@@ -283,7 +283,11 @@ It reads every PR, MR and issue the session created or wrote to through `gh`,
 from the command text alone: a report line is a URL alone on its line, a JSON
 `html_url`/`web_url`, a CLI status line (`✓ …`, `- Creating issue in …`)
 naming a URL, `owner/repo#N` or `#N`, or `pr-merge.sh`'s own `merged`,
-`queued` and attestation lines. A link inside a PR body, a JSON answer or an
+`queued` and attestation lines. A `pr-merge.sh` run that stopped before such
+a line counts for the PR its literal `-R owner/repo N` names when a
+`pr-merge:` or `pr-status:` line of its output names the same PR; a run whose
+output names none stays unresolved, and so does one that retargeted another PR,
+since it wrote to that PR too. A link inside a PR body, a JSON answer or an
 error message is running text and does not count. Each write takes only its
 own number and its own `-R`; a bare `#N` needs that `-R`; several creates in
 one call take one URL each, a create in a `for`/`while` loop takes every URL

@@ -72,7 +72,7 @@ decisions. Process critique grants no new authority.
    regularly somebody else's. Codex rollout JSONL must first be converted with
    `scripts/codex-transcript.py`; on Windows set `PYTHONUTF8=1` before
    `uv run`. Invocation and adapter limits are in `references/workflow.md`.
-   Its JSON holds `coverage.status`, `findings_total` and `findings[]`, each
+   Its JSON holds `coverage.status`, `findings_total`, `findings_by_signal` and `findings[]`, each
    with `signal` and `name` and further fields per signal (field list:
    `references/workflow.md` § Shared pipeline).
    Then `PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" ${CLAUDE_SKILL_DIR}/scripts/collect-review-findings.py` on the

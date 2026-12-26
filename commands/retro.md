@@ -60,9 +60,12 @@ On a repeat `/retro` in one session, add `--scan-since <time of the previous
 retro>` (ISO 8601, UTC without an offset): earlier findings were already proposed. The review collector
 in Phase 1b takes the same option.
 
-Output is one JSON object: `coverage.status`, `findings_total` and
-`findings[]`, each finding with `signal` (`A1`, …) and `name` and further
-fields that differ per signal. The field list is in
+Output is one JSON object: `coverage.status`, `findings_total`,
+`findings_by_signal` and `findings[]`, each finding with `signal` (`A1`, …) and
+`name` and further fields that differ per signal. Identical A1 errors share one
+finding; its `repeats` is the number of candidates it stands for, and both
+totals count those. When its `distinct_calls` is above 1, open the calls at
+`turns` before you decide: the same text can have different causes. The field list is in
 `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/workflow.md` § Shared pipeline;
 read it, or a signal's `keys`, before filtering. Read this output before
 scanning the transcript yourself — it saves tokens.
@@ -89,7 +92,10 @@ with `--feedback-file`; see `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/feedb
 Treat `complete: false`, `UNSUPPORTED` and `TRUNCATED` as incomplete evidence,
 not silence. Bodies are trimmed in text; read a finding in full from
 `--output-format json` before classifying it. A GitLab host other than `--gitlab-host` is not contacted. Treat `NOT READ`
-and `UNRESOLVED` lines as unknown, never as "no findings": an `UNRESOLVED` line
+and `UNRESOLVED` lines as unknown, never as "no findings" (`(N runs)` in such a
+line: N calls gave this same line; they can have different targets, since a
+`curl` line leaves out the body and a `gh` line the directory, so find the
+target of each): an `UNRESOLVED` line
 without `REF` is a write whose target the transcript does not name — read the command and add
 the PR, MR or issue it wrote to by hand. `UNRESOLVED curl -X POST <URL>` is an
 HTTP write outside the forge CLIs, for example a ticket created in another
@@ -636,7 +642,8 @@ proposal, the one-line ones included.
 
 **Coverage per signal.** For every signal the pre-pass reported or a later
 phase added, and in one row `Review` for the Phase 1b findings, state how many
-candidates were found, how many were read and how each read one was decided:
+candidates were found (`findings_by_signal` in the Phase 1 output), how many were
+read and how each read one was decided:
 
 ```
 | Signal | Pre-pass | Read | Proposal | Duplicate | No action | Not a defect | Rejected before |
