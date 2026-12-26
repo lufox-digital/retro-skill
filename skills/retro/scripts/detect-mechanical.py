@@ -1382,7 +1382,7 @@ def _repeats_inner_error(tool_uses, k: int) -> bool:
 
 
 # A result that names no cause: the same text after two commands is two errors.
-EXIT_STATUS_ONLY = re.compile(r"\s*(?:Exit code \d+)?\s*")
+EXIT_STATUS_ONLY = re.compile(r"(?:Exit code \d+)?")
 
 
 def _tool_errors(tool_uses) -> Iterable[tuple[tuple[str, str, str], str, dict]]:
@@ -1399,7 +1399,7 @@ def _tool_errors(tool_uses) -> Iterable[tuple[tuple[str, str, str], str, dict]]:
         # "all checks passed") is not flagged.
         if is_error or (A1_ERROR_MARKER.search(head) and not A1_BENIGN.search(head)):
             call = json.dumps(inp, sort_keys=True, default=str)
-            bare = EXIT_STATUS_ONLY.fullmatch(result)
+            bare = EXIT_STATUS_ONLY.fullmatch(result.strip())
             finding = {
                 "signal": "A1",
                 "name": "tool_error",

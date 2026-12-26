@@ -287,13 +287,10 @@ PR_MERGE_REPORT_RE = re.compile(
 PR_MERGE_NO_WRITE_RE = re.compile(
     r"^pr-merge: (?:not merging|dry-run|.*#\d+ failed)", re.MULTILINE
 )
-# A line of the wrapper, or of the `pr-status.sh` it calls, that names a PR
+# Lines of the wrapper and of the `pr-status.sh` it calls. They can name a PR
 # without saying what was written: `pr-merge: waiting on o/r#N — …`,
 # `pr-status: could not read the gate for o/r#N; …`.
-PR_MERGE_MENTION_RE = re.compile(
-    r"^pr-(?:merge|status): [^\n#]*?(?P<project>[\w.-]+/[\w.-]+)#(?P<number>\d+)\b",
-    re.MULTILINE,
-)
+PR_MERGE_LINE_STARTS = ("pr-merge: ", "pr-status: ")
 # `--retarget-stacked` writes to other PRs than the one the run is given.
 PR_MERGE_RETARGET_RE = re.compile(r"^pr-merge: retargeted ", re.MULTILINE)
 PR_MERGE_VALUE_OPTIONS = frozenset({"-R", "--repo", "--interval", "--max-wait"})
@@ -1920,7 +1917,10 @@ def _wrapper_mentions(
         return None
     named = {
         (m["project"].lower(), m["number"]): m
-        for m in PR_MERGE_MENTION_RE.finditer(result)
+        for line in result.splitlines()
+        if line.startswith(PR_MERGE_LINE_STARTS)
+        for m in SLUG_REF_RE.finditer(line)
+        if m["sep"] == "#"
     }
     lines = [named.get(_wrapper_words(args)) for args in runs]
     if not all(lines):
