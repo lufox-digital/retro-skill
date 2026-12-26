@@ -875,6 +875,15 @@ class OpencodeV2TranscriptTest(unittest.TestCase):
         out.write_text("\n".join(self._render(session_id)) + "\n", encoding="utf-8")
         return detector.extract_tool_uses(detector.load_jsonl(out))
 
+    def test_skill_id_starts_a_command_window_but_a_mention_does_not(self) -> None:
+        mention = {"type": "user", "message": {"content": "What does /retro do?"}}
+        self.assertIsNone(detector.last_command_event([mention], "retro"))
+        block = adapter._tool_use("call-1", "skill", {"id": "retro"}, "/repo")
+        call = {"type": "assistant", "message": {"content": [block]}}
+        self.assertEqual(
+            detector.last_command_event([mention, call, mention], "retro"), 1
+        )
+
     def test_opencode_2x_tools_reach_the_detectors_shell_and_file_signals(self) -> None:
         """2.x names its shell tool `shell` and its file key `path`.
 
