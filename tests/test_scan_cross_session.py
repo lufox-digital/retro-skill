@@ -20,6 +20,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
+from outside_repository import temp_parent
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "skills" / "retro" / "scripts" / "scan-cross-session.py"
 
@@ -118,7 +120,7 @@ def _run(root: Path, *args: str) -> dict:
 
 class TempDirCase(unittest.TestCase):
     def setUp(self) -> None:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(tempfile.mkdtemp(dir=temp_parent()))
         self.addCleanup(shutil.rmtree, self.root, True)
 
 
