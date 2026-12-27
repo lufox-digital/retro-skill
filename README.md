@@ -262,7 +262,7 @@ retro-skill/
 │       ├── collect-review-findings.py # review, issue and ticket feedback on the session's PRs/MRs
 │       ├── feedback-contract.py      # validates supplied tracker feedback (--feedback-file)
 │       ├── mask-secrets.py           # credential masking for the text five scripts quote
-│       ├── transcript-results.py     # output of Code Mode calls for the transcript readers
+│       ├── transcript-results.py     # Code Mode output and mid-turn messages for the transcript readers
 │       ├── projects-root.py          # projects-root test shared by A21 and Promote
 │       ├── utf8_stdio.py             # UTF-8 output on any locale (a redirect on Windows is cp1252)
 │       ├── opencode-transcript.py    # renders an opencode session as layer-A JSONL

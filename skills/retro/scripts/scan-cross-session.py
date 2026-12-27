@@ -64,7 +64,7 @@ def _load_sibling(filename: str):
 
 _masking = _load_sibling("mask-secrets.py")
 mask, squeeze = _masking.mask, _masking.squeeze
-fill_nested_result = _load_sibling("transcript-results.py").fill_nested_result
+conversation_event = _load_sibling("transcript-results.py").conversation_event
 
 DEFAULT_PROJECTS_DIR = Path.home() / ".claude" / "projects"
 CORRECTION_PATTERNS = re.compile(
@@ -190,7 +190,7 @@ def load_events(
                 # Blanked, not dropped, so event positions stay those of the file.
                 if _is_request_log(ev):
                     ev = {}
-                events.append(fill_nested_result(ev))
+                events.append(conversation_event(ev))
     except OSError:
         gaps["unreadable_sessions"] += 1
         return None
@@ -218,6 +218,7 @@ SYNTHETIC_USER_MARKERS = (
     "<teammate-message",
     "<agent-message",
     "This session is being continued from a previous conversation",
+    "Run `orca orchestration check ",
 )
 
 

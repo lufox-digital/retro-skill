@@ -135,6 +135,47 @@ class FillTest(unittest.TestCase):
         self.assertEqual(json.dumps(results.fill_nested_result(event)), before)
 
 
+def queued(prompt, kind="human", **more):
+    """A message of the queue; keys as in a transcript of Claude Code 2.1.330."""
+    return {
+        "type": "attachment",
+        "uuid": "u-1",
+        "timestamp": "2026-12-27T10:55:05.166Z",
+        "attachment": {
+            "type": "queued_command",
+            "prompt": prompt,
+            "commandMode": "prompt",
+            "origin": {"kind": kind},
+            **more,
+        },
+    }
+
+
+class TypedMidTurnTest(unittest.TestCase):
+    def test_a_message_typed_during_a_turn_is_a_user_turn(self):
+        for prompt in ("no, wrong", [{"type": "text", "text": "no, wrong"}]):
+            with self.subTest(prompt=prompt):
+                turn = results.conversation_event(queued(prompt, humanTurn=True))
+                self.assertEqual(turn["type"], "user")
+                self.assertEqual(turn["message"], {"role": "user", "content": prompt})
+                self.assertEqual(turn["timestamp"], "2026-12-27T10:55:05.166Z")
+
+    def test_what_no_person_typed_is_left_alone(self):
+        without_origin = queued("text")
+        del without_origin["attachment"]["origin"]
+        for event in (
+            queued("no, wrong", kind="peer", isMeta=True),
+            queued("<task-notification>x", kind="task-notification"),
+            without_origin,
+            queued("text", type="file"),
+            {"type": "attachment", "attachment": "text"},
+            {"type": "attachment"},
+        ):
+            before = json.dumps(event)
+            with self.subTest(event=before):
+                self.assertEqual(json.dumps(results.conversation_event(event)), before)
+
+
 class ReadersTest(unittest.TestCase):
     def transcript(self, *events):
         tmp = tempfile.TemporaryDirectory()
@@ -185,6 +226,28 @@ class ReadersTest(unittest.TestCase):
         )
         uses = detect.extract_tool_uses(detect.load_jsonl(path))
         self.assertEqual(len(detect.signal_verbose_results(uses)), 1)
+
+    def test_both_scanners_read_a_correction_typed_during_a_turn(self):
+        text = "No, that is wrong. Never close a ticket."
+        path = self.transcript(
+            {"type": "user", "message": {"role": "user", "content": "check it"}},
+            call("ls"),
+            queued(text),
+        )
+        detect, scan = load("detect-mechanical"), load("scan-cross-session")
+        texts = detect.extract_user_texts(detect.load_jsonl(path))
+        self.assertEqual(texts, [(0, "check it"), (2, text)])
+        [found] = detect.signal_user_corrections(texts)
+        self.assertEqual(found["turn"], 2)
+        self.assertEqual(scan.extract_user_texts(path), ["check it", text])
+
+    def test_a_notice_that_orca_types_is_no_message_of_a_person(self):
+        notice = "You have 1 orchestration message. Run `orca orchestration check --terminal t`."
+        path = self.transcript(queued("\n" + notice), queued("ok, go on"))
+        detect, scan = load("detect-mechanical"), load("scan-cross-session")
+        texts = detect.extract_user_texts(detect.load_jsonl(path))
+        self.assertEqual(texts, [(1, "ok, go on")])
+        self.assertEqual(scan.extract_user_texts(path), ["ok, go on"])
 
     def test_the_cross_session_scan_reads_the_output(self):
         scan = load("scan-cross-session")
