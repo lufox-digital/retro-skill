@@ -112,7 +112,10 @@ class TestSchichtA(unittest.TestCase):
                     findings.extend(func(tool_uses, user_texts))
                 elif func is detect.signal_skipped_verification:
                     findings.extend(func(assistant_texts, tool_uses))
-                elif func is detect.signal_wrong_tool_choice:
+                elif func in (
+                    detect.signal_wrong_tool_choice,
+                    detect.signal_permission_reapproval,
+                ):
                     findings.extend(func(tool_uses, bypass_from))
                 elif func is detect.signal_rule_exists_but_violated:
                     # Schicht C: takes the accumulated findings plus the rules
@@ -1278,6 +1281,28 @@ class TestSchichtA(unittest.TestCase):
                     )
                 )
         self.assert_signal(evs, "A18")
+
+    def test_A18_under_bypass_permissions_does_not_fire(self):
+        # Nobody was asked for an approval: 43 findings in session e53abdc4.
+        def spread(tag: str) -> list[dict]:
+            evs = []
+            for i in range(4):
+                evs += tool_use_pair(
+                    f"{tag}{i}", "Bash", {"command": "git status"}, "clean"
+                )
+                for j in range(15):
+                    evs += tool_use_pair(
+                        f"{tag}f{i}_{j}", "Read", {"file_path": f"/x{i}{j}.py"}, "ok"
+                    )
+            return evs
+
+        bypass = [{"type": "user", "permissionMode": "bypassPermissions"}]
+        self.assert_not_signal(bypass + spread("a"), "A18")
+        # Calls before the mode was switched on still count.
+        self.assert_signal(spread("a") + bypass, "A18")
+        # Two approvals before it and two calls after it are no candidate.
+        half = len(spread("a")) // 2
+        self.assert_not_signal(spread("a")[:half] + bypass + spread("a")[half:], "A18")
 
     def test_A18_burst_does_not_fire(self):
         # 3× back-to-back is a retry burst (A2), not a permission re-approval (A18).
