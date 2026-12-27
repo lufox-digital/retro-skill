@@ -551,7 +551,9 @@ def last_command_event(events: list[dict[str, Any]], name: str) -> int | None:
             if _calls_skill(ev, skill):
                 last = k
             continue
-        if ev.get("type") != "user":
+        # A message delivered during a turn starts no command: it is text in the
+        # running turn. An agent that follows it calls the skill, counted above.
+        if ev.get("type") != "user" or ev.get("midTurn"):
             continue
         content = _command_text(ev)
         if expansion.match(content) or typed.match(content):

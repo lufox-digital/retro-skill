@@ -241,6 +241,17 @@ class ReadersTest(unittest.TestCase):
         self.assertEqual(found["turn"], 2)
         self.assertEqual(scan.extract_user_texts(path), ["check it", text])
 
+    def test_a_command_named_during_a_turn_starts_no_run(self):
+        path = self.transcript(
+            {"type": "user", "message": {"role": "user", "content": "/retro done"}},
+            call("ls"),
+            queued("/retro is still running?"),
+        )
+        detect = load("detect-mechanical")
+        events = detect.load_jsonl(path)
+        self.assertEqual(detect.last_command_event(events, "retro"), 0)
+        self.assertEqual(len(detect.extract_user_texts(events)), 2)
+
     def test_a_notice_that_orca_types_is_no_message_of_a_person(self):
         notice = "You have 1 orchestration message. Run `orca orchestration check --terminal t`."
         typed = "No. Run `orca orchestration check --terminal t` only when I say so."

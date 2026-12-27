@@ -84,6 +84,7 @@ def _typed_mid_turn(event: dict[str, Any]) -> dict[str, Any]:
     turn = {key: value for key, value in event.items() if key != "attachment"}
     turn["type"] = "user"
     turn["message"] = {"role": "user", "content": queued.get("prompt")}
+    turn["midTurn"] = True
     return turn
 
 
