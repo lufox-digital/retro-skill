@@ -73,7 +73,7 @@ def _load_sibling(filename: str):
 
 _masking = _load_sibling("mask-secrets.py")
 mask, squeeze = _masking.mask, _masking.squeeze
-fill_nested_result = _load_sibling("transcript-results.py").fill_nested_result
+conversation_event = _load_sibling("transcript-results.py").conversation_event
 
 try:
     import tree_sitter_bash
@@ -499,7 +499,7 @@ def iter_events(path: Path):
             # calls included; read as conversation they repeat every call.
             if _is_request_log(event):
                 continue
-            yield fill_nested_result(event)
+            yield conversation_event(event)
 
 
 #: Event types that log what the harness sent to the API, not the conversation.

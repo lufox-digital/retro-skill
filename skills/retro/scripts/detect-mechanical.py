@@ -93,7 +93,7 @@ def _load_sibling(filename: str):
 
 _masking = _load_sibling("mask-secrets.py")
 mask, squeeze = _masking.mask, _masking.squeeze
-fill_nested_result = _load_sibling("transcript-results.py").fill_nested_result
+conversation_event = _load_sibling("transcript-results.py").conversation_event
 _projects_root = _load_sibling("projects-root.py")
 
 # Line-start correction openers (EN + DE). Anchored so a mid-sentence "no" /
@@ -381,7 +381,7 @@ def load_jsonl(path: Path) -> list[dict[str, Any]]:
             # (the `turn` numbers) stay those of the file.
             if _is_request_log(ev):
                 ev = {}
-            events.append(fill_nested_result(ev))
+            events.append(conversation_event(ev))
     return events
 
 
@@ -551,7 +551,9 @@ def last_command_event(events: list[dict[str, Any]], name: str) -> int | None:
             if _calls_skill(ev, skill):
                 last = k
             continue
-        if ev.get("type") != "user":
+        # A message delivered during a turn starts no command: it is text in the
+        # running turn. An agent that follows it calls the skill, counted above.
+        if ev.get("type") != "user" or ev.get("midTurn"):
             continue
         content = _command_text(ev)
         if expansion.match(content) or typed.match(content):
@@ -608,6 +610,10 @@ _SYNTHETIC_USER_MARKERS = (
     # banners in one measured session. Fallback for transcripts predating the
     # isCompactSummary flag handled in extract_user_texts.
     "This session is being continued from a previous conversation",
+    # Orca types this notice into the terminal, so it carries a human origin. The
+    # command alone is no marker: a person can quote it in a correction.
+    "orchestration message. Run `orca orchestration check ",
+    "orchestration messages. Run `orca orchestration check ",
 )
 
 
