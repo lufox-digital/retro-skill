@@ -74,6 +74,7 @@ class QueryFileTest(unittest.TestCase):
         for command in (
             CALL,
             f"gh api graphql -F query=@{FILE} -F o=x",
+            f'gh api graphql -F query=@"{FILE}" -F o=x',
             f'gh api graphql -F "query=@{FILE}" -F o=x',
             f"gh api graphql -F 'query=@{FILE}' -F o=x",
         ):
@@ -98,6 +99,35 @@ class QueryFileTest(unittest.TestCase):
                 self.assertEqual(
                     len(_unresolved(_write(QUERY), change, _bash(CALL))), 1
                 )
+
+    def test_a_longer_argument_names_another_file(self):
+        for argument in (
+            f"query=@'{FILE}'.mut",
+            f'query=@"{FILE}".mut',
+            f"'query=@{FILE}'.mut",
+            f"'query=@{FILE} 2'",
+            f"query=@{FILE}$X",
+        ):
+            with self.subTest(argument=argument):
+                call = _bash(f"gh api graphql -F {argument}")
+                self.assertEqual(len(_unresolved(_write(QUERY), call)), 1)
+
+    def test_a_replaced_directory_makes_the_file_unknown(self):
+        for command in (
+            "rm -rf /tmp/s; cp -r /tmp/o /tmp/s",
+            "tar xf a.tar -C /tmp",
+            "rm /tmp/s/*",
+        ):
+            with self.subTest(command=command):
+                calls = _write(QUERY), _bash(command, ""), _bash(CALL)
+                self.assertEqual(len(_unresolved(*calls)), 1)
+        # Another file in the same directory is no change.
+        calls = _write(QUERY), _bash("cat /tmp/s/q.json", ""), _bash(CALL)
+        self.assertEqual(_unresolved(*calls), [])
+
+    def test_a_refused_write_is_no_known_text(self):
+        write = _write(QUERY)[:2] + ("PreToolUse:Write hook error: refused", False)
+        self.assertEqual(len(_unresolved(write, _bash(CALL))), 1)
 
     def test_a_second_read_of_the_same_file_is_a_read_too(self):
         self.assertEqual(_unresolved(_write(QUERY), _bash(CALL), _bash(CALL)), [])
