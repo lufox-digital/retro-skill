@@ -2594,7 +2594,7 @@ def signal_skipped_verification(assistant_texts, tool_uses) -> list[dict]:
 
 
 def signal_permission_reapproval(
-    tool_uses, window: int = DEFAULT_RETRY_WINDOW
+    tool_uses, bypass_from: int | None = None, window: int = DEFAULT_RETRY_WINDOW
 ) -> list[dict]:
     """A18: same Bash command-prefix appears ≥3× *spread* over the session.
 
@@ -2605,11 +2605,14 @@ def signal_permission_reapproval(
     Restricted to Bash. Non-Bash tools (Read/Glob/Grep/etc.) are already
     permission-scoped by tool name, so repeated invocations don't represent
     re-approval friction.
+
+    Under bypass-permissions the harness asks for no approval, so a call from
+    `bypass_from` on is not counted.
     """
     out = []
     grouped: dict[str, list[int]] = defaultdict(list)
     for i, name, inp, _r, _e in tool_uses:
-        if name != "Bash":
+        if name != "Bash" or (bypass_from is not None and i >= bypass_from):
             continue
         cmd = (inp.get("command") or "").strip()
         # `GH_TOKEN=ghp_… gh` is a two-token prefix too.
@@ -3708,7 +3711,7 @@ def main() -> int:
             findings.extend(func(assistant_texts, all_tool_uses))
         elif func is signal_main_branch_work:
             findings.extend(f for f in func(all_tool_uses) if events[f["turn"]])
-        elif func is signal_wrong_tool_choice:
+        elif func in (signal_wrong_tool_choice, signal_permission_reapproval):
             findings.extend(func(tool_uses, bypass_from))
         elif func is signal_phase_coverage:
             findings.extend(func(session_events, since_event))
