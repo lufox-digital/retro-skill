@@ -2646,6 +2646,46 @@ def tickets_in(text: str) -> set[str]:
     }
 
 
+# `gh api graphql -F query=@refs.gql`: the query stands in a file.
+QUERY_FILE_RE = re.compile(
+    r"""\bquery=@(?:'([^'\n]+)'|"([^"$`\n]+)"|([^\s'"$`;|&<>()]+))"""
+)
+
+
+class _QueryFiles:
+    """Files the session wrote with `Write`, so that a GraphQL call reading its
+    query from one of them can be told from a mutation.
+
+    Only a file whose text the transcript shows is known. A later call that
+    names the file for anything but `query=@` may have changed it, so the file
+    is unknown again from there on."""
+
+    def __init__(self) -> None:
+        self.texts: dict[str, str] = {}
+
+    def note(self, name: str, payload: dict[str, Any], failed: bool) -> None:
+        path, text = payload.get("file_path"), payload.get("content")
+        named = QUERY_FILE_RE.sub("", json.dumps(payload, ensure_ascii=False))
+        for known in list(self.texts):
+            if known.rsplit("/", 1)[-1] in named:
+                del self.texts[known]
+        written = isinstance(path, str) and isinstance(text, str)
+        if name == "Write" and not failed and written:
+            self.texts[path] = text
+
+    def without_reads(self, command: str) -> str:
+        """`command` with each known file that holds no mutation replaced by
+        a plain query, which `_writes` skips."""
+
+        def known_query(match: re.Match[str]) -> str:
+            text = self.texts.get(next(g for g in match.groups() if g))
+            if text is None or "mutation" in text:
+                return match.group(0)
+            return "query=QUERY"
+
+        return QUERY_FILE_RE.sub(known_query, command)
+
+
 class _ArtefactScan:
     """State of one pass over a transcript: pending tool calls and what they named."""
 
@@ -2659,6 +2699,7 @@ class _ArtefactScan:
         self.unresolved: list[str] = []
         self.review_thread_writes: list[dict[str, Any]] = []
         self.project_id_writes: list[dict[str, Any]] = []
+        self.query_files = _QueryFiles()
 
     def keep(self, found: list[dict[str, Any]]) -> None:
         for item in found:
@@ -2695,9 +2736,13 @@ class _ArtefactScan:
         name, payload = self.pending.pop(block.get("tool_use_id", ""), ("", {}))
         result = _result_text(block)
         command = payload.get("command")
+        self.query_files.note(name, payload, bool(block.get("is_error")))
         if isinstance(command, str):
             found, lost, threads, by_id = _forge_write_artefacts(
-                command, result, self.gitlab_host, bool(block.get("is_error"))
+                self.query_files.without_reads(command),
+                result,
+                self.gitlab_host,
+                bool(block.get("is_error")),
             )
             self.keep(found)
             if lost or threads or by_id:
@@ -2792,7 +2837,8 @@ def _registers_calls_only(scan: _ArtefactScan, event: dict[str, Any]) -> None:
         if block.get("type") == "tool_use":
             scan.tool_use(block)
         elif block.get("type") == "tool_result":
-            scan.pending.pop(block.get("tool_use_id", ""), None)
+            name, payload = scan.pending.pop(block.get("tool_use_id", ""), ("", {}))
+            scan.query_files.note(name, payload, bool(block.get("is_error")))
 
 
 def collect_artefacts(
