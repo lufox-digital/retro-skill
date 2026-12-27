@@ -243,11 +243,12 @@ class ReadersTest(unittest.TestCase):
 
     def test_a_notice_that_orca_types_is_no_message_of_a_person(self):
         notice = "You have 1 orchestration message. Run `orca orchestration check --terminal t`."
-        path = self.transcript(queued("\n" + notice), queued("ok, go on"))
+        typed = "No. Run `orca orchestration check --terminal t` only when I say so."
+        path = self.transcript(queued("\n" + notice), queued(typed))
         detect, scan = load("detect-mechanical"), load("scan-cross-session")
         texts = detect.extract_user_texts(detect.load_jsonl(path))
-        self.assertEqual(texts, [(1, "ok, go on")])
-        self.assertEqual(scan.extract_user_texts(path), ["ok, go on"])
+        self.assertEqual(texts, [(1, typed)])
+        self.assertEqual(scan.extract_user_texts(path), [typed])
 
     def test_the_cross_session_scan_reads_the_output(self):
         scan = load("scan-cross-session")

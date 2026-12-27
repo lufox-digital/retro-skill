@@ -608,8 +608,10 @@ _SYNTHETIC_USER_MARKERS = (
     # banners in one measured session. Fallback for transcripts predating the
     # isCompactSummary flag handled in extract_user_texts.
     "This session is being continued from a previous conversation",
-    # Orca types this notice into the terminal, so it carries a human origin.
-    "Run `orca orchestration check ",
+    # Orca types this notice into the terminal, so it carries a human origin. The
+    # command alone is no marker: a person can quote it in a correction.
+    "orchestration message. Run `orca orchestration check ",
+    "orchestration messages. Run `orca orchestration check ",
 )
 
 

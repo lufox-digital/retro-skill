@@ -218,7 +218,8 @@ SYNTHETIC_USER_MARKERS = (
     "<teammate-message",
     "<agent-message",
     "This session is being continued from a previous conversation",
-    "Run `orca orchestration check ",
+    "orchestration message. Run `orca orchestration check ",
+    "orchestration messages. Run `orca orchestration check ",
 )
 
 
