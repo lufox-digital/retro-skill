@@ -55,6 +55,7 @@ import re
 import shlex
 import subprocess
 import sys
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -1426,9 +1427,31 @@ CURL_VALUE_OPTIONS = (
     | {"-c", "--cookie-jar", "-w", "--write-out", "-m", "--max-time"}
     | {"--connect-timeout", "--retry", "-x", "--proxy", "--cacert"}
     | {"-E", "--cert", "--key", "-K", "--config", "--resolve", "--url"}
+    | {"-C", "-D", "-P", "-Q", "-r", "-t", "-U", "-y", "-Y", "-z"}
+    | {"--dump-header", "--range"}
 )
 HTTP_WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "[::1]", "0.0.0.0"})
+
+
+def _curl_option_values(words: list[str]) -> Iterator[tuple[str, str]]:
+    """Each option of one curl command with its value, and ("", word) for a
+    word that is no option. Short options can share one word (`-sG`); the
+    first of them that takes a value takes the rest of the word (`-sXPOST`)
+    or, when nothing is left, the next word."""
+    rest = iter(words)
+    for word in rest:
+        if not word.startswith("-"):
+            yield "", word
+        elif word.startswith("--"):
+            yield word, next(rest, "") if word in CURL_VALUE_OPTIONS else ""
+        else:
+            for after, letter in enumerate(word[1:], start=2):
+                option = f"-{letter}"
+                if option in CURL_VALUE_OPTIONS:
+                    yield option, word[after:] or next(rest, "")
+                    break
+                yield option, ""
 
 
 def _curl_options(words: list[str]) -> dict[str, Any]:
@@ -1436,23 +1459,19 @@ def _curl_options(words: list[str]) -> dict[str, Any]:
     it sends a body, an upload or only reads, the `--url` value and the
     words that are no option and no option's value."""
     seen: dict[str, Any] = {"method": "", "flags": set(), "url": "", "positional": []}
-    rest = iter(words)
-    for word in rest:
-        value = next(rest, "") if word in CURL_VALUE_OPTIONS else ""
-        if word in ("-X", "--request"):
+    for option, value in _curl_option_values(words):
+        if not option:
+            seen["positional"].append(value)
+        elif option in ("-X", "--request"):
             seen["method"] = value.upper()
-        elif word.startswith("-X"):
-            seen["method"] = word[2:].upper()
-        elif word == "--url":
+        elif option == "--url":
             seen["url"] = seen["url"] or value
-        elif word in CURL_BODY_OPTIONS or word[:2] in ("-d", "-F"):
+        elif option in CURL_BODY_OPTIONS:
             seen["flags"].add("body")
-        elif word in CURL_UPLOAD_OPTIONS:
+        elif option in CURL_UPLOAD_OPTIONS:
             seen["flags"].add("upload")
-        elif word in CURL_READ_OPTIONS:
+        elif option in CURL_READ_OPTIONS:
             seen["flags"].add("read")
-        elif not word.startswith("-"):
-            seen["positional"].append(word)
     return seen
 
 
