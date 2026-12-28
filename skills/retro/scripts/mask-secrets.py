@@ -177,3 +177,33 @@ def mask(text: str) -> str:
 def squeeze(text: str, limit: int) -> str:
     """Whitespace collapsed, credentials masked, then cut to `limit` chars."""
     return mask(re.sub(r"\s+", " ", text or "").strip())[:limit]
+
+
+MAIL_MARKER = "[MAIL]"
+
+# A mail address is no credential, so `mask()` leaves it readable. The lookbehind
+# lets a match start only at the head of a run, which keeps the run time linear.
+# `git@host` is the login of a forge, not of a person. A version (`pkg@1.2.3`)
+# does not end in letters. The second alternative is an address that a cut left
+# without its end, at the end of the text or in front of an ellipsis; behind a
+# slash it is a ref (`owner/action@main`).
+MAIL_ADDRESS = re.compile(
+    r"(?<![\w.%+-])(?!git@)[\w.%+-]+@(?:[\w-]+\.)+[^\W\d_]{2,}"
+    r"|(?<![\w.%+/-])(?!git@)[\w.%+-]+@(?:[^\W\d_][\w.-]*)?"
+    r"(?:\Z|(?=…)|(?<=\.\.\.))"
+)
+
+
+def mask_mail(value):
+    """`value` with every mail address in its strings replaced by MAIL_MARKER.
+
+    For a report as a whole: lists and dictionaries are walked, everything else
+    is returned as it is.
+    """
+    if isinstance(value, str):
+        return MAIL_ADDRESS.sub(MAIL_MARKER, value)
+    if isinstance(value, dict):
+        return {key: mask_mail(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [mask_mail(item) for item in value]
+    return value
