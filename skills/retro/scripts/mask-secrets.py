@@ -185,10 +185,12 @@ MAIL_MARKER = "[MAIL]"
 # lets a match start only at the head of a run, which keeps the run time linear.
 # `git@host` is the login of a forge, not of a person. A version (`pkg@1.2.3`)
 # does not end in letters. The second alternative is an address that a cut left
-# without its end; behind a slash it is a ref (`owner/action@main`).
+# without its end, at the end of the text or in front of an ellipsis; behind a
+# slash it is a ref (`owner/action@main`).
 MAIL_ADDRESS = re.compile(
     r"(?<![\w.%+-])(?!git@)[\w.%+-]+@(?:[\w-]+\.)+[^\W\d_]{2,}"
-    r"|(?<![\w.%+/-])(?!git@)[\w.%+-]+@(?:[^\W\d_][\w.-]*)?\Z"
+    r"|(?<![\w.%+/-])(?!git@)[\w.%+-]+@(?:[^\W\d_][\w.-]*)?"
+    r"(?:\Z|(?=…)|(?<=\.\.\.))"
 )
 
 

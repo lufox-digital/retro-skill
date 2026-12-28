@@ -3630,16 +3630,19 @@ def main() -> int:
         "The findings and their counts stay the same.",
     )
     args = parser.parse_args()
+    transcript = str(args.transcript_file)
+    if args.mask_mail_addresses:
+        transcript = _masking.mask_mail(transcript)
 
     if not args.transcript_file.exists():
-        print(f"Transcript not found: {args.transcript_file}", file=sys.stderr)
+        print(f"Transcript not found: {transcript}", file=sys.stderr)
         return 2
 
     events = load_jsonl(args.transcript_file)
     coverage = transcript_coverage(events)
     if coverage["status"] == "unsupported":
         summary = {
-            "transcript": str(args.transcript_file),
+            "transcript": transcript,
             "events_total": len(events),
             "user_messages": 0,
             "tool_uses": 0,
@@ -3652,7 +3655,7 @@ def main() -> int:
         if args.output_format == "json":
             print(_report_json(summary))
         else:
-            print(f"Transcript: {args.transcript_file}")
+            print(f"Transcript: {transcript}")
             print(f"Analysis not run: {coverage['reason']}")
         return 2
     session_events = events
@@ -3669,7 +3672,7 @@ def main() -> int:
         if since_event is None:
             # An empty finding list here would read as "the run was clean".
             print(
-                f"/{args.since_command} or ${args.since_command} was never invoked in {args.transcript_file}",
+                f"/{args.since_command} or ${args.since_command} was never invoked in {transcript}",
                 file=sys.stderr,
             )
             return 2
@@ -3690,7 +3693,7 @@ def main() -> int:
         if not newer:
             # An empty finding list here would read as "nothing happened since".
             print(
-                f"No event at or after {args.scan_since} in {args.transcript_file}",
+                f"No event at or after {args.scan_since} in {transcript}",
                 file=sys.stderr,
             )
             return 2
@@ -3770,7 +3773,7 @@ def main() -> int:
 
     by_signal = candidates_by_signal(findings)
     summary = {
-        "transcript": str(args.transcript_file),
+        "transcript": transcript,
         "events_total": len(events),
         "user_messages": len(user_texts),
         "tool_uses": len(tool_uses),
@@ -3789,7 +3792,6 @@ def main() -> int:
         # or errors equal that differ only in the address.
         findings = _masking.mask_mail(findings)
         summary["findings"] = findings
-        summary["transcript"] = _masking.mask_mail(str(args.transcript_file))
     if args.output_format == "json":
         print(_report_json(summary))
     else:

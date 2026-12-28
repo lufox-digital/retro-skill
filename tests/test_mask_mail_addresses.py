@@ -66,6 +66,9 @@ class MaskMailTests(unittest.TestCase):
         for text in ("by <jane.doe@exam", "by <jane.doe@", "by <jane.doe@example."):
             with self.subTest(text=text):
                 self.assertEqual(ms.mask_mail(text), "by <[MAIL]")
+        self.assertEqual(ms.mask_mail("by jane@exam… (cut)"), "by [MAIL]… (cut)")
+        self.assertEqual(ms.mask_mail("by jane@exam... (cut)"), "by [MAIL] (cut)")
+        self.assertEqual(ms.mask_mail("uses: a/b@main… x"), "uses: a/b@main… x")
 
     def test_other_text_with_an_at_sign_stays(self):
         for text in (
@@ -122,6 +125,36 @@ class DetectorOptionTests(unittest.TestCase):
                 self.assertIn(ms.MAIL_MARKER, out)
                 self.assertNotIn("@", out)
                 self.assertNotIn("joe", out)
+
+    def test_the_path_is_masked_when_no_analysis_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            present = Path(tmp) / "jane.doe@example.org.jsonl"
+            present.write_text('{"type": "other"}\n', encoding="utf-8")
+            user = {"role": "user", "content": [{"type": "text", "text": "hi"}]}
+            chat = Path(tmp) / "john.doe@example.org.jsonl"
+            chat.write_text(
+                json.dumps({"type": "user", "message": user}), encoding="utf-8"
+            )
+            for path, options in (
+                (Path(tmp) / "joe@example.org.jsonl", []),
+                (present, []),
+                (present, ["--output-format", "text"]),
+                (chat, ["--since-command", "retro"]),
+                (chat, ["--scan-since", "2099-01-01T00:00:00"]),
+            ):
+                with self.subTest(path=path.name, options=options):
+                    result = subprocess.run(
+                        [sys.executable, str(SCRIPTS / "detect-mechanical.py")]
+                        + ["--transcript-file", str(path), *options]
+                        + ["--mask-mail-addresses"],
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        check=False,
+                    )
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertIn(ms.MAIL_MARKER, result.stdout + result.stderr)
+                    self.assertNotIn("@", result.stdout + result.stderr)
 
     def test_the_findings_and_their_counts_stay_the_same(self):
         plain = json.loads(self.run_detector())
