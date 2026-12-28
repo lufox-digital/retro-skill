@@ -1454,7 +1454,11 @@ def _curl_option_values(words: list[str]) -> Iterator[tuple[str, str]]:
         if not word.startswith("-"):
             yield "", word
         elif word.startswith("--"):
-            yield word, next(rest, "") if word in CURL_VALUE_OPTIONS else ""
+            name, attached, value = word.partition("=")
+            if name in CURL_VALUE_OPTIONS:
+                yield name, value if attached else next(rest, "")
+            else:
+                yield word, ""
         else:
             yield from _short_curl_options(word, rest)
 

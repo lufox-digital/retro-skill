@@ -2622,6 +2622,10 @@ class HttpWriteUnresolvedTest(unittest.TestCase):
             "curl -fsSLo o.txt -d a=1 https://t.example.org/x": (
                 "POST https://t.example.org/x"
             ),
+            "curl --request=POST https://t.example.org/x": "POST https://t.example.org/x",
+            "curl -sG --request=PUT --data-urlencode q=1 https://t.example.org/x": (
+                "PUT https://t.example.org/x"
+            ),
             # a value that looks like options is a value
             "curl -H -sG -d a=1 https://t.example.org/x": "POST https://t.example.org/x",
             "curl -sH -G -d a=1 https://t.example.org/x": "POST https://t.example.org/x",
@@ -2636,6 +2640,7 @@ class HttpWriteUnresolvedTest(unittest.TestCase):
             "curl -G -d q=1 https://t.example.org/search",
             "curl -sG -m 60 https://p.example.org/q --data-urlencode 'query=up'",
             "curl -sSGd q=1 https://t.example.org/search",
+            "curl -sG --data-urlencode=q=1 https://t.example.org/search",
             "curl -sI https://t.example.org/x",
             "curl -so /dev/null https://t.example.org/x",
             # the letters of an attached value are no options
