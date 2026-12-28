@@ -50,6 +50,11 @@ dependencies. When standard error is merged into the pipe that feeds a parser
 (`2>&1`), use `2>/dev/null` instead, so that the notice stays out of the
 parser's input.
 
+Before you save this output to a file or pass it on, add
+`--mask-mail-addresses` to the call: findings quote commit lines and command
+output, and the option prints `[MAIL]` in place of each mail address. The
+findings and their counts stay the same.
+
 `<session-id>.jsonl` is usually the right file but not always, and the newest
 JSONL under a slug is frequently another session's. Confirm the file contains a
 verbatim phrase from **this** conversation before analysing it — the selection

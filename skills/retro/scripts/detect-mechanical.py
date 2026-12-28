@@ -3622,6 +3622,13 @@ def main() -> int:
         "issued before it is not analysed, even when its result came after. "
         "Exits 2 when no event is that late.",
     )
+    parser.add_argument(
+        "--mask-mail-addresses",
+        action="store_true",
+        help="Print [MAIL] in place of each mail address, for output that is "
+        "stored or passed on: findings quote commit lines and command output. "
+        "The findings and their counts stay the same.",
+    )
     args = parser.parse_args()
 
     if not args.transcript_file.exists():
@@ -3777,6 +3784,12 @@ def main() -> int:
     if events_before is not None:
         summary["scan_since"] = cutoff.isoformat()
         summary["events_before_scan_since"] = events_before
+    if args.mask_mail_addresses:
+        # Last, on the finished report: masking earlier would make two prompts
+        # or errors equal that differ only in the address.
+        findings = _masking.mask_mail(findings)
+        summary["findings"] = findings
+        summary["transcript"] = _masking.mask_mail(str(args.transcript_file))
     if args.output_format == "json":
         print(_report_json(summary))
     else:
