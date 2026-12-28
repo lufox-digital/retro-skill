@@ -2614,6 +2614,21 @@ class HttpWriteUnresolvedTest(unittest.TestCase):
             "curl -X POST \\\n  -d a=1 \\\n  https://t.example.org/x": (
                 "POST https://t.example.org/x"
             ),
+            # short options in one word: the last one can take the rest or
+            # the next word as its value
+            "curl -sX POST https://t.example.org/x": "POST https://t.example.org/x",
+            "curl -sSXDELETE https://t.example.org/x": "DELETE https://t.example.org/x",
+            "curl -sSd a=1 https://t.example.org/x": "POST https://t.example.org/x",
+            "curl -fsSLo o.txt -d a=1 https://t.example.org/x": (
+                "POST https://t.example.org/x"
+            ),
+            "curl --request=POST https://t.example.org/x": "POST https://t.example.org/x",
+            "curl -sG --request=PUT --data-urlencode q=1 https://t.example.org/x": (
+                "PUT https://t.example.org/x"
+            ),
+            # a value that looks like options is a value
+            "curl -H -sG -d a=1 https://t.example.org/x": "POST https://t.example.org/x",
+            "curl -sH -G -d a=1 https://t.example.org/x": "POST https://t.example.org/x",
         }
         for cmd, want in cases.items():
             with self.subTest(cmd=cmd):
@@ -2623,6 +2638,14 @@ class HttpWriteUnresolvedTest(unittest.TestCase):
         for cmd in (
             "curl -s https://t.example.org/issues.json",
             "curl -G -d q=1 https://t.example.org/search",
+            "curl -sG -m 60 https://p.example.org/q --data-urlencode 'query=up'",
+            "curl -sSGd q=1 https://t.example.org/search",
+            "curl -sG --data-urlencode=q=1 https://t.example.org/search",
+            "curl -sI https://t.example.org/x",
+            "curl -so /dev/null https://t.example.org/x",
+            # the letters of an attached value are no options
+            "curl -Ddump.txt https://t.example.org/x",
+            "curl -sodata.json https://t.example.org/x",
             "curl -X GET -d q=1 https://t.example.org/search",
             "curl -I https://t.example.org/x",
             "curl -X POST http://localhost:8080/hook",
