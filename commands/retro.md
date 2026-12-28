@@ -285,6 +285,22 @@ bash ${CLAUDE_PLUGIN_ROOT}/skills/retro/scripts/find-installed-skills.sh --proje
 Keep the `find-org-skills.py` output: Phase 4 reads the same catalogue and
 does not need a second call in this run.
 
+The list can hold several hundred entries. Reading every description is
+allowed and not required. Without it, read these two groups:
+
+- **Every installed skill you can patch, or whose owner is unknown:** the
+  entries with `installed: true` whose `owned` is not `false`, and the installed
+  skills outside any marketplace. `owned` is `null` for every entry after
+  `--offline` and without `gh` or `glab`. A
+  description that lacks the trigger words is the miss this phase looks for,
+  and a search for those words cannot find it.
+- **Every hit of a topic search over all other entries.** List the topics of
+  the session first: the tools, platforms, products, file types and kinds of
+  work in its user turns and tool calls. Search each topic, with one or two
+  other words for it, in `name`, `skill`, `description`,
+  `catalogue_description` and `category`. In Audit, take the topics of every
+  audited session. A topic without a hit is reported, not dropped.
+
 Given what this session did, name the skills that should have triggered and
 were never invoked. The entry's `installed` field and the session's skill
 listing decide the outcome:
@@ -318,9 +334,13 @@ listing summary that can under-describe what the skill routes; read the skill
 at `repo_url` before calling a no-match conclusive.
 
 Without a miss, the report carries
-`Phase 2b (trigger coverage): nothing — <n> descriptions read (<i> installed, <c> catalogue-only)`.
+`Phase 2b (trigger coverage): nothing — <r> of <n> descriptions read (<i> installed, <c> catalogue-only); topics searched: <topics>`.
 `<i>` counts each installed skill once, whichever list or cached copy names it;
-`<c>` counts the entries with `installed: false`; `<n>` is their sum.
+`<c>` counts the entries with `installed: false`; `<n>` is their sum. `<r>`
+counts the descriptions you read. `<topics>` lists every topic searched, each
+one without a hit marked `(no hit)`; when you read every description, it says
+`none, all read`. With a miss, the report states the same counts and topics
+after the findings, because a reader has to see what was not read.
 
 ## Phase 3: Cross-Session
 
@@ -806,7 +826,7 @@ Requires latency. Don't run within 24h of the session — most D signals (includ
 /retro audit --scope skill           # Skill drift only
 ```
 
-- Skip Phases 1 and 1b; Phase 2 runs over cross-session prose, and Phase 2b (trigger coverage) is exhaustive
+- Skip Phases 1 and 1b; Phase 2 runs over cross-session prose, and Phase 2b (trigger coverage) takes its topics from every audited session
 - **Phase 3c is the primary detection step:** ADR adherence, AGENTS.md rule compliance trends, coverage trends, skill-inventory drift
 - For an always-loaded instruction file, or a skill's `SKILL.md` or one reference file, `scan-cross-session.py --rule-tally <file>` (C7) counts per rule the sessions its keywords appear in; add `--project=<slug>` for a repository's `AGENTS.md`. Prose outside list items is not tallied. Read the keywords of a `never_applicable` rule before you report it: one that is example output, a notation or holds letter placeholders (`wXhY`, `vX.Y.Z`, `timeout N`) cannot occur literally, so ignore it. Report a rule as not measurable when no keyword is left. Each other `never_applicable` rule is a removal candidate for "Instruction pruning", not a removal; write the output to a temporary file, query it in the same session and delete it afterwards, since it lists every rule. Report applicable, followed and violated for each rule you judged, name the sessions you read, and leave the other rules unjudged
 - Output class is "architectural finding", not friction

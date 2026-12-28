@@ -22,7 +22,7 @@ fields below, then the sections:
 ```markdown
 # ADR-NNN: <Title>
 
-**Status:** Proposed | Accepted | Superseded by ADR-NNN
+**Status:** Proposed | Accepted | Accepted, item N replaced by ADR-NNN | Superseded by ADR-NNN
 **Date:** YYYY-MM-DD
 **Touches:** `skills/retro/scripts/check-decision-records.py`, `tests/test_verify_anchors.py`
 
@@ -49,7 +49,8 @@ to keep existing behaviour. Acceptance takes effect on merge.
 
 To replace an accepted decision, write a new record that names the old one
 and explains why the decision changed. In the PR adopting the replacement,
-set the old status to `Superseded by ADR-NNN`. Preserve the original
+set the old status to `Superseded by ADR-NNN`, or to `Accepted, item N
+replaced by ADR-NNN` when only one item changes. Preserve the original
 decision and rationale. A typo, a broken link or a `**Touches:**` path
 that moved with its code may be fixed in place.
 
