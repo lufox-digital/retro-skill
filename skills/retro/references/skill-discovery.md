@@ -200,8 +200,10 @@ Target: git.netresearch.de/x/y (private host)
 This will create a PR on a private host. Proceed? [y/N]
 ```
 
-Remember the authorized action, audience and repository for the session; a
-different target or wider disclosure is a new scope decision.
+Remember the authorized action and audience for the task. The permission also
+covers another repository of the user's own organisations that the same defect
+leads to. A repository of somebody else, or a step from private to public, is a
+new decision.
 
 If discovery fails (no manifest, no git remote, no user input):
 - For `skill-update`: degrade gracefully — propose local-only edit with warning

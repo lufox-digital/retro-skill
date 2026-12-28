@@ -19,11 +19,14 @@ Cache (`~/.claude/plugins/cache/`) is overwritten on plugin update. Edits there 
 
 Before writing, identify the existing authorization for the target, action and
 audience. Carry out covered changes and report them; do not ask again merely
-because the pipeline reaches materialization. Ask only for an uncovered
-decision, such as a new policy, a different private repository or disclosure
-to a wider audience. Preparation and read-only checks may continue while that
-decision is open. Process criticism creates no new authority. Preserve the
-user's limits on publication, shared resources, access and costs.
+because the pipeline reaches materialization. A permission given for a task
+holds until the task ends, also in the next repository of the user's own
+organisations that the same defect leads to. Ask only for an uncovered
+decision, such as a new policy, a repository of somebody else, or disclosure
+to a wider audience: a step from private to public is always a new decision.
+Preparation and read-only checks may continue while that decision is open.
+Process criticism creates no new authority. Preserve the user's limits on
+publication, shared resources, access and costs.
 
 For team-visible promotion, name what will become visible and to whom. Use
 existing explicit permission when it covers that content and audience;
@@ -425,8 +428,8 @@ Target: git.netresearch.de/x/y (private)
 This will push to a private host. Proceed? [y/N]
 ```
 
-Remember the covered scope for the session; do not repeat the question for the
-same repository and action.
+Remember the covered scope until the task ends; do not repeat the question for the
+same repository and action within that task.
 
 ## Harness artefacts — target repo or the owning skill's plugin
 
@@ -457,8 +460,10 @@ git -C <repo>/.bare worktree add ../feat-retro-<slug> -b feat/retro-<slug> origi
 ```
 
 Fall back to the /tmp clone rule above if the repo is not worktree-shaped.
-Patching another repository requires authorization covering that target; use
-permission already given or ask only if it is outside the mandate.
+A permission given for the task covers another repository of the user's own
+organisations when the same defect leads there. Ask for a separate finding in
+another repository, for a repository of somebody else, and for a step from private
+to public.
 
 ### 2. Verify before bootstrapping
 
