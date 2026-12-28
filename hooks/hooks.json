@@ -1,0 +1,18 @@
+{
+  "description": "Advice at the first write into a file that loads for this user only: which skill or which AGENTS.md owns the text? It never refuses a call (ADR-024).",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --offline --python \">=3.11\" --directory \"${CLAUDE_PLUGIN_ROOT}\" \"${CLAUDE_PLUGIN_ROOT}/hooks/personal-store-advice.py\" || true",
+            "timeout": 10,
+            "onFailure": "continue"
+          }
+        ]
+      }
+    ]
+  }
+}

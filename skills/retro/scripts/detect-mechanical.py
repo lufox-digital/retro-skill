@@ -94,7 +94,8 @@ def _load_sibling(filename: str):
 _masking = _load_sibling("mask-secrets.py")
 mask, squeeze = _masking.mask, _masking.squeeze
 conversation_event = _load_sibling("transcript-results.py").conversation_event
-_projects_root = _load_sibling("projects-root.py")
+_personal_stores = _load_sibling("personal-stores.py")
+_personal_store = _personal_stores.personal_store
 
 # Line-start correction openers (EN + DE). Anchored so a mid-sentence "no" /
 # "nicht" inside ordinary prose does not trip the signal.
@@ -2801,27 +2802,6 @@ def signal_wait_loop_inefficiency(tool_uses) -> list[dict]:
 # names it in write("<path>", …) or edit("<path>", …). Only a literal path
 # counts: ~, $HOME and ${HOME} stand for the home directory, anything else
 # computed at run time is not read.
-# Either separator: native Windows Claude Code writes `C:\Users\…\.claude\…`.
-# Anchored to a home directory (/home/<u>, /Users/<u>, /root, a Windows or
-# WSL-mounted C:\Users\<u>): a fixture tree such as
-# /tmp/x/.claude/projects/-p/memory/ in retro's own tests is not a store.
-HOME_ANCHOR = (
-    r"(?:~|\$HOME|\$\{HOME\}|(?:[A-Za-z]:|/mnt/[A-Za-z])?[/\\]"
-    r"(?:(?:home|Users)[/\\][^/\\]+|root))"
-)
-MEMORY_STORE_PATH = re.compile(
-    r"^" + HOME_ANCHOR + r"[/\\]\.claude[/\\]projects[/\\](?P<slug>[^/\\]+)"
-    r"[/\\]memory[/\\](?P<rel>.+)$"
-)
-GLOBAL_RULES_PATH = re.compile(
-    r"^" + HOME_ANCHOR + r"[/\\]\.claude[/\\]"
-    r"(?P<rel>CLAUDE\.md|rules[/\\](?:[^/\\]+[/\\])*[^/\\]+\.md|docs[/\\][^/\\]+\.md)$"
-)
-CODEX_RULES_PATH = re.compile(
-    r"^" + HOME_ANCHOR + r"[/\\]\.codex[/\\](?P<rel>AGENTS\.md)$"
-)
-ROOT_RULES_FILE = re.compile(r"^/(?:[^/]+/)*(?:AGENTS|CLAUDE)\.md$")
-HOME_PREFIX = re.compile(r"^(?:~|\$HOME|\$\{HOME\})(?=/)")
 MEMORY_WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 # write("<path>", …) or edit("<path>", …) of a Code Mode script, never a method
 # such as fs.write(…); a template literal is literal only without ${…}.
@@ -2862,45 +2842,6 @@ PERSONAL_STORE_HINTS = {
         "meant for every session to ~/.claude/CLAUDE.md."
     ),
 }
-
-
-@functools.cache
-def _is_projects_root(directory: str) -> bool:
-    """A directory outside any git repository that holds two or more of them.
-
-    Read from the file system of the machine the detector runs on: where the
-    directory does not exist (another machine, a fixture path), it is not one.
-    """
-    return _projects_root.is_projects_root(Path(directory))
-
-
-def _personal_store(path: str) -> tuple[str, str, re.Match | None] | None:
-    """(store kind, key, match) of a path in a personal store, else None.
-
-    The key ignores how the home directory was spelled, so ~/.claude/CLAUDE.md
-    in a Bash call and /home/<u>/.claude/CLAUDE.md in an Edit are one file.
-    """
-    m = MEMORY_STORE_PATH.search(path)
-    if m:
-        rel = m.group("rel").replace("\\", "/")
-        # A tombstone is what /retro promote leaves behind after draining.
-        if rel.startswith(".promoted/"):
-            return None
-        return "memory", f"memory:{m.group('slug')}/{rel}", m
-    for kind, pattern in (
-        ("global-rules", GLOBAL_RULES_PATH),
-        ("codex-rules", CODEX_RULES_PATH),
-    ):
-        m = pattern.search(path)
-        if m:
-            rel = m.group("rel").replace("\\", "/")
-            return kind, f"{kind}:{rel}", m
-    # A Bash call names the projects root as ~/… or $HOME/… as often as an
-    # Edit names it absolutely; both are the same file.
-    path = HOME_PREFIX.sub(lambda _: str(Path.home()), path)
-    if ROOT_RULES_FILE.match(path) and _is_projects_root(str(Path(path).parent)):
-        return "projects-root", f"projects-root:{path}", None
-    return None
 
 
 def _shell_word(node, data: bytes) -> str | None:

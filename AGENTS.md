@@ -10,12 +10,14 @@ LLM-driven session retrospection skill. Detects friction in agent sessions and m
 - `skills/retro/SKILL.md` — Main skill definition (sweep, spotlight, outcome, audit, promote, done, auto modes)
 - `skills/retro/checkpoints.yaml` — Skill quality gates
 - `commands/retro.md` — `/retro` slash command definition
+- `hooks/hooks.json`, `hooks/personal-store-advice.py` — PreToolUse hook of the plugin: at the first write into a file that loads for this user only, it asks which skill or `AGENTS.md` owns the text; an advice, never a refusal
 - `hooks/session-end.json` — Optional SessionEnd hook: prints a reminder to run `/retro`, does not invoke it (off by default)
 - `skills/retro/references/` — Friction catalog, destination taxonomy, classification heuristic, skill discovery, documentation lookup, patch workflow, eval integration, workflow modes
 - `skills/retro/scripts/detect-mechanical.py` — Schicht-A pre-pass (mechanical friction detection)
 - `skills/retro/scripts/mask-secrets.py` — Credential masking that `detect-mechanical.py`, `scan-cross-session.py`, `derive-session-scope.py`, `collect-review-findings.py` and `scan-memory-inventory.py` apply to the text they quote (not a command)
 - `skills/retro/scripts/transcript-results.py` — Gives the transcript readers what Claude Code stores elsewhere: the output of a Code Mode call (`toolUseResult`) as its result block, and a message typed while the assistant works (`queued_command`) as a user turn (not a command)
-- `skills/retro/scripts/projects-root.py` — Whether a directory is a projects root, for A21 in `detect-mechanical.py` and for Promote in `scan-memory-inventory.py` (not a command)
+- `skills/retro/scripts/projects-root.py` — Whether a directory is a projects root, for `personal-stores.py` and for Promote in `scan-memory-inventory.py` (not a command)
+- `skills/retro/scripts/personal-stores.py` — Whether a path is a file that loads for this user only, for A21 in `detect-mechanical.py` and for the PreToolUse hook (not a command)
 - `skills/retro/scripts/opencode-transcript.py` — Renders an opencode session (SQLite) as the JSONL Schicht A reads
 - `skills/retro/scripts/codex-transcript.py` — Renders a Codex CLI rollout as the JSONL Schicht A reads; real excerpts in `tests/fixtures/codex/`
 - `skills/retro/scripts/collect-session-metrics.py` — Normalizes recorded usage, observed time and provenance; unknown costs and parent/child counter overlap remain explicit
@@ -57,7 +59,7 @@ LLM-driven session retrospection skill. Detects friction in agent sessions and m
 - Execute already authorized materializations and report them; ask only for uncovered decisions, without repeating approval requests
 - Rule purpose precedes enforcement: consider removal, simplification and tool/environment changes before adding a gate
 - Original task completion and later benefit are separate; a justified no-op and an untested future effect are valid outcomes
-- No auto-merge; no continuous background hooks (except optional SessionEnd)
+- No auto-merge; no hook that detects friction or records the session in the background. The plugin has one advice at a write into a personal store (ADR-024) and one optional SessionEnd reminder
 - Tracker-neutral core: no implicit tracker, external CLI discovery or organization billing policy; see `skills/retro/references/feedback-contract.md`
 - A Python call of git, or of a shell script, passes `env=` without `GIT_DIR` and its siblings (tests: `git_env.clean_git_env()`): a git hook exports them, and they outrank `-C` and `cwd`. `tests/test_git_subprocess_env.py` checks the calls it can see; reviews found this in #148, #279 and #280
 - A transcript adapter (`*-transcript.py`) is checked against sessions a real CLI wrote, not only hand-built rows: its docstring names the CLI versions measured, and either its tests carry a redacted excerpt of a real session or a `docs/` page records the live check, as [opencode live test](docs/opencode-live-test.md) does. Hand-built rows for one shape left every tool call of the other shapes unconverted in #168
