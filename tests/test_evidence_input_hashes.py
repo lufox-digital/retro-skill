@@ -16,7 +16,7 @@ Other ``*sha256`` keys are out of scope: ``sources``, ``contexts``,
 the like hash skill files or executor packets at the commit a record names,
 so they stop matching the tree whenever those files change. Cases'
 ``inputs[].sha256`` name executor inputs, not grader inputs. See
-https://github.com/netresearch/retro-skill/issues/277.
+https://github.com/lufox-digital/retro-skill/issues/277.
 """
 
 from __future__ import annotations
