@@ -1434,11 +1434,21 @@ HTTP_WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "[::1]", "0.0.0.0"})
 
 
+def _short_curl_options(word: str, rest: Iterator[str]) -> Iterator[tuple[str, str]]:
+    """The short options that share one word (`-sG`), each with its value. The
+    first one that takes a value takes the rest of the word (`-sXPOST`) or,
+    when nothing is left, the next word."""
+    for after, letter in enumerate(word[1:], start=2):
+        option = f"-{letter}"
+        if option in CURL_VALUE_OPTIONS:
+            yield option, word[after:] or next(rest, "")
+            return
+        yield option, ""
+
+
 def _curl_option_values(words: list[str]) -> Iterator[tuple[str, str]]:
     """Each option of one curl command with its value, and ("", word) for a
-    word that is no option. Short options can share one word (`-sG`); the
-    first of them that takes a value takes the rest of the word (`-sXPOST`)
-    or, when nothing is left, the next word."""
+    word that is no option."""
     rest = iter(words)
     for word in rest:
         if not word.startswith("-"):
@@ -1446,12 +1456,7 @@ def _curl_option_values(words: list[str]) -> Iterator[tuple[str, str]]:
         elif word.startswith("--"):
             yield word, next(rest, "") if word in CURL_VALUE_OPTIONS else ""
         else:
-            for after, letter in enumerate(word[1:], start=2):
-                option = f"-{letter}"
-                if option in CURL_VALUE_OPTIONS:
-                    yield option, word[after:] or next(rest, "")
-                    break
-                yield option, ""
+            yield from _short_curl_options(word, rest)
 
 
 def _curl_options(words: list[str]) -> dict[str, Any]:
