@@ -4,8 +4,8 @@
 """
 projects-root.py — whether a directory is a projects root.
 
-Not a command. detect-mechanical.py (signal A21) and scan-memory-inventory.py
-(Promote mode) load it by path, so both take the same directories as projects
+Not a command. personal-stores.py (signal A21 and the plugin's hook) and
+scan-memory-inventory.py (Promote mode) load it by path, so both take the same directories as projects
 roots. A projects root is a directory outside any git repository that holds
 two or more of them; a bare-layout project (`.bare` beside its worktrees)
 counts as a repository.

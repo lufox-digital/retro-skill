@@ -1392,7 +1392,8 @@ class PersonalStoresTest(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 self.assertEqual(
-                    smi._is_projects_root(path), dm._is_projects_root(str(path))
+                    smi._is_projects_root(path),
+                    dm._personal_stores.is_projects_root(str(path)),
                 )
 
 
