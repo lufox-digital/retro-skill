@@ -8,7 +8,8 @@ skill that should have triggered but was not installed was invisible to it:
 in one catalogue 356 of 520 skills across 9 marketplaces were not installed.
 The phase now also reads find-org-skills.py and names such a skill as its own
 outcome, an install recommendation, beside the description miss of an
-installed skill (ADR-018).
+installed skill (ADR-018). It may search the catalogue by the session's topics
+instead of reading every description, and says so in the report (ADR-023).
 """
 
 from __future__ import annotations
@@ -28,10 +29,19 @@ CATALOG = SKILL / "references" / "friction-catalog.md"
 ROUTING = SKILL / "references" / "classification-heuristic.md"
 
 # The fields of a find-org-skills.py entry that the Phase 2b section reads.
-FIELDS = ("installed", "plugin", "marketplace", "description_source", "repo_url")
+FIELDS = (
+    "installed",
+    "owned",
+    "plugin",
+    "marketplace",
+    "description_source",
+    "repo_url",
+)
+# The fields the topic search reads; the section names them in one list.
+SEARCHED = ("name", "skill", "description", "catalogue_description", "category")
 REPORT_LINE = (
-    "Phase 2b (trigger coverage): nothing — <n> descriptions read "
-    "(<i> installed, <c> catalogue-only)"
+    "Phase 2b (trigger coverage): nothing — <r> of <n> descriptions read "
+    "(<i> installed, <c> catalogue-only); topics searched: <topics>"
 )
 
 
@@ -137,8 +147,25 @@ class TriggerCoverageReadsTheCatalogue(unittest.TestCase):
         self.assertFalse(entry["installed"])
         self.assertEqual(entry["description_source"], "catalogue")
         self.assertEqual((entry["plugin"], entry["marketplace"]), ("absent", "mp"))
-        for field in FIELDS:
+        for field in (*FIELDS, *SEARCHED):
             self.assertIn(field, entry)
+
+    def test_a_topic_search_may_replace_reading_every_description(self):
+        flat = " ".join(self.section.split())
+        self.assertIn("allowed and not required", flat)
+        # A search cannot find a description that lacks the words, so the
+        # skills the runner can patch are read in full. An unknown owner
+        # (`null`, without gh or glab) counts as one the runner may be.
+        self.assertIn("`installed: true` whose `owned` is not `false`", flat)
+        self.assertIn("a search for those words cannot find it", flat)
+        for field in SEARCHED:
+            self.assertIn(f"`{field}`", self.section)
+
+    def test_the_report_says_what_was_not_read(self):
+        flat = " ".join(self.section.split())
+        self.assertIn("`<r>` counts the descriptions you read", flat)
+        self.assertIn("marked `(no hit)`", flat)
+        self.assertIn("With a miss, the report states the same counts", flat)
 
     def test_the_catalog_and_routing_rows_agree(self):
         catalog = b15_row(CATALOG)

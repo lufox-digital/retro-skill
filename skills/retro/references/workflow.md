@@ -508,7 +508,7 @@ Differences between modes:
 | 1 (mechanical A) | Full transcript | Argument-filtered turns | Skipped (past session) | Skipped | Full transcript |
 | 1b (review/ticket feedback) | Session's PRs/MRs/issues/tickets | Only if the argument is about a review | **Primary** with Phase 3b, `--since` the session end | Skipped | Same as Sweep |
 | 2 (LLM enrich B) | Full transcript | Argument-focused | Past session highlights | Cross-session prose | Full transcript |
-| 2b (trigger-coverage B15) | Yes | Only the argument's skill area | Skipped | **Exhaustive** (whole inventory) | Yes |
+| 2b (trigger-coverage B15) | Yes | Only the argument's skill area | Skipped | **Whole inventory**, by the topics of every audited session | Yes |
 | 3 (cross-session C) | Yes | Yes (filtered) | Yes | Yes (wider window) | Yes |
 | 3b (outcome D) | No | No | **Primary** | Some | No |
 | 3c (constitutional E) | No | No | No | **Primary** | No |
