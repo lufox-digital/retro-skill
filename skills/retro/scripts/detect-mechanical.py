@@ -1089,6 +1089,12 @@ def split_segments(cmd: str) -> list[str]:
             i += 1
             continue
 
+        # An escaped character is text: the \' between two single-quoted parts is
+        # one quote of the argument, and an escaped newline continues the line.
+        if ch == "\\" and i + 1 < len(cmd):
+            buf.append(" " if cmd[i + 1] == "\n" else cmd[i : i + 2])
+            i += 2
+            continue
         if ch in "'\"":
             quote = ch
             buf.append(ch)
@@ -1190,6 +1196,49 @@ def peel_to_program(toks: list[str]) -> list[str]:
     return toks
 
 
+SHELL_C_FLAG = re.compile(r"^-[a-z]*c$")
+# `-o pipefail` and `-euo pipefail`: the option name is a word of its own.
+SHELL_O_FLAG = re.compile(r"^[-+][a-z]*o$")
+VARIABLE_ONLY = re.compile(r"^\s*\$\{?\w+\}?\s*$")
+
+
+def inline_script(seg: str) -> str | None:
+    """The script text of a `bash -c '...'` statement, else None.
+
+    None also for a call whose quotes do not close, one that runs a script file,
+    and one whose text is only a variable: the program that ran is not visible.
+    """
+    toks = peel_to_program(seg.strip().split())
+    if not toks or toks[0].split("/")[-1] not in {"bash", "sh", "zsh"}:
+        return None
+    try:
+        words = peel_to_program(shlex.split(seg))
+    except ValueError:
+        return None
+    k = 1
+    while k < len(words) and words[k][:1] in ("-", "+"):
+        if SHELL_C_FLAG.match(words[k]):
+            script = " ".join(words[k + 1 : k + 2])
+            return None if not script or VARIABLE_ONLY.match(script) else script
+        k += 2 if SHELL_O_FLAG.match(words[k]) else 1
+    return None
+
+
+def statements(cmd: str) -> list[str]:
+    """The statements of a shell string, those inside `bash -c '...'` included.
+
+    `bash -c` is a wrapper whose command is one quoted argument. Claude Code's
+    Code Mode, and scripts that build a command as text, run nearly everything
+    that way, so without this step each such call counts as `bash` and the
+    program that ran stays hidden.
+    """
+    out: list[str] = []
+    for seg in split_segments(HEREDOC.sub(" ", cmd or "")):
+        script = inline_script(seg)
+        out.extend([seg] if script is None else statements(script))
+    return out
+
+
 def git_segments(cmd: str) -> list[str]:
     """The statements in `cmd` that actually invoke git.
 
@@ -1202,7 +1251,7 @@ def git_segments(cmd: str) -> list[str]:
     misread.
     """
     segments = []
-    for seg in split_segments(HEREDOC.sub(" ", cmd or "")):
+    for seg in statements(cmd):
         toks = peel_to_program(seg.strip().split())
         if toks and toks[0].split("/")[-1] == "git":
             segments.append(" ".join(toks))
@@ -1258,9 +1307,8 @@ _REMOTE_PREFIX = (
 
 def command_shapes(cmd: str) -> list[str]:
     """Every distinct program+subcommand shape invoked in one shell string."""
-    cmd = HEREDOC.sub(" ", cmd or "")
     shapes: list[str] = []
-    for seg in split_segments(cmd):
+    for seg in statements(cmd):
         toks = peel_to_program(seg.strip().split())
         if not toks:
             continue

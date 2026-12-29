@@ -1906,6 +1906,43 @@ class TestMechanizableWaste(unittest.TestCase):
         )
         self.assertEqual(detect.command_shapes('X="`git describe`"'), ["git describe"])
 
+    def test_the_command_inside_bash_c_is_the_probe(self):
+        """Code Mode runs a shell pipeline as one `bash -c '...'` argument."""
+        for cmd, want in (
+            ("bash -c 'gh pr view 1 | head -3'", ["gh pr view", "head"]),
+            ("bash -lc 'git fetch && git push origin main'", ["git fetch", "git push"]),
+            ('sh -c "git status; git push"', ["git status", "git push"]),
+            ("timeout 60 bash -c 'gh api repos/x'", ["gh api"]),
+            ("bash -e -c 'docker ps'", ["docker ps"]),
+            ("bash -euo pipefail -c 'gh pr list | wc -l'", ["gh pr list", "wc"]),
+            ("bash +o history -c 'git status'", ["git status"]),
+            ("bash -c 'bash -c \"gh run list\"'", ["gh run list"]),
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertEqual(detect.command_shapes(cmd), want)
+
+    def test_a_shell_that_runs_a_script_file_stays_a_shell(self):
+        self.assertEqual(detect.command_shapes("bash /x/run.sh -c 1"), ["bash"])
+        self.assertEqual(detect.command_shapes("bash -c 'unclosed"), ["bash"])
+        self.assertEqual(detect.command_shapes("bash -c"), ["bash"])
+        self.assertEqual(detect.command_shapes('bash -c "$cmd"'), ["bash"])
+        self.assertEqual(detect.command_shapes('bash -c "${cmd}" x'), ["bash"])
+
+    def test_an_escaped_quote_does_not_open_a_string(self):
+        """The words of a grep pattern in a quoted script are no commands."""
+        cmd = r"""bash -c 'pr-status.sh 1 | grep -E '\''head|checks|OK'\'''"""
+        self.assertEqual(detect.command_shapes(cmd), ["pr-status.sh", "grep"])
+        self.assertEqual(detect.command_shapes(r"echo it\'s; git push"), ["git push"])
+
+    def test_an_escaped_newline_continues_the_statement(self):
+        self.assertEqual(detect.command_shapes("gh \\\n  pr view 1"), ["gh pr view"])
+
+    def test_git_inside_bash_c_is_a_git_statement(self):
+        self.assertEqual(
+            detect.git_segments("bash -c 'cd /x; git push origin main'"),
+            ["git push origin main"],
+        )
+
     def test_command_after_a_substitution_is_not_lost(self):
         """Closing `$( )` must return to the command that wrapped it."""
         self.assertEqual(
