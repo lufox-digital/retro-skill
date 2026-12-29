@@ -188,6 +188,20 @@ class FeedbackContractTest(unittest.TestCase):
         self.assertTrue(result["complete"])
         self.assertEqual(result["findings"][0]["artefact"], URL)
 
+    def test_a_passed_review_is_listed_with_its_whole_text(self):
+        # The ticket is Done, and the repairs of the reviewer stand only here.
+        raw = json.loads(
+            (
+                ROOT / "tests/fixtures/review-findings/passed-ticket-review.json"
+            ).read_text(encoding="utf-8")
+        )
+        result = crf.collect([], None, external=crf.contract.parse_document(raw))
+        self.assertEqual(result["artefacts"][0]["state"], "Done")
+        review = result["findings"][0]
+        self.assertEqual(review["source"], "ticket-comment")
+        self.assertFalse(review.get("report"))
+        self.assertEqual(review["body"], raw["artefacts"][0]["findings"][1]["body"])
+
     def test_native_urls_cannot_be_supplied(self):
         # A supplied record would replace the forge's own review threads.
         for url in (

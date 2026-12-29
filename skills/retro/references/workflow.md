@@ -58,8 +58,11 @@ hold, read from both scripts' `--output-format json`:
 - `detect-mechanical.py` exited 0 with `coverage.status` `supported` and
   `findings_total` 0;
 - `collect-review-findings.py`, run without `--scan-since`, exited 0 with
-  `complete: true`, empty `findings`, empty `unresolved_forge_commands` and
-  exactly one entry in `transcripts` (no subagent transcript);
+  `complete: true`, empty `findings`, empty `unresolved_forge_commands`,
+  `self_comments` 0 in every entry of `artefacts` (a review by another session
+  under this account is only counted there) and exactly one entry in
+  `transcripts` (no subagent transcript); and `artefacts` holds every ticket and
+  issue that this session worked on or whose work it ordered;
 - `user_messages` is at most 3 and `tool_uses` at most 10;
 - the transcript is a Claude Code transcript, located and confirmed by its
   token; never a Codex or opencode rollout, whose adapters hide subagent work
@@ -480,6 +483,8 @@ PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${C
 1. Mechanical pre-pass (Schicht A)
 1b. Native reviews plus supplied tracker feedback (collect-review-findings.py);
     delegate contextual reference resolution per feedback-contract.md.
+    Read every review in the tickets that the session worked on or ordered, the
+    passed ones too; one line names the tickets that were not read.
     Subagent transcripts (<session id>/subagents/agent-*.jsonl) are read
     with the main one.
     PRs/MRs a script opened (a fleet driver's opened.jsonl) are not in the
