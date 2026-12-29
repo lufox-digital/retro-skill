@@ -1915,7 +1915,12 @@ class TestMechanizableWaste(unittest.TestCase):
             ("timeout 60 bash -c 'gh api repos/x'", ["gh api"]),
             ("bash -e -c 'docker ps'", ["docker ps"]),
             ("bash -euo pipefail -c 'gh pr list | wc -l'", ["gh pr list", "wc"]),
-            ("bash +o history -c 'git status'", ["git status"]),
+            ("bash -ce 'git status'", ["git status"]),
+            ("bash -co pipefail 'git status'", ["git status"]),
+            ("bash -c -e -- 'git status'", ["git status"]),
+            ("bash --norc -c 'git status'", ["git status"]),
+            ("\"bash\" -c 'git status'", ["git status"]),
+            ("env FOO='a b' bash -c 'git status'", ["git status"]),
             ("bash -c 'bash -c \"gh run list\"'", ["gh run list"]),
         ):
             with self.subTest(cmd=cmd):
@@ -1924,7 +1929,17 @@ class TestMechanizableWaste(unittest.TestCase):
     def test_a_shell_that_runs_a_script_file_stays_a_shell(self):
         self.assertEqual(detect.command_shapes("bash /x/run.sh -c 1"), ["bash"])
         self.assertEqual(detect.command_shapes("bash -c 'unclosed"), ["bash"])
-        self.assertEqual(detect.command_shapes("bash -c"), ["bash"])
+        for cmd in (
+            "bash -c",
+            "bash -c ''",
+            "bash -- -c 'git push'",
+            "bash -nc 'git push'",
+            "bash -o noexec -c 'git push'",
+            "bash +o history -c 'git push'",
+            "bash --unknown -c 'git push'",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertEqual(detect.command_shapes(cmd), ["bash"])
         self.assertEqual(detect.command_shapes('bash -c "$cmd"'), ["bash"])
         self.assertEqual(detect.command_shapes('bash -c "${cmd}" x'), ["bash"])
 
@@ -1936,6 +1951,23 @@ class TestMechanizableWaste(unittest.TestCase):
 
     def test_an_escaped_newline_continues_the_statement(self):
         self.assertEqual(detect.command_shapes("gh \\\n  pr view 1"), ["gh pr view"])
+        self.assertEqual(
+            detect.command_shapes("git\\\npush origin"), ["gitpush origin"]
+        )
+
+    def test_a_comment_is_no_command(self):
+        for cmd in ("git status # then; git push", "# git push; x\ngit status"):
+            with self.subTest(cmd=cmd):
+                self.assertEqual(detect.command_shapes(cmd), ["git status"])
+        self.assertEqual(
+            detect.command_shapes("bash -c '# note; git push\ngit status'"),
+            ["git status"],
+        )
+        # Inside a word or a quoted text, "#" starts no comment.
+        self.assertEqual(
+            detect.command_shapes('gh pr view o/r#1; echo "# a"; git push'),
+            ["gh pr view", "git push"],
+        )
 
     def test_git_inside_bash_c_is_a_git_statement(self):
         self.assertEqual(
