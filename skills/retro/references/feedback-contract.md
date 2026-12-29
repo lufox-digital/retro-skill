@@ -31,7 +31,9 @@ authorization to use it for every key-shaped reference.
    tracker to discover what a reference meant.
 3. Use the responsible integration with its own authorization and instance
    selection. Retrieve comments, status changes and coverage information, not
-   just the current status. Convert the result into the contract below.
+   just the current status. Take the comments of every review round, also of
+   one that passed: the repairs of the reviewer stand only there. Convert the
+   result into the contract below.
 4. Pass that local file with `--feedback-file`. Repeat the option for several
    integrations. This supplies data; it does not register commands, discover
    credentials, grant host access or traverse further links.
@@ -103,6 +105,8 @@ Each finding requires `source`, `author`, `author_class` (`self`, `bot`, `human`
 `created_at` (ISO 8601 with a UTC offset), and string `body`. The integration
 classifies account identity; Retro does not guess provider-specific account
 formats. `self` entries are counted, not emitted as somebody else's feedback.
+A review that another session or person wrote under the same account is not
+`self`: classify it as `bot` or `human`, or its findings are lost.
 Optional fields are `url`, boolean `resolved` and `report`, `path` (string or
 null), positive integer `line`, `commit_after` and `last_self_reply` (string or
 null), and offset-bearing `last_activity`. Existing `--since` filtering also
