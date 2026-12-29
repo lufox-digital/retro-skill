@@ -337,6 +337,8 @@ diff and check:
   mechanism, the commands and the measured numbers stay; only the names go.
   Strip them before the first push, because amending later still leaves the
   pushed commit fetchable until the forge collects it.
+  The same holds for every other public repository, and also for a README and an
+  issue. A tool for a private host belongs into a repository on that host.
 
 Observed failures: a retro shipped a self-contradictory `--force-with-lease`
 recipe and a contradictory escaping example, both caught only by an external

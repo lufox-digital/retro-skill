@@ -54,6 +54,35 @@ structurally absent is N/A with its reason. `done` may be said when every row is
 | 7 | **Time** — applicable time-accounting obligations are met | List the required per-day entries and read-back evidence from the configured service. Apply the project/organization policy, not a default provider. N/A requires an explicit applicability reason; missing tickets alone are not enough. See *Booking* below. |
 | 8 | **Docs** — every B21 item from the Sweep and Spotlight reports is written to its owner, filed or rejected | One row per item from the Phase-10 table of every Sweep or Spotlight of this session (`documentation-lookup.md`; a repeat `/retro` reports only new items): written (URL of the record, read back, or of the PR for repository docs; a link or a correction counts) · filed (issue/ticket URL) · rejected (one-line reason the user has seen). An item that stays `not-searched` is closed only by a filed or rejected row, never by being absent from the table. A Sweep or Spotlight report that holds neither a B21 table nor `B21: none` → run Phase 2 for B21 over that report's scope, Phase 4c, then Phases 5 and 7 for what they find, so that Phase 8 has a proposal to approve. N/A only when all of those reports state `B21: none`; `B21: none (fast exit)` is N/A by design (ADR-004): that Sweep skipped the B21 scan on purpose and searched nothing. Gate 6 stays about ticket state: a ticket comment that records the knowledge closes its row here, not gate 6. |
 
+### What "delivered" covers (gate 1)
+
+When the task is to resolve a ticket, a merged change is an intermediate state. Report
+for each ticket how far it has come: merged, released, deployed where the reporter
+tests, a new test requested, the status moved. Do not merge, release or deploy from
+Done mode. List a missing step as open, with its owner and with what brings it back;
+a step that another session took over is such a step.
+
+The result also has a surface that users and maintainers see. Check it before you call
+the task done: the user documentation with its screenshots, every place in the
+interface where the feature has to appear (a new module also belongs into the overview
+and the menu), and the coverage of new files.
+
+Two states are easy to miss:
+
+- **Commits since the last tag.** Judge them by the files that they ship
+  (`git diff --name-only <tag> origin/main`), not by their titles.
+- **Files that a test replaced,** for example a patched copy in `vendor/`. Prove with a
+  checksum or a count that the original is back.
+
+### One ticket for each finding (gate 2)
+
+A comment lists findings, but nobody can discuss or close one of them there. So a
+finding that needs a decision gets a ticket of its own in your team's tracker, also
+when you will not fix it, for example a design decision or a defect of a third party.
+Ask once for the whole list before you file, unless the owner already asked for it. A
+finding that the user rejected needs no ticket. A finding in your own open pull request
+that needs nobody else's decision is fixed there.
+
 ## Cleanup sweep (gate 4)
 
 **Name the scope before running anything, and derive it — do not recall it.**

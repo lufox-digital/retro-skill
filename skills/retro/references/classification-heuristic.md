@@ -104,10 +104,17 @@ and most facts have a canonical owner *outside* the agent system:
 | Org-wide process or policy | Handbook / policy doc | escalation path, booking rules |
 | Fact about a host, service, network or other asset we run | Inventory / asset system | which host runs a job, who owns a service |
 | What happened on one case: decision, diagnosis, outcome | That case's ticket in the ticket system | why a change was reverted |
-| How one repository works: build, layout, local setup, deployment | That repository's README and docs | which service the tests need running |
+| How one repository works: build, layout, local setup, deployment as every operator does it | That repository's README and docs | which service the tests need running |
 | A repeatable operational procedure | Runbook | how to rotate a certificate |
 | Cross-cutting explanation nothing above owns | Wiki — last | how several systems work together |
 | Agent behaviour, agent workflow, observed agent failure mode | **A skill** | "`fullPage` screenshots clip the TYPO3 backend iframe" |
+
+**The repository of an application describes the product for every operator, never one
+installation of it.** Ask of each fact about a running system: would another operator
+need it? If not, it belongs to the operations side. This covers host names, logins,
+names of containers, volumes and networks, deployed versions and dates, runbooks for
+the deployment and rollback of one installation, row counts and other measurements from
+production, internal projects, and names of customers or real projects in test data. The `AGENTS.md` of the application is no exception.
 
 **Decide a team record by what kind of record it is**, top to bottom, first fit
 wins. The wiki comes last because it accepts anything: a fact filed there

@@ -287,6 +287,10 @@ from the reader's starting point for `found-unreachable`. Report it as
   existing authorization must cover the exact target, content and audience.
   Otherwise prepare it for the user's decision before posting.
 
+- A public post carries only what the user decided. An option that the user did not
+  choose stays out, also as "we may add". A default that you announced yourself is no
+  consent. When the planned channel does not exist, the plan is void: ask again.
+
 First check that the rule still serves a valid product, team or quality goal
 (`classification-heuristic.md`). Removing or simplifying a harmful process can
 be the right measure. For a necessary rule, choose support/enforcement by fit:
