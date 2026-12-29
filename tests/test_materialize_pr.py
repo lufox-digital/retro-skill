@@ -661,7 +661,7 @@ class MaterializePrTest(unittest.TestCase):
             "git@github-work:netresearch/demo.git",
             "https://github.com/someone/netresearch.git",
             "https://github.com/netresearch/demo/extra",
-            "https://github.com/netresearch/demo.git",  # the old organisation name now belongs to someone else
+            "https://github.com/netresearch/demo.git",  # not in the organisations of the runner's identity
         )
         for k, url in enumerate(urls):
             with self.subTest(url=url):
