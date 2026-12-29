@@ -54,8 +54,15 @@ new organization-wide configuration or a registry of prefix mappings.
 
 `jira-feedback.py "<JQL>" --since <time> --write-feedback FILE` of the
 jira-communication skill writes the comments of other people in this contract. It
-fails when Jira cuts the result. Give the time with `Z` or an offset: the script
-reads a time without one as local time. Then complete the file:
+fails when Jira cuts the result.
+
+Take as time the begin of the work on the oldest of your tickets, not the start of the
+session: a review before this session counts too. Give it with `Z` or an offset,
+because the script reads a time without one as local time. The collector lists only
+comments since the start of the session and counts the older ones
+(`findings_before_since`), so read the older ones in the file itself.
+
+Then complete the file:
 
 - **Compare it with your list of tickets.** The script leaves out a ticket without a
   change since the date. Read a missing one through the other scripts of that skill.
@@ -65,7 +72,8 @@ reads a time without one as local time. Then complete the file:
   into the entry of the ticket.
 - **Add what the script does not read:** status changes, and reviews that another
   session or person wrote under your own account. Put them into `findings` of the
-  same entry, such a review with `author_class` `bot` or `human`. The collector refuses a second entry or file for the same ticket.
+  same entry, such a review with `author_class` `bot` or `human`. The collector
+  refuses a second entry or file for the same ticket.
 
 ## Version 1 contract
 

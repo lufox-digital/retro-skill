@@ -101,10 +101,11 @@ session. They stand in the `UNRESOLVED` lines, in the user's turns, and in the
 briefs and messages that the session sent. Read all comments of a ticket through
 the skill or connector that owns the ticket system, and supply them with
 `--feedback-file`. For Jira, one call of the jira-communication skill writes that
-file: `jira-feedback.py "<JQL>" --since <start of the session, with Z or an offset>
---write-feedback <file>` (its reference `feedback.md`). Then complete the file as
-`${CLAUDE_PLUGIN_ROOT}/skills/retro/references/feedback-contract.md` § Jira says. When
-the installed skill has no such script, read the comments through its other scripts.
+file: `jira-feedback.py "<JQL>" --since <time> --write-feedback <file>` (its reference
+`feedback.md`). Before the call read
+`${CLAUDE_PLUGIN_ROOT}/skills/retro/references/feedback-contract.md` § Jira: it says
+which time to take and what to add to the file. When the installed skill has no such
+script, read the comments through its other scripts.
 A GitHub or GitLab issue goes in with `--ref <URL>` instead. In both cases a comment
 of the own account is only counted (`self_comments`), so read the ticket yourself when
 another session can have reviewed under this account.
