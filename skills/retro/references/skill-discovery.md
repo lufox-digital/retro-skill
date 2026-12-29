@@ -111,6 +111,12 @@ ls ~/.claude/plugins/cache/<marketplace>/<skill>/
 # 1.3.0  1.3.9  1.3.10  1.4.0   → head -1 gave 1.3.0, source was at 1.3.9
 ```
 
+To run a script of a skill, take the directory from the line "Base directory for this
+skill" that the skill prints when it loads, never a path with a version that you typed.
+Its options are those of that copy: read its usage text or `--version`, because the
+script on `main` can have more. When a script misbehaves, compare it with the
+repository before you report a defect.
+
 For the current-content check (and for every patch), read the **source repo** —
 an existing local checkout whose `origin` matches `repo_url` (see
 `patch-workflow.md`, "Workspace selection"), or a fresh clone of `repo_url`

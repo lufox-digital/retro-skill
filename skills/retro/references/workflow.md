@@ -893,6 +893,16 @@ A rejected skill-update edit is recorded in `~/.claude/retro/rejected-edits.md`
 (target skill · edit summary · reason · date) and suppressed in later sessions,
 so the same rejected edit is not proposed again.
 
+## Measurements over stored transcripts
+
+Freeze the input first. The host deletes old sessions, and the transcript of a running
+session grows. Write down the list of files with their sizes or checksums, run both
+variants over that list in one process, and leave out the running session.
+
+Sessions that run at the same time share the configuration of the user. An edit of a
+rule or a setting reaches all of them at once. So name the time of the file
+(`stat -c %y FILE`) with each statement about the configuration in a session.
+
 ## Honest limitations
 
 retro detects friction *and* reusable learnings observable in or near the session
