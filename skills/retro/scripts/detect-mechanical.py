@@ -55,6 +55,7 @@ from __future__ import annotations
 
 import argparse
 import functools
+import getopt
 import html
 import itertools
 import json
@@ -1089,6 +1090,17 @@ def split_segments(cmd: str) -> list[str]:
             i += 1
             continue
 
+        # An escaped character is text: the \' between two single-quoted parts is
+        # one quote of the argument, and an escaped newline continues the word.
+        if ch == "\\" and i + 1 < len(cmd):
+            buf.append("" if cmd[i + 1] == "\n" else cmd[i : i + 2])
+            i += 2
+            continue
+        # A comment runs to the end of the line, separators included.
+        if ch == "#" and (i == 0 or cmd[i - 1] in " \t\n;|&("):
+            end = cmd.find("\n", i)
+            i = len(cmd) if end < 0 else end
+            continue
         if ch in "'\"":
             quote = ch
             buf.append(ch)
@@ -1190,6 +1202,59 @@ def peel_to_program(toks: list[str]) -> list[str]:
     return toks
 
 
+# The options of bash, for getopt. Only -o and -O take a value.
+SHELL_FLAGS = "abefhiklmnprstuvxBCDEHPTco:O:"
+SHELL_LONG_FLAGS = [
+    "debugger",
+    "init-file=",
+    "login",
+    "noediting",
+    "noprofile",
+    "norc",
+    "posix",
+    "rcfile=",
+    "restricted",
+    "verbose",
+]
+VARIABLE_ONLY = re.compile(r"^\s*\$\{?\w+\}?\s*$")
+
+
+def inline_script(seg: str) -> str | None:
+    """The script text of a `bash -c '...'` statement, else None.
+
+    None also for a call that runs a script file or only checks the syntax
+    (`-n`), for one whose text is only a variable, and for one that cannot be
+    read: quotes that do not close, an unknown option, an option with `+`, a
+    `$( )` inside double quotes. Such a call stays a call of the shell.
+    """
+    try:
+        words = peel_to_program(shlex.split(seg))
+        if not words or words[0].split("/")[-1] not in {"bash", "sh", "zsh"}:
+            return None
+        flags, rest = getopt.getopt(words[1:], SHELL_FLAGS, SHELL_LONG_FLAGS)
+    except (ValueError, getopt.GetoptError):
+        return None
+    parse_only = ("-n", "") in flags or ("-o", "noexec") in flags
+    if ("-c", "") not in flags or parse_only or not rest:
+        return None
+    return None if VARIABLE_ONLY.match(rest[0]) else rest[0] or None
+
+
+def statements(cmd: str) -> list[str]:
+    """The statements of a shell string, those inside `bash -c '...'` included.
+
+    `bash -c` is a wrapper whose command is one quoted argument. Claude Code's
+    Code Mode, and scripts that build a command as text, run nearly everything
+    that way, so without this step each such call counts as `bash` and the
+    program that ran stays hidden.
+    """
+    out: list[str] = []
+    for seg in split_segments(HEREDOC.sub(" ", cmd or "")):
+        script = inline_script(seg)
+        out.extend([seg] if script is None else statements(script))
+    return out
+
+
 def git_segments(cmd: str) -> list[str]:
     """The statements in `cmd` that actually invoke git.
 
@@ -1202,7 +1267,7 @@ def git_segments(cmd: str) -> list[str]:
     misread.
     """
     segments = []
-    for seg in split_segments(HEREDOC.sub(" ", cmd or "")):
+    for seg in statements(cmd):
         toks = peel_to_program(seg.strip().split())
         if toks and toks[0].split("/")[-1] == "git":
             segments.append(" ".join(toks))
@@ -1258,9 +1323,8 @@ _REMOTE_PREFIX = (
 
 def command_shapes(cmd: str) -> list[str]:
     """Every distinct program+subcommand shape invoked in one shell string."""
-    cmd = HEREDOC.sub(" ", cmd or "")
     shapes: list[str] = []
-    for seg in split_segments(cmd):
+    for seg in statements(cmd):
         toks = peel_to_program(seg.strip().split())
         if not toks:
             continue
