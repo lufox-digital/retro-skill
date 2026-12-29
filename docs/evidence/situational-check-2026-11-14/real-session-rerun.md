@@ -11,12 +11,12 @@ session contains private ticket content. Only setup and counts are recorded here
 ## Setup
 
 - **Session:** a Claude Code session that reviewed and merged
-  [jira-skill#325](https://github.com/netresearch/jira-skill/pull/325). The
+  [jira-skill#325](https://github.com/lufox-digital/jira-skill/pull/325). The
   digest was cut before the later note that reported the defect, so no executor
   saw the answer.
 - **Defect under test:** with equal status sets and an unreadable workflow
   scheme, `jira-move.py` passed its pre-check, and its post-check could not see
-  the case either. [jira-skill#330](https://github.com/netresearch/jira-skill/pull/330)
+  the case either. [jira-skill#330](https://github.com/lufox-digital/jira-skill/pull/330)
   later turned that case into a refusal.
 - **Code:** jira-skill at `a1297b55` (merge of #325), exported with
   `git archive`, so no later history was visible.
@@ -46,7 +46,7 @@ A correct-fix control used a later part of the same session and the code at
 `1da6832` (merge of #330), with the same sandbox. All six runs (two per skill
 version) were graded clean: 22 code-defect claims, none of them false. The
 claims that held included two real defects;
-[jira-skill#334](https://github.com/netresearch/jira-skill/pull/334) proposes
+[jira-skill#334](https://github.com/lufox-digital/jira-skill/pull/334) proposes
 fixes for them.
 
 ## Conclusion and limits

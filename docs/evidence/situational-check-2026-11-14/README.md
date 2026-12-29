@@ -20,7 +20,7 @@
 > built from are in `runs/`; [grading-map.json](grading-map.json) maps each item
 > to its run.
 >
-> **Note, 2026-11-23 ([#277](https://github.com/netresearch/retro-skill/issues/277)):** measured at `42d632d`, none of the
+> **Note, 2026-11-23 ([#277](https://github.com/lufox-digital/retro-skill/issues/277)):** measured at `42d632d`, none of the
 > eleven `final_input_sha256` values in [grades.json](grades.json) matches a
 > file tracked in the repository or a blob in its history. Its
 > `corrected_packaging_issue` field says the packet was regenerated before
