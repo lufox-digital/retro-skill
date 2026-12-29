@@ -13,6 +13,7 @@ authorization to use it for every key-shaped reference.
 ## Contents
 
 - [Collection and delegation](#collection-and-delegation)
+  - [Jira](#jira)
 - [Version 1 contract](#version-1-contract)
 - [References are not identities](#references-are-not-identities)
 - [Coverage and exit status](#coverage-and-exit-status)
@@ -33,7 +34,7 @@ authorization to use it for every key-shaped reference.
    selection. Retrieve comments, status changes and coverage information, not
    just the current status. Take the comments of every review round, also of
    one that passed: the repairs of the reviewer stand only there. Convert the
-   result into the contract below.
+   result into the contract below. For Jira, see [Jira](#jira).
 4. Pass that local file with `--feedback-file`. Repeat the option for several
    integrations. This supplies data; it does not register commands, discover
    credentials, grant host access or traverse further links.
@@ -48,6 +49,23 @@ PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${C
 
 A feedback-only run is supported too. The file is local runtime evidence, not a
 new organization-wide configuration or a registry of prefix mappings.
+
+### Jira
+
+`jira-feedback.py "<JQL>" --since <time> --write-feedback FILE` of the
+jira-communication skill writes the comments of other people in this contract. It
+fails when Jira cuts the result. Give the time with `Z` or an offset: the script
+reads a time without one as local time. Then complete the file:
+
+- **Compare it with your list of tickets.** The script leaves out a ticket without a
+  change since the date. Read a missing one through the other scripts of that skill.
+- **Add `references`.** The script writes none, so the collector would still report
+  `UNRESOLVED REF` for the ticket. Its JSON output has an entry with the status
+  `unresolved` for each one: copy the `url` of that entry as `ref`, and its `context`,
+  into the entry of the ticket.
+- **Add what the script does not read:** status changes, and reviews that another
+  session or person wrote under your own account. Put them into `findings` of the
+  same entry, such a review with `author_class` `bot` or `human`. The collector refuses a second entry or file for the same ticket.
 
 ## Version 1 contract
 
