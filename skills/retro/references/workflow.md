@@ -788,7 +788,10 @@ runs the script, in a Bash command or in a `$` template literal of a Code
 Mode (REPL) script. The script text is read only in a session where Claude
 Code recorded no call made inside a script, and always for the script that
 runs this self-check, whose records are written only when it ends; a command that only names it (`grep`, `cat`, a report
-line, `python3 -m`) is no call. A22 also reports a run whose report holds neither a
+line, `python3 -m`) is no call. The calls inside a shell file count when the
+session wrote the file with `Write`, or with a REPL `write()` that Claude Code
+recorded as a call, and ran it afterwards under the same path. A file written with a heredoc is not read, and a later
+change with `Edit` is not seen. A22 also reports a run whose report holds neither a
 `B21: none` line nor a B21 table (`b21_statement_missing`); a report file
 under `~/.claude/retro/reports/` counts. Each A22 finding answers question 2:
 a deviation line explains a skip, it does not replace the call. Outcome,
