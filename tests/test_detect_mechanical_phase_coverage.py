@@ -97,6 +97,24 @@ PHASE_4 = _script("p4", "find-org-skills.py")
 PHASE_4B = _script("p4b", "steering-size.py", "--repo /r")
 SWEEP_CALLS = PHASE_1 + PHASE_1B + PHASE_2B + PHASE_4 + PHASE_4B
 WORK = _bash("w1", "make build")
+# A file that holds the calls of several phases, as a Code Mode run wrote it.
+RUN_FILE = "/tmp/claude-1001/s/1/scratchpad/rt1.sh"
+RUN_TEXT = f"""set -uo pipefail
+PY=$(env -u VIRTUAL_ENV uv python find --system --directory "{SCRIPTS}/.." ">=3.11")
+R="env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python $PY"
+SINCE=$1
+$R {SCRIPTS}/detect-mechanical.py --transcript-file t.jsonl --scan-since "$SINCE" > /tmp/m.json 2> /tmp/m.err; echo "mech $?"
+$R {SCRIPTS}/collect-review-findings.py --transcript-file t.jsonl > /tmp/r.json; echo "rev $?"
+$R {SCRIPTS}/find-org-skills.py > /tmp/o.json; echo "org $?"
+$R {SCRIPTS}/steering-size.py --repo /r 2>/dev/null | head -20
+"""
+FILE_SCRIPTS = [
+    "collect-review-findings.py",
+    "detect-mechanical.py",
+    "find-org-skills.py",
+    "steering-size.py",
+]
+WRITE: list[dict] = []  # stands for the Write call in _with_file
 
 
 def _run(events: list[dict], *extra: str) -> subprocess.CompletedProcess:
@@ -352,6 +370,93 @@ class PhaseCoverage(unittest.TestCase):
             + [_text("B21: none")]
         )
         self.assertEqual(_missing(_findings(events)), ["detect-mechanical.py"])
+
+    def _with_file(self, content: str, *steps: list[dict]) -> list[dict]:
+        """A sweep whose Phases 1, 1b, 4 and 4b can only come from a file."""
+        write = _call("wf", {"file_path": RUN_FILE, "content": content}, name="Write")
+        ran = [event for step in steps for event in (step or write)]
+        return [_command()] + PHASE_2B + ran + [_text("B21: none")]
+
+    def test_the_calls_in_a_written_file_that_ran_count(self):
+        # Case one is the file and the call of a real run (2026-12-30).
+        for call in (
+            "bash '/tmp/claude-1001/s/1/scratchpad'/rt1.sh 2026-12-29T12:59:10",
+            f"{RUN_FILE} 2026-12-29T12:59:10",
+            f"timeout 500 bash -e {RUN_FILE} | tail -3",
+            f"bash -c 'bash {RUN_FILE} 2026-12-29T12:59:10'",
+            f"bash -o pipefail {RUN_FILE}",
+            f"bash -euo pipefail {RUN_FILE} 2026-12-29T12:59:10",
+            f"bash -O extglob -e {RUN_FILE}",
+            f"bash -euo pipefail -c 'bash {RUN_FILE}'",
+        ):
+            with self.subTest(call=call):
+                events = self._with_file(RUN_TEXT, WRITE, _bash("rf", call))
+                self.assertEqual(_findings(events), [])
+
+    def test_a_written_file_that_did_not_run_is_no_call(self):
+        run = _bash("rf", f"bash {RUN_FILE}")
+        for name, steps in {
+            "never run": (WRITE,),
+            "written after the run": (run, WRITE),
+            "only read": (WRITE, _bash("rf", f"cat {RUN_FILE}")),
+            "only checked": (WRITE, _bash("rf", f"bash -n {RUN_FILE}")),
+            "checked with -e": (WRITE, _bash("rf", f"bash -en {RUN_FILE}")),
+            "checked with -o": (WRITE, _bash("rf", f"bash -o noexec {RUN_FILE}")),
+            "checked in -c": (WRITE, _bash("rf", f"bash -n -c 'bash {RUN_FILE}'")),
+            "another file": (WRITE, _bash("rf", f"bash /other{RUN_FILE}")),
+            "replaced before the run": (
+                WRITE,
+                _call("w2", {"file_path": RUN_FILE, "content": "date"}, name="Write"),
+                run,
+            ),
+        }.items():
+            with self.subTest(name):
+                found = _missing(_findings(self._with_file(RUN_TEXT, *steps)))
+                self.assertEqual(found, FILE_SCRIPTS)
+
+    def test_a_parallel_write_counts_from_where_it_was_issued(self):
+        run = _bash("rf", f"bash {RUN_FILE}")
+        write = _call("wf", {"file_path": RUN_FILE, "content": RUN_TEXT}, name="Write")
+        for name, calls, expected in (
+            # Both are issued before a result arrives; the second result is first.
+            ("run issued first", (run, write), FILE_SCRIPTS),
+            ("write issued first", (write, run), []),
+        ):
+            with self.subTest(name):
+                (first, first_result), (second, second_result) = calls
+                events = [_command(), *PHASE_2B, first, second]
+                events += [second_result, first_result, _text("B21: none")]
+                self.assertEqual(_missing(_findings(events)), expected)
+
+    def test_a_refused_write_is_no_file(self):
+        events = self._with_file(RUN_TEXT, WRITE, _bash("rf", f"bash {RUN_FILE}"))
+        for event in events:
+            for block in event["message"]["content"]:
+                if isinstance(block, dict) and block.get("tool_use_id") == "wf":
+                    block["is_error"] = True
+        self.assertEqual(_missing(_findings(events)), FILE_SCRIPTS)
+
+    def test_a_written_file_that_only_names_the_scripts_is_no_call(self):
+        text = "".join(f"# {s}\necho {SCRIPTS}/{s}\n" for s in FILE_SCRIPTS)
+        events = self._with_file(text, WRITE, _bash("rf", f"bash {RUN_FILE}"))
+        self.assertEqual(_missing(_findings(events)), FILE_SCRIPTS)
+
+    def test_the_self_check_in_a_written_file_is_not_phase_1(self):
+        text = RUN_TEXT.replace("--scan-since", "--since-command")
+        events = self._with_file(text, WRITE, _bash("rf", f"bash {RUN_FILE}"))
+        self.assertEqual(_missing(_findings(events)), ["detect-mechanical.py"])
+
+    def test_a_written_file_counts_for_the_run_it_ran_in(self):
+        write = _call("wf", {"file_path": RUN_FILE, "content": RUN_TEXT}, name="Write")
+        run = _bash("rf", f"bash {RUN_FILE}")
+        rest = [_command()] + PHASE_2B
+        end = [_text("B21: none")]
+        self.assertEqual(_findings(write + rest + run + end), [])
+        # The catalogue alone may come from before the run.
+        self.assertEqual(
+            _missing(_findings(write + run + rest + end)),
+            [s for s in FILE_SCRIPTS if s != "find-org-skills.py"],
+        )
 
     def test_a_b21_statement_in_the_report_file_counts(self):
         write = _call(

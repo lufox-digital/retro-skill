@@ -3075,7 +3075,7 @@ A22_ANSWER_WORDS = {"complete", "komplett", "noted", "fertig", "propose", "vorle
 # names) whose first operand is the script. Wrappers such as env and timeout
 # are stepped over. An argument, a string or a heredoc body is no command, so a
 # grep, a cat or a report line that names the script is no call.
-_A22_INTERPRETER = re.compile(r"(?:python3?(?:\.\d+)?|bash|sh)\Z")
+_A22_INTERPRETER = re.compile(r"python3?(?:\.\d+)?\Z")
 _A22_WRAPPER_VALUES = {
     "env": {"-u", "--unset", "-C", "--chdir", "-S", "--split-string"},
     "timeout": {"-k", "--kill-after", "-s", "--signal"},
@@ -3273,11 +3273,16 @@ def _a22_word(node, data: bytes) -> str:
     return words[0] if len(words) == 1 else text
 
 
-def _wrapped_script(argv: list[str], i: int, script: str) -> list[list[str]]:
-    """The run of script that a shell script at argv[i] starts.
+def _wrapped_script(
+    argv: list[str], i: int, script: str, files: dict[str, str]
+) -> list[list[str]]:
+    """The runs of script that a shell script at argv[i] starts.
 
     A session that calls several retro scripts writes a wrapper once and names
     the script as its first argument: bash run.sh find-org-skills.py --offline.
+    Or it writes the calls of several phases into one file and runs that file.
+    files maps the path of each file the session wrote so far to its text; a
+    file that such a file starts in turn is not read.
     """
     if (
         i + 1 < len(argv)
@@ -3285,10 +3290,29 @@ def _wrapped_script(argv: list[str], i: int, script: str) -> list[list[str]]:
         and _basename(argv[i + 1]) == script
     ):
         return [argv[i + 2 :]]
-    return []
+    text = files.get(argv[i]) if i < len(argv) else None
+    return _shell_calls(text, script, {}) if text else []
 
 
-def _script_tails(argv: list[str], script: str) -> list[list[str]]:
+def _shell_run(args: list[str], script: str, files: dict[str, str]) -> list[list[str]]:
+    """The runs of script that bash or sh starts with these arguments: the
+    commands of -c, or a script file. With -n the shell only checks the syntax."""
+    try:
+        flags, rest = getopt.getopt(args, SHELL_FLAGS, SHELL_LONG_FLAGS)
+    except getopt.GetoptError:
+        return []
+    if not rest or ("-n", "") in flags or ("-o", "noexec") in flags:
+        return []
+    if ("-c", "") in flags:
+        return _shell_calls(rest[0], script, files)
+    if _basename(rest[0]) == script:
+        return [rest[1:]]
+    return _wrapped_script(rest, 0, script, files)
+
+
+def _script_tails(
+    argv: list[str], script: str, files: dict[str, str]
+) -> list[list[str]]:
     """The arguments after script for each run of it that argv starts."""
     i, launched = 0, False
     while i < len(argv):
@@ -3309,26 +3333,23 @@ def _script_tails(argv: list[str], script: str) -> list[list[str]]:
             i, launched = _skip_options(argv, i + 2, _A22_UV_RUN_VALUES), True
             continue
         if program.endswith(".sh") and program != word:
-            return _wrapped_script(argv, i, script)
+            return _wrapped_script(argv, i, script, files)
+        if program in {"bash", "sh"}:
+            return _shell_run(argv[i + 1 :], script, files)
         if not (_A22_INTERPRETER.match(program) or word.startswith("$")):
             return []
         j = i + 1
         while j < len(argv) and argv[j].startswith("-") and argv[j] != "-":
-            if argv[j] == "-c" and program in {"bash", "sh"} and j + 1 < len(argv):
-                return _shell_calls(argv[j + 1], script)
             if argv[j] in {"-m", "-c"}:
                 return []
             j += 2 if argv[j] in _A22_PYTHON_VALUES else 1
         if j < len(argv) and _basename(argv[j]) == script:
             return [argv[j + 1 :]]
-        # Only a shell runs a .sh file, and bash -n only checks its syntax.
-        if program in {"bash", "sh"} and "-n" not in argv[i + 1 : j]:
-            return _wrapped_script(argv, j, script)
         return []
     return []
 
 
-def _shell_calls(text: str, script: str) -> list[list[str]]:
+def _shell_calls(text: str, script: str, files: dict[str, str]) -> list[list[str]]:
     """The argument lists of the commands in shell text that run script."""
     data = text.encode("utf-8", "surrogatepass")
     tails: list[list[str]] = []
@@ -3340,12 +3361,14 @@ def _shell_calls(text: str, script: str) -> list[list[str]]:
             words = [node.child_by_field_name("name")]
             words += node.children_by_field_name("argument")
             argv = [_a22_word(w, data) for w in words if w is not None]
-            tails.extend(_script_tails(argv, script))
+            tails.extend(_script_tails(argv, script, files))
         stack.extend((child, in_heredoc) for child in node.named_children)
     return tails
 
 
-def _script_calls(inp: dict, script: str, read_code: bool = True) -> list[list[str]]:
+def _script_calls(
+    inp: dict, script: str, read_code: bool, files: dict[str, str]
+) -> list[list[str]]:
     """The argument lists of the calls of script in a Bash or Code Mode input.
 
     The JavaScript of a Code Mode script is read only where read_code holds,
@@ -3366,11 +3389,28 @@ def _script_calls(inp: dict, script: str, read_code: bool = True) -> list[list[s
         ]
     else:
         texts = [_shell_text(inp)]
-    tails = [tail for text in texts for tail in _shell_calls(text, script)]
+    tails = [tail for text in texts for tail in _shell_calls(text, script, files)]
     if script == A22_DETECT:
         # The self-check's own pre-pass is not Phase 1.
         tails = [tail for tail in tails if "--since-command" not in tail]
     return tails
+
+
+def _script_called(uses: list, since: int, script: str, read_code: bool) -> bool:
+    """Whether a call from event since on runs script, also through a shell file
+    that the session wrote before that call with Write (in a Code Mode script:
+    a recorded write()). The file is matched by its path as the call spells it. A later
+    Edit of the file is not applied to its text."""
+    files: dict[str, str] = {}
+    # uses is in the order of the results; parallel calls can finish in another.
+    for i, name, inp, _result, is_error in sorted(uses, key=lambda use: use[0]):
+        inp = inp or {}
+        if name == "Write":
+            if not is_error:
+                files[str(inp.get("file_path") or "")] = str(inp.get("content") or "")
+        elif i >= since and _script_calls(inp, script, read_code, files):
+            return True
+    return False
 
 
 def _codex_catalogue(tail: list[str]) -> bool:
@@ -3409,15 +3449,13 @@ def signal_phase_coverage(
     )
     found = []
     for script in A22_REQUIRED[mode]:
-        pool = uses if script in A22_SESSION_CACHED else run
-        if any(
-            _script_calls(inp or {}, script, read_code) for _i, _n, inp, _r, _e in pool
-        ):
+        since = 0 if script in A22_SESSION_CACHED else since_event
+        if _script_called(uses, since, script, read_code):
             continue
         if script == A22_INSTALLED and any(
             _codex_catalogue(tail)
             for _i, _n, inp, _r, _e in run
-            for tail in _script_calls(inp or {}, A22_CATALOGUE, read_code)
+            for tail in _script_calls(inp or {}, A22_CATALOGUE, read_code, {})
         ):
             continue
         found.append(
