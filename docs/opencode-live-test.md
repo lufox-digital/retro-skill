@@ -93,6 +93,17 @@ sqlite3 "file:$HOME/.local/share/opencode/opencode.db?mode=ro" ".backup $M/home/
 
 After any 2.x start against the copy, every migrated session is in both schemas under one id, so `render()` reads it from V2 while `_render_legacy()` still reads the old rows. Comparing the two per session shows what the migration changed. Compare tool calls by id, not by position, because the migration drops some calls (subagent `task` calls) and shifts later positions. Record the real database's hash, size and mtime before the test and compare them afterwards. The copy holds the user's session contents: delete it when done.
 
+## Skill calls (1.x and 2.x)
+
+The `skill` tool takes `name` in 1.x (`packages/opencode/src/tool/skill.ts` at v1.19.6) and `id` in 2.x (`packages/core/src/tool/plugin/skill.ts` at v2.5.1). The adapter renames both to `skill`, the key that `detect-mechanical.py --since-command` reads. Each form was checked by rendering a real session and running the detector with the name of the skill it called:
+
+| OpenCode | Date | Input key | Result |
+|---|---|---|---|
+| 2.4.2 | 2026-12-16 | `id` | the call is found, exit 0 |
+| 1.18.23 | 2026-12-30 | `name` | the call is found, exit 0 |
+
+A plugin can replace the `skill` tool. Five more sessions of OpenCode 1.18.23 hold a call of such a replacement, which takes `name` too. Four of the five calls are found. The fifth names its skill with a leading slash, `/typo3-conformance`, and `--since-command` does not match that form.
+
 ## Split message parts (OpenCode 2.4 and later)
 
 From OpenCode 2.4 an assistant message keeps its text and tool blocks as `session_part` rows ordered by `ordinal` and leaves `data.content[]` empty. The table exists since 2.2.2; from 2.2.6 the `experimental.part_rows` setting turns the layout on, and from 2.4.0 it is on by default. The adapter reads the parts of each message in ordinal order and appends any inline content an older build wrote after the split, as `withParts` in opencode's `packages/core/src/session/history.ts` does, and it takes a part's type from the `type` column, as `decodePartRowSync` in the same file does. Reasoning parts are not rendered, and `--match` searches only the `text` and `tool` parts of assistant messages. The layout was checked against a real OpenCode 2.4.4 session on 2026-12-13; `tests/test_opencode_transcript.py` carries a redacted excerpt of it.
