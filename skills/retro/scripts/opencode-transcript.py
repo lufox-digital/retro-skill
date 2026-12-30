@@ -80,13 +80,17 @@ TOOL NAMES. opencode names its tools `bash` (1.x) or `shell` (2.x), `read`,
 `edit`, … and its file tools take `filePath` (1.x) or `path` (2.x); the
 detector's signals match Claude's `Bash`, `Read`, `Edit` and `file_path`. Both
 are renamed, or every shell and file signal passes over an opencode session
-without firing. A migrated session keeps the 1.x names. `patch` (2.x) and
-`apply_patch` (1.x) become `Patch`, with the files the patch headers name in
-`file_paths`; the detector's A12 counts it as an edit of each. Relative file
-paths are resolved against the session's directory, so a patch that names
-`src/app.py` and a read of `/repo/src/app.py` count as the same file; 2.x
-expands `~` and `~/…` to a home directory the database does not record, so
-those stay as they are — except in a call 2.x copied from a 1.x session
+without firing. The `skill` tool takes `name` (1.x) or `id` (2.x) where the
+detector reads Claude's `skill`, so that key is renamed too. The 2.x form was
+checked against a real OpenCode 2.4.2 session on 2026-12-16, the 1.x form
+against a real OpenCode 1.18.23 session on 2026-12-30: see
+`docs/opencode-live-test.md`. A migrated session keeps the 1.x names.
+`patch` (2.x) and `apply_patch` (1.x) become `Patch`, with the files the
+patch headers name in `file_paths`; the detector's A12 counts it as an edit of
+each. Relative file paths are resolved against the session's directory, so a
+patch that names `src/app.py` and a read of `/repo/src/app.py` count as the
+same file; 2.x expands `~` and `~/…` to a home directory the database does not
+record, so those stay as they are — except in a call 2.x copied from a 1.x session
 (`filePath`, `apply_patch`), which keeps 1.x's rule and is joined like any
 other relative path. A 2.x session can be moved or forked; each row is
 resolved against the directory it ran in, taken from the `location-switched`
@@ -140,6 +144,8 @@ TOOL_NAMES = {
 #: them, because on `grep` and `glob` it names a directory.
 INPUT_KEYS = {"filePath": "file_path"}
 FILE_TOOLS = {"Read", "Edit", "Write"}
+#: The key that names the skill in a `skill` call: `id` in 2.x, `name` in 1.x.
+SKILL_KEYS = ("id", "name")
 #: The header lines of opencode's patch format that name a file, as its two
 #: parsers read them (`packages/util/src/patch.ts` at v2.0.15 for 2.x's
 #: `patch`, `src/patch/index.ts` for 1.x's `apply_patch`):
@@ -419,8 +425,11 @@ def _tool_use(
     name = TOOL_NAMES.get(name, name)
     inputs = payload if isinstance(payload, dict) else {}
     inputs = {INPUT_KEYS.get(key, key): value for key, value in inputs.items()}
-    if name == "Skill" and "skill" not in inputs and "id" in inputs:
-        inputs["skill"] = inputs.pop("id")
+    if name == "Skill" and "skill" not in inputs:
+        for key in SKILL_KEYS:
+            if key in inputs:
+                inputs["skill"] = inputs.pop(key)
+                break
     if name in FILE_TOOLS and "file_path" not in inputs and "path" in inputs:
         inputs["file_path"] = inputs.pop("path")
     if "file_path" in inputs:

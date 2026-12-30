@@ -88,7 +88,9 @@ def _database(path: str) -> None:
     conn.close()
 
 
-def _tool_part(path: str, part_id: str, call_id: str, state: dict) -> None:
+def _tool_part(
+    path: str, part_id: str, call_id: str, state: dict, tool: str = "bash"
+) -> None:
     """One more tool part on the assistant message, for the cases that need a second call."""
     conn = sqlite3.connect(path)
     conn.execute(
@@ -98,7 +100,7 @@ def _tool_part(path: str, part_id: str, call_id: str, state: dict) -> None:
             "m2",
             "s1",
             9,
-            json.dumps({"type": "tool", "tool": "bash", "id": call_id, "state": state}),
+            json.dumps({"type": "tool", "tool": tool, "id": call_id, "state": state}),
         ),
     )
     conn.commit()
@@ -181,6 +183,22 @@ class OpencodeTranscriptTest(unittest.TestCase):
             if b["type"] == "tool_result"
         ]
         self.assertEqual([r["tool_use_id"] for r in results], ["call-1"])
+
+    def test_a_1x_skill_call_starts_a_command_window(self) -> None:
+        """The 1.x skill tool takes `name`; the detector reads `skill`."""
+        _tool_part(
+            self.db,
+            "p4",
+            "call-2",
+            {"status": "completed", "input": {"name": "retro"}, "output": "ok"},
+            tool="skill",
+        )
+
+        events = [
+            json.loads(line) for line in adapter.render(adapter._connect(self.db), "s1")
+        ]
+        self.assertIsNotNone(detector.last_command_event(events, "retro"))
+        self.assertIsNone(detector.last_command_event(events, "release"))
 
     def test_an_over_long_output_keeps_its_head_and_its_tail(self) -> None:
         """The comment on RESULT_CHARS promises both ends; a plain slice keeps only one."""
@@ -884,6 +902,11 @@ class OpencodeV2TranscriptTest(unittest.TestCase):
             detector.last_command_event([mention, call, mention], "retro"), 1
         )
 
+    def test_another_tool_keeps_its_id_and_name(self) -> None:
+        inputs = {"id": "42", "name": "retro"}
+        uses = self._tool_uses(("lookup", inputs))
+        self.assertEqual(uses[0][1:3], ("lookup", inputs))
+
     def test_opencode_2x_tools_reach_the_detectors_shell_and_file_signals(self) -> None:
         """2.x names its shell tool `shell` and its file key `path`.
 
@@ -898,10 +921,12 @@ class OpencodeV2TranscriptTest(unittest.TestCase):
             ("shell", {"command": "git push origin main"}),
             ("grep", {"pattern": "x", "path": "src"}),
             ("glob", {"pattern": "*.py"}),
-            ("skill", {"name": "retro"}),
+            ("skill", {"id": "retro"}),
         )
         # A5 reads `Grep`/`Glob`, A10 reads `Skill`.
         self.assertEqual([u[1] for u in uses[-3:]], ["Grep", "Glob", "Skill"])
+        # `--since-command` reads the `skill` of the call.
+        self.assertEqual(uses[-1][2], {"skill": "retro"})
         # On `grep` the `path` is a directory, not a file: it keeps its key.
         self.assertEqual(uses[-3][2], {"pattern": "x", "path": "src"})
         # `./src/../app.py` resolves against the session directory `/repo`
@@ -912,12 +937,15 @@ class OpencodeV2TranscriptTest(unittest.TestCase):
         self.assertEqual([f["signal"] for f in pushes], ["A14"])
 
     def test_migrated_1x_tools_reach_the_same_signals(self) -> None:
-        """A migrated session keeps the 1.x names: `bash` and `filePath`."""
+        """A migrated session keeps the 1.x names: `bash`, `filePath` and the
+        `name` of a skill call."""
         uses = self._tool_uses(
             ("read", {"filePath": "/repo/app.py"}),
             ("read", {"filePath": "/repo/app.py"}),
             ("bash", {"command": "git push origin main"}),
+            ("skill", {"name": "retro"}),
         )
+        self.assertEqual(uses[-1][1:3], ("Skill", {"skill": "retro"}))
         reread = detector.signal_reread_same_file(uses)
         self.assertEqual([f["path"] for f in reread], ["/repo/app.py"])
         pushes = detector.signal_main_branch_work(uses)
