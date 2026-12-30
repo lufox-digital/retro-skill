@@ -3075,7 +3075,7 @@ A22_ANSWER_WORDS = {"complete", "komplett", "noted", "fertig", "propose", "vorle
 # names) whose first operand is the script. Wrappers such as env and timeout
 # are stepped over. An argument, a string or a heredoc body is no command, so a
 # grep, a cat or a report line that names the script is no call.
-_A22_INTERPRETER = re.compile(r"(?:python3?(?:\.\d+)?|bash|sh)\Z")
+_A22_INTERPRETER = re.compile(r"python3?(?:\.\d+)?\Z")
 _A22_WRAPPER_VALUES = {
     "env": {"-u", "--unset", "-C", "--chdir", "-S", "--split-string"},
     "timeout": {"-k", "--kill-after", "-s", "--signal"},
@@ -3294,6 +3294,22 @@ def _wrapped_script(
     return _shell_calls(text, script, {}) if text else []
 
 
+def _shell_run(args: list[str], script: str, files: dict[str, str]) -> list[list[str]]:
+    """The runs of script that bash or sh starts with these arguments: the
+    commands of -c, or a script file. With -n the shell only checks the syntax."""
+    try:
+        flags, rest = getopt.getopt(args, SHELL_FLAGS, SHELL_LONG_FLAGS)
+    except getopt.GetoptError:
+        return []
+    if not rest or ("-n", "") in flags or ("-o", "noexec") in flags:
+        return []
+    if ("-c", "") in flags:
+        return _shell_calls(rest[0], script, files)
+    if _basename(rest[0]) == script:
+        return [rest[1:]]
+    return _wrapped_script(rest, 0, script, files)
+
+
 def _script_tails(
     argv: list[str], script: str, files: dict[str, str]
 ) -> list[list[str]]:
@@ -3318,20 +3334,17 @@ def _script_tails(
             continue
         if program.endswith(".sh") and program != word:
             return _wrapped_script(argv, i, script, files)
+        if program in {"bash", "sh"}:
+            return _shell_run(argv[i + 1 :], script, files)
         if not (_A22_INTERPRETER.match(program) or word.startswith("$")):
             return []
         j = i + 1
         while j < len(argv) and argv[j].startswith("-") and argv[j] != "-":
-            if argv[j] == "-c" and program in {"bash", "sh"} and j + 1 < len(argv):
-                return _shell_calls(argv[j + 1], script, files)
             if argv[j] in {"-m", "-c"}:
                 return []
             j += 2 if argv[j] in _A22_PYTHON_VALUES else 1
         if j < len(argv) and _basename(argv[j]) == script:
             return [argv[j + 1 :]]
-        # Only a shell runs a .sh file, and bash -n only checks its syntax.
-        if program in {"bash", "sh"} and "-n" not in argv[i + 1 : j]:
-            return _wrapped_script(argv, j, script, files)
         return []
     return []
 
@@ -3389,7 +3402,8 @@ def _script_called(uses: list, since: int, script: str, read_code: bool) -> bool
     a recorded write()). The file is matched by its path as the call spells it. A later
     Edit of the file is not applied to its text."""
     files: dict[str, str] = {}
-    for i, name, inp, _result, is_error in uses:
+    # uses is in the order of the results; parallel calls can finish in another.
+    for i, name, inp, _result, is_error in sorted(uses, key=lambda use: use[0]):
         inp = inp or {}
         if name == "Write":
             if not is_error:

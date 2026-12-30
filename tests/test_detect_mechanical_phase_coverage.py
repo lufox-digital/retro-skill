@@ -384,6 +384,10 @@ class PhaseCoverage(unittest.TestCase):
             f"{RUN_FILE} 2026-12-29T12:59:10",
             f"timeout 500 bash -e {RUN_FILE} | tail -3",
             f"bash -c 'bash {RUN_FILE} 2026-12-29T12:59:10'",
+            f"bash -o pipefail {RUN_FILE}",
+            f"bash -euo pipefail {RUN_FILE} 2026-12-29T12:59:10",
+            f"bash -O extglob -e {RUN_FILE}",
+            f"bash -euo pipefail -c 'bash {RUN_FILE}'",
         ):
             with self.subTest(call=call):
                 events = self._with_file(RUN_TEXT, WRITE, _bash("rf", call))
@@ -396,6 +400,9 @@ class PhaseCoverage(unittest.TestCase):
             "written after the run": (run, WRITE),
             "only read": (WRITE, _bash("rf", f"cat {RUN_FILE}")),
             "only checked": (WRITE, _bash("rf", f"bash -n {RUN_FILE}")),
+            "checked with -e": (WRITE, _bash("rf", f"bash -en {RUN_FILE}")),
+            "checked with -o": (WRITE, _bash("rf", f"bash -o noexec {RUN_FILE}")),
+            "checked in -c": (WRITE, _bash("rf", f"bash -n -c 'bash {RUN_FILE}'")),
             "another file": (WRITE, _bash("rf", f"bash /other{RUN_FILE}")),
             "replaced before the run": (
                 WRITE,
@@ -406,6 +413,20 @@ class PhaseCoverage(unittest.TestCase):
             with self.subTest(name):
                 found = _missing(_findings(self._with_file(RUN_TEXT, *steps)))
                 self.assertEqual(found, FILE_SCRIPTS)
+
+    def test_a_parallel_write_counts_from_where_it_was_issued(self):
+        run = _bash("rf", f"bash {RUN_FILE}")
+        write = _call("wf", {"file_path": RUN_FILE, "content": RUN_TEXT}, name="Write")
+        for name, calls, expected in (
+            # Both are issued before a result arrives; the second result is first.
+            ("run issued first", (run, write), FILE_SCRIPTS),
+            ("write issued first", (write, run), []),
+        ):
+            with self.subTest(name):
+                (first, first_result), (second, second_result) = calls
+                events = [_command(), *PHASE_2B, first, second]
+                events += [second_result, first_result, _text("B21: none")]
+                self.assertEqual(_missing(_findings(events)), expected)
 
     def test_a_refused_write_is_no_file(self):
         events = self._with_file(RUN_TEXT, WRITE, _bash("rf", f"bash {RUN_FILE}"))
