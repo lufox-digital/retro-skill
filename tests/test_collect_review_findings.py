@@ -1983,6 +1983,81 @@ class TenthRoundTest(unittest.TestCase):
                         self.urls([({"command": WRITE}, "")]),
                     )
 
+    def test_exported_literals_before_a_shell_program_change_nothing(self):
+        # The shape of a real call (2026-12-28), host and project renamed: a
+        # REPL puts its environment before each command. 36 of the 39 calls
+        # that one retro could not resolve had this shape.
+        env = "export SSH_AUTH_SOCK='/run/agent' GITLAB_HOST='git.example.org'"
+        note = (
+            "jq -Rs '\\''{body:.}'\\'' /tmp/n.md | glab api -X POST "
+            "'\\''projects/g%2Fp/merge_requests/254/notes'\\'' --input -"
+        )
+        url = "https://git.example.org/g/p/-/merge_requests/254"
+        for separator in ("; ", "\n"):
+            cmd = f"{env}{separator}bash -c '{note}'"
+            with self.subTest(separator=separator):
+                urls, data = self.urls([({"command": cmd}, "{}")])
+                self.assertEqual(urls, {url: "acted"})
+                self.assertEqual(data["unresolved_forge_commands"], [])
+        for values in ("A=1", 'A="x y" B=c', "A= B=1", "A='x'\"y\""):
+            cmd = f"export {values}; bash -c '{WRITE}'"
+            with self.subTest(values=values):
+                self.assertEqual(
+                    self.urls([({"command": cmd}, "")]),
+                    self.urls([({"command": WRITE}, "")]),
+                )
+
+    def test_an_exported_host_counts_for_the_shell_program(self):
+        # A numeric project id is valid on each server, so another host in the
+        # exported variables keeps the write unresolved.
+        note = "bash -c 'glab api -X POST projects/7/merge_requests/5/notes -f body=x'"
+        for host, known in (("git.example.org", True), ("other.example", False)):
+            cmd = f"export GITLAB_HOST={host}; {note}"
+            with self.subTest(host=host):
+                _urls, data = self.urls([({"command": cmd}, "{}")])
+                self.assertEqual(bool(data["project_id_writes"]), known)
+
+    def test_another_host_in_the_export_keeps_the_stricter_rule(self):
+        # CodeRabbit on 35b8d7f: the write went to the exported host and was
+        # recorded on the configured one.
+        path = "glab api -X POST projects/g%2Fp/merge_requests/5/notes -f body=x"
+        number = "glab api -X POST projects/5/merge_requests/5/notes -f body=x"
+        github = "gh api -X POST repos/o/r/issues/5/comments -f body=x"
+        for export, write in (
+            ("GITLAB_HOST=other.example", path),
+            ("GL_HOST=other.example", path),
+            ("GITLAB_URI=https://other.example", path),
+            ("GITLAB_HOST=git.example.org GITLAB_HOST=other.example", path),
+            ("GITLAB_HOST=", path),
+            ('GITLAB_HOST=git.example.org".other"', number),
+            ("GH_HOST=ghe.example", github),
+            # A second review: these move the call to another host, too.
+            ("GITLAB_API_HOST=other.example", path),
+            ("GITLAB_REPO=https://other.example/g/p", path),
+            ("GLAB_CONFIG_DIR=/x", path),
+            ("XDG_CONFIG_HOME=/x", path),
+            ("GH_CONFIG_DIR=/x", github),
+            ("GIT_DIR=/x", github),
+        ):
+            with self.subTest(export=export):
+                cmd = f"export {export}; bash -c '{write}'"
+                urls, data = self.urls([({"command": cmd}, "{}")])
+                self.assertEqual(
+                    (urls, len(data["unresolved_forge_commands"])), ({}, 1)
+                )
+                self.assertEqual(data["project_id_writes"], [])
+        for export, write in (
+            ("GITLAB_HOST=https://git.example.org/", path),
+            ('GITLAB_HOST="git.example.org"', path),
+            ("GH_HOST=github.com", github),
+        ):
+            with self.subTest(export=export):
+                cmd = f"export {export}; bash -c '{write}'"
+                self.assertEqual(
+                    self.urls([({"command": cmd}, "{}")]),
+                    self.urls([({"command": write}, "{}")]),
+                )
+
     def test_a_folded_heredoc_in_a_shell_program_keeps_the_rule(self):
         # Review of 9def1d4: the program reads like the same commands given
         # directly, also after a backslash-newline in a quoted heredoc.
@@ -2070,6 +2145,28 @@ class TenthRoundTest(unittest.TestCase):
                 f"bash -c '{WRITE}';",
                 f"bash -o pipefail -O extglob --init-file x -c '{WRITE}'",
                 f"bash -c '{WRITE}' _ 5",
+                # Only `export` with fixed values, and only in this shell, is
+                # the same as nothing before the shell.
+                f"A=1; bash -c '{WRITE}'",
+                f"A=1 B=2; bash -c '{WRITE}'",
+                f"declare -x A=1; bash -c '{WRITE}'",
+                f"export -n A; bash -c '{WRITE}'",
+                f"export A; bash -c '{WRITE}'",
+                f"export A=$B; bash -c '{WRITE}'",
+                f"export A=\"$(cat x)\"; bash -c '{WRITE}'",
+                f"export A=`cat x`; bash -c '{WRITE}'",
+                f"export A=1 & bash -c '{WRITE}'",
+                f"export A=1 && bash -c '{WRITE}'",
+                f"export A=1 > f; bash -c '{WRITE}'",
+                f"export A=1; export B=1; bash -c '{WRITE}'",
+                f"export A=1; bash -c '{WRITE}'; true",
+                # Bash reads a carriage return as part of the next word.
+                f"export A=1;\rbash -c '{WRITE}'",
+                # These change which shell starts, or what it runs first.
+                f"export PATH=/x; bash -c '{WRITE}'",
+                f"export HOME=/x; bash -lc '{WRITE}'",
+                f"export A=1 BASH_ENV=/x; bash -c '{WRITE}'",
+                f"export PS4='$(x)'; bash -xc '{WRITE}'",
             )
         )
 
