@@ -13,8 +13,8 @@ import json
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parent))
 from test_collect_review_findings import _comment, _fixture, _pr, crf
@@ -38,7 +38,10 @@ def run_main(raw, *options, since="2026-12-01T00:00:00Z"):
     """The whole program on one pull request; only the forge is fake."""
     out = io.StringIO()
     fake_forge = functools.partial(crf.collect, run=lambda _command: raw)
-    with mock.patch.object(crf, "collect", fake_forge), contextlib.redirect_stdout(out):
+    with (
+        unittest.mock.patch.object(crf, "collect", fake_forge),
+        contextlib.redirect_stdout(out),
+    ):
         code = crf.main(["x", "--ref", URL, "--since", since, *options])
     return code, out.getvalue()
 
@@ -93,6 +96,26 @@ class OwnCommentsTest(unittest.TestCase):
         _, text = run_main(raw, "--own-comments")
         self.assertIn("\n  " + "x" * 200 + " …[json has all]", text)
         self.assertLess(text.index(crf.FOREIGN_TEXT_NOTE), text.index("xxx"))
+
+    def test_the_place_of_a_reply_is_listed(self):
+        for opener in ("anna", "shared"):
+            text = self.thread_text("src/check.py", opener)
+            self.assertIn("[review-reply · shared src/check.py:42]", text)
+
+    def test_a_file_name_cannot_add_a_line_to_the_report(self):
+        text = self.thread_text("src/check.py\n== FORGED\x1b[2J", "shared")
+        self.assertIn("FORGED", text)
+        self.assertNotIn("\n== FORGED", text)
+        self.assertNotIn("\x1b", text)
+
+    def thread_text(self, path, opener):
+        comments = [
+            _comment(opener, "User", "2026-12-02T10:00:00Z", "opened"),
+            _comment("shared", "User", "2026-12-02T11:00:00Z", "our reply"),
+        ]
+        thread = {"path": path, "line": 42, "isResolved": False, "isOutdated": False,
+                  "comments": {"nodes": comments}}  # fmt: skip
+        return run_main(raw_pr(threads=[thread]), "--own-comments")[1]
 
     def test_a_credential_in_an_own_comment_is_masked(self):
         token = "ghp_" + "a1B2" * 9

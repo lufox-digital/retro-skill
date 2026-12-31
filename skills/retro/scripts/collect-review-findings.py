@@ -528,7 +528,7 @@ def _thread(url, entries, meta, commits, out: _Collected, sources) -> None:
     if klass == "self":
         out.add_own(url, sources[0], login, created, body, link, **meta)
     for r_login, _, r_created, r_body, r_link in own:
-        out.add_own(url, sources[1], r_login, r_created, r_body, r_link)
+        out.add_own(url, sources[1], r_login, r_created, r_body, r_link, **meta)
     if klass == "self" and not others:
         return
     last = max((t for e in entries if (t := parse_time(e[2]))), default=None)
@@ -1640,7 +1640,10 @@ def _own_lines(result: dict[str, Any]) -> list[str]:
             body = plain(c["body"])
             verdict = f" {c['state']}" if c.get("state") else ""
             lines += [
-                f"- [{c['source']} · {oneline(str(c['author']))}{_where(c)}]{verdict} {c['created_at']} {c['url'] or c['artefact']}",
+                oneline(
+                    f"- [{c['source']} · {c['author']}{_where(c)}]{verdict}"
+                    f" {c['created_at']} {c['url'] or c['artefact']}"
+                ),
                 "  " + (_clip(body, OWN_LIST_LIMIT, " …[json has all]") or "(empty)"),
             ]
     elif count and listed is None:
