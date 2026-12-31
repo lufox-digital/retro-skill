@@ -2119,11 +2119,18 @@ def _sole_shell_program(command: str) -> str | None:
     and every word before it one of the options in `SOLE_SHELL_FLAG_RE`, so
     `bash x.sh -c '…'` (a script given two arguments), `bash -n -c '…'`
     (nothing runs), `bash -ec '…'` (may stop before the write) and
-    positional arguments after the program stay too."""
+    positional arguments after the program stay too.
+
+    One `export` with fixed values may stand before the shell, in front of a
+    `;` or on a line of its own (`_fixed_export`). The program sees these
+    variables, so the `export` stays in front of the returned text."""
     shell = _shell(command)
     if shell.root.has_error:
         return None
     nodes = [n for n in shell.root.named_children if n.type != "comment"]
+    environment = _fixed_export(shell, nodes)
+    if environment:
+        nodes = nodes[1:]
     if len(nodes) != 1 or nodes[0].type != "command":
         return None
     node = nodes[0]
@@ -2143,7 +2150,41 @@ def _sole_shell_program(command: str) -> str | None:
     text = _single_quoted_value(shell, program)
     if text is None or not _sole_shell_flags(flags):
         return None
-    return None if _program_runs_more(text) else text
+    return None if _program_runs_more(text) else environment + text
+
+
+# What an `export` consists of when bash expands nothing in it.
+FIXED_EXPORT_NODES = frozenset(
+    ["export", "variable_assignment", "variable_name", "=", "word", "number"]
+    + ["raw_string", "string", "string_content", '"', "concatenation"]
+)
+# Variables that change which shell starts, or what it runs before its program.
+SHELL_START_VARIABLES = frozenset({"PATH", "HOME", "BASH_ENV", "ENV", "ZDOTDIR", "PS4"})
+
+
+def _fixed_export(shell: _Shell, nodes: list[Any]) -> str:
+    """The `export A='x' B=y` before a second command, with a `;` behind it, or
+    "" when the first of `nodes` is anything else. An option (`-n`), a name
+    without a value, a name in `SHELL_START_VARIABLES`, an expansion and an
+    `export` in the background (`&`) are anything else."""
+    if len(nodes) != 2 or nodes[0].type != "declaration_command":
+        return ""
+    export, after = nodes
+    if any(c.type != "variable_assignment" for c in export.named_children):
+        return ""
+    stack = list(export.children)
+    while stack:
+        node = stack.pop()
+        if node.type not in FIXED_EXPORT_NODES or (
+            node.type == "variable_name" and shell._word(node) in SHELL_START_VARIABLES
+        ):
+            return ""
+        stack += node.children
+    start, end = (shell._char[i] for i in (export.start_byte, export.end_byte))
+    between = shell.source[end : shell._char[after.start_byte]]
+    if between.strip(" \t\n") not in ("", ";"):
+        return ""
+    return shell.source[start:end] + "; "
 
 
 def _single_quoted_value(shell: _Shell, node) -> str | None:

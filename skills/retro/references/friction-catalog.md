@@ -409,8 +409,8 @@ fill with `--feedback-file`. A push to `refs/for/…` and a `gerrit review` over
 change; a push the server rejected is not. Only a curl the call runs as its own command
 counts, also as the whole program of `bash -c '…'` (see below); one inside a
 heredoc, a script file, a double-quoted shell program, a shell with another
-option (`-e`, `-u`, `-n`, a long option) or a shell beside other commands is
-not seen.
+option (`-e`, `-u`, `-n`, a long option) or a shell beside other commands (one
+`export` with fixed values aside) is not seen.
 Writes through other tools — a script run in a
 later call, a script file the call did not write itself, `wget` or another
 HTTP client — are not seen at all; pass their PRs/MRs with `--pr-list`
@@ -422,9 +422,12 @@ it, written `'\''`, counts as part of it. The program
 is the last word, and the options before it are `-c` with `-l` or `-x` only
 (`-n` runs nothing; `-e` and `-u` keep the next rule). A program that
 holds a write in text, starts a shell or an interpreter itself, or a shell
-name built with `$(…)` keeps the next rule too. A trailing `&` or `;`
-counts as something beside the shell. A program in
-double quotes, or a shell with anything beside it (a redirect, a pipe, a
+name built with `$(…)` keeps the next rule too. One `export` with fixed values,
+followed by a `;` or a line break, may stand before the shell
+(`export GITLAB_HOST='x'; bash -c '…'`): it is read as the first command of the
+program. An `export` of `PATH`, `HOME`, `BASH_ENV`, `ENV`, `ZDOTDIR` or `PS4`
+changes which shell starts or what it runs first, so such a call keeps the next rule. A trailing `&` or `;` counts as something beside the shell. A program in
+double quotes, or a shell with anything else beside it (a redirect, a pipe, a
 second command, an assignment before it), stays under the next rule. A call that holds
 a write in text (a heredoc, a quoted string, or a list-form call such as
 `["gh", "pr", …]`) and also runs a program it carries is unresolved, whether
