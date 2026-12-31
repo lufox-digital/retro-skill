@@ -2733,13 +2733,26 @@ def tickets_in(text: str) -> set[str]:
     }
 
 
+#: The tool that runs a Code Mode script; its text stands in `code`.
+CODE_MODE_TOOL = "REPL"
 # `gh api graphql -F query=@refs.gql`: the query stands in a file.
-# Only a whole shell argument counts: `query=@'/a/refs.gql'.mut` names another file.
+# Only a whole shell argument counts: `query=@'/a/refs.gql'.mut` names another file,
+# and `query=@'/a'/refs.gql` names /a/refs.gql. A part with a blank is none: the
+# quote can be the end of an outer string.
+WORD_PART = r"""(?:'[^'\s]*'|"[^"$`\\\s]*"|[^\s'"$`\\;|&<>()])"""
 QUERY_FILE_RE = re.compile(
-    r"""(?:(["'])query=@([^"'$`\\\n]+)\1"""
-    r"""|(?<!["'\w-])query=@(?:'([^'\n]+)'|"([^"$`\\\n]+)"|([^\s'"$`\\;|&<>()]+)))"""
-    r"""(?=[\s;|&<>)]|$)"""
+    rf"""(?:"query=@[^"$`\\\n]+"{WORD_PART}*|'query=@[^'\n]+'{WORD_PART}*"""
+    rf"""|(?<!["'\w-])query=@{WORD_PART}+)(?=[\s;|&<>)]|$)"""
 )
+# The same argument in the text of a Code Mode script: `query=@` and a variable
+# before the name.
+CODE_QUERY_FILE_RE = re.compile(r"query=@(?:\$\{\w+\}|[\w./-])+")
+
+
+def _query_file(argument: str) -> str:
+    """The path in a match of QUERY_FILE_RE, without the quotes."""
+    word = re.sub(r"""(["'])(.*?)\1""", r"\2", argument)
+    return word.removeprefix("query=@")
 
 
 class _QueryFiles:
@@ -2748,22 +2761,36 @@ class _QueryFiles:
 
     Only a file whose text the transcript shows is known. A later call that
     names the file for anything but `query=@`, or one of its directories as a
-    whole, may have changed it, so the file is unknown again from there on."""
+    whole, may have changed it, so the file is unknown again from there on.
+
+    The text of a Code Mode script is no call where the transcript records the
+    calls of such scripts: a directory in it changes nothing. A file name in it
+    still counts, because the records of a script come only when it ends."""
 
     def __init__(self) -> None:
         self.texts: dict[str, str] = {}
+        self.calls_recorded = False
+
+    def note_record(self, event: dict[str, Any], block: dict[str, Any]) -> None:
+        """A tool call made inside a Code Mode script has a record of its own."""
+        inside = event.get("isVirtual") is True
+        if inside and block.get("name") not in {None, CODE_MODE_TOOL}:
+            self.calls_recorded = True
 
     def note(self, name: str, payload: dict[str, Any], failed: bool) -> None:
         path, text = payload.get("file_path"), payload.get("content")
+        script_text = name == CODE_MODE_TOOL and self.calls_recorded
+        argument = CODE_QUERY_FILE_RE if script_text else QUERY_FILE_RE
         named = "\n".join(
-            QUERY_FILE_RE.sub("", v if isinstance(v, str) else json.dumps(v))
+            argument.sub("", v if isinstance(v, str) else json.dumps(v))
             for v in payload.values()
         )
         for known in list(self.texts):
             parents = [str(p) for p in Path(known).parents if len(p.parts) > 1]
             whole = "|".join(map(re.escape, parents)) or "(?!)"
-            if known.rsplit("/", 1)[-1] in named or re.search(
-                rf"(?:{whole})(?:/[*.]?)?(?=[\s'\";|&)]|$)", named
+            if known.rsplit("/", 1)[-1] in named or (
+                not script_text
+                and re.search(rf"(?:{whole})(?:/[*.]?)?(?=[\s'\";|&)`]|$)", named)
             ):
                 del self.texts[known]
         written = isinstance(path, str) and isinstance(text, str)
@@ -2775,7 +2802,7 @@ class _QueryFiles:
         a plain query, which `_writes` skips."""
 
         def known_query(match: re.Match[str]) -> str:
-            text = self.texts.get(next(g for g in match.groups()[1:] if g))
+            text = self.texts.get(_query_file(match.group(0)))
             if text is None or "mutation" in text:
                 return match.group(0)
             return "query=QUERY"
@@ -2899,6 +2926,7 @@ class _ArtefactScan:
         }
         for block in content or []:
             if isinstance(block, dict) and block.get("type") in handlers:
+                self.query_files.note_record(event, block)
                 handlers[block["type"]](block)
 
 
@@ -2933,6 +2961,7 @@ def _registers_calls_only(scan: _ArtefactScan, event: dict[str, Any]) -> None:
         if not isinstance(block, dict):
             continue
         if block.get("type") == "tool_use":
+            scan.query_files.note_record(event, block)
             scan.tool_use(block)
         elif block.get("type") == "tool_result":
             name, payload = scan.pending.pop(block.get("tool_use_id", ""), ("", {}))

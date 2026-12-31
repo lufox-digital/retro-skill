@@ -108,6 +108,16 @@ $R {SCRIPTS}/collect-review-findings.py --transcript-file t.jsonl > /tmp/r.json;
 $R {SCRIPTS}/find-org-skills.py > /tmp/o.json; echo "org $?"
 $R {SCRIPTS}/steering-size.py --repo /r 2>/dev/null | head -20
 """
+# The same with one shell function around the launcher (run of 2026-12-31).
+FUNCTION_TEXT = f"""set -u
+cd {SCRIPTS}/..
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "{SCRIPTS}/.." ">=3.11")
+run() {{ env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "$@"; }}
+run scripts/detect-mechanical.py --transcript-file t.jsonl > /tmp/m.json 2> /tmp/m.err; echo "mech rc=$?"
+run scripts/collect-review-findings.py --transcript-file t.jsonl > /tmp/r.json; echo "review rc=$?"
+run scripts/find-org-skills.py > /tmp/s.json; echo "skills rc=$?"
+run scripts/steering-size.py --repo /r > /tmp/st.txt 2>&1; echo "steering rc=$?"
+"""
 FILE_SCRIPTS = [
     "collect-review-findings.py",
     "detect-mechanical.py",
@@ -413,6 +423,64 @@ class PhaseCoverage(unittest.TestCase):
             with self.subTest(name):
                 found = _missing(_findings(self._with_file(RUN_TEXT, *steps)))
                 self.assertEqual(found, FILE_SCRIPTS)
+
+    def test_a_call_through_a_shell_function_counts(self):
+        run = _bash("rf", f"bash {RUN_FILE}")
+        launcher = 'env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "$@"'
+        for text in (
+            FUNCTION_TEXT,
+            FUNCTION_TEXT.replace("run() {", "function run {"),
+            FUNCTION_TEXT.replace(launcher, 'python3 "${@}"'),
+            'run() { echo "$@"; }\n' + FUNCTION_TEXT,
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(_findings(self._with_file(text, WRITE, run)), [])
+        # One command line can hold the function too.
+        events = [_command(), *PHASE_2B, *_bash("rf", FUNCTION_TEXT)]
+        self.assertEqual(_findings([*events, _text("B21: none")]), [])
+
+    def test_a_shell_function_that_starts_no_script_is_no_call(self):
+        run = _bash("rf", f"bash {RUN_FILE}")
+        launcher = 'env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "$@"'
+        for name, text in {
+            "prints its arguments": FUNCTION_TEXT.replace(launcher, 'echo "$@"'),
+            "drops its arguments": FUNCTION_TEXT.replace(launcher, "python3 x.py"),
+            "another name": FUNCTION_TEXT.replace("run() {", "start() {"),
+            "only looks the name up": FUNCTION_TEXT.replace(
+                launcher, 'command -v "$@"'
+            ),
+            "defined again for a dry run": FUNCTION_TEXT.replace(
+                launcher + "; }", launcher + '; }\nrun() { echo "$@"; }'
+            ),
+        }.items():
+            with self.subTest(name):
+                found = _missing(_findings(self._with_file(text, WRITE, run)))
+                self.assertEqual(found, FILE_SCRIPTS)
+
+    def test_the_self_check_through_a_function_is_not_phase_1(self):
+        text = FUNCTION_TEXT.replace("t.jsonl", "t.jsonl --since-command retro", 1)
+        events = self._with_file(text, WRITE, _bash("rf", f"bash {RUN_FILE}"))
+        self.assertEqual(_missing(_findings(events)), ["detect-mechanical.py"])
+
+    def test_a_file_with_unknown_text_is_named_in_the_hint(self):
+        run = _bash("rf", f"bash {RUN_FILE}")
+        directory, name = RUN_FILE.rsplit("/", 1)
+        for target in (f" {RUN_FILE} ", f" '{directory}'/{name} ", RUN_FILE):
+            heredoc = _bash("wf", f"cat >{target}<<'E'\n{RUN_TEXT}E")
+            found = _findings(self._with_file(RUN_TEXT, heredoc, run))
+            self.assertEqual(_missing(found), FILE_SCRIPTS)
+            for finding in found:
+                self.assertIn(f"does not read: {RUN_FILE}. Look", finding["hint"])
+        # A file that is known, that was only checked, or that the run did not write.
+        for steps in (
+            (WRITE,),
+            (heredoc, _bash("rf", f"bash -n {RUN_FILE}")),
+            (_bash("rf", "bash /p/pr-status.sh > /p/pr-status.sh.log"),),
+        ):
+            found = _findings(self._with_file(RUN_TEXT, *steps))
+            self.assertEqual(_missing(found), FILE_SCRIPTS)
+            for finding in found:
+                self.assertNotIn("does not read", finding["hint"])
 
     def test_a_parallel_write_counts_from_where_it_was_issued(self):
         run = _bash("rf", f"bash {RUN_FILE}")

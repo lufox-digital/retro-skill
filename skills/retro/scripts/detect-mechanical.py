@@ -3088,6 +3088,8 @@ _A22_WRAPPER_VALUES = {
     "exec": set(),
     "command": set(),
 }
+# They look a name up and run nothing.
+_A22_LOOKUPS = (["command", "-v"], ["command", "-V"])
 _A22_UV_RUN_VALUES = {
     "--python",
     "-p",
@@ -3276,7 +3278,7 @@ def _a22_word(node, data: bytes) -> str:
 
 
 def _wrapped_script(
-    argv: list[str], i: int, script: str, files: dict[str, str]
+    argv: list[str], i: int, script: str, files: dict[str, str | None]
 ) -> list[list[str]]:
     """The runs of script that a shell script at argv[i] starts.
 
@@ -3292,11 +3294,16 @@ def _wrapped_script(
         and _basename(argv[i + 1]) == script
     ):
         return [argv[i + 2 :]]
-    text = files.get(argv[i]) if i < len(argv) else None
+    if i >= len(argv):
+        return []
+    # None marks a file that ran and whose text the transcript does not show.
+    text = files.setdefault(argv[i], None)
     return _shell_calls(text, script, {}) if text else []
 
 
-def _shell_run(args: list[str], script: str, files: dict[str, str]) -> list[list[str]]:
+def _shell_run(
+    args: list[str], script: str, files: dict[str, str | None]
+) -> list[list[str]]:
     """The runs of script that bash or sh starts with these arguments: the
     commands of -c, or a script file. With -n the shell only checks the syntax."""
     try:
@@ -3313,7 +3320,7 @@ def _shell_run(args: list[str], script: str, files: dict[str, str]) -> list[list
 
 
 def _script_tails(
-    argv: list[str], script: str, files: dict[str, str]
+    argv: list[str], script: str, files: dict[str, str | None]
 ) -> list[list[str]]:
     """The arguments after script for each run of it that argv starts."""
     i, launched = 0, False
@@ -3323,7 +3330,7 @@ def _script_tails(
         if program == script:
             # A bare name is no path: the shell looks it up and fails.
             return [argv[i + 1 :]] if program != word or launched else []
-        if program in _A22_WRAPPER_VALUES:
+        if program in _A22_WRAPPER_VALUES and argv[i : i + 2] not in _A22_LOOKUPS:
             i = _skip_options(argv, i + 1, _A22_WRAPPER_VALUES[program])
             if program == "env":
                 while i < len(argv) and "=" in argv[i]:
@@ -3351,25 +3358,44 @@ def _script_tails(
     return []
 
 
-def _shell_calls(text: str, script: str, files: dict[str, str]) -> list[list[str]]:
-    """The argument lists of the commands in shell text that run script."""
+def _shell_calls(
+    text: str, script: str, files: dict[str, str | None]
+) -> list[list[str]]:
+    """The argument lists of the commands in shell text that run script.
+
+    A shell function that passes its arguments on, such as
+    `run() { uv run --python "$PY" "$@"; }`, stands for the command in it.
+    """
     data = text.encode("utf-8", "surrogatepass")
-    tails: list[list[str]] = []
-    stack = [(_bash_parser().parse(data).root_node, False)]
+    commands: list[list[str]] = []
+    # A function is its name and its position: the last definition counts.
+    launchers: dict[tuple[str, int], list[list[str]]] = {}
+    last: dict[str, int] = {}
+    stack: list[tuple] = [(_bash_parser().parse(data).root_node, None)]
     while stack:
-        node, in_heredoc = stack.pop()
-        in_heredoc = in_heredoc or node.type == "heredoc_body"
-        if node.type == "command" and not in_heredoc:
+        node, function = stack.pop()
+        if node.type == "heredoc_body":
+            continue
+        if node.type == "function_definition":
+            name = _a22_word(node.child_by_field_name("name"), data)
+            function = (name, node.start_byte)
+            last[name] = max(last.get(name, 0), node.start_byte)
+        if node.type == "command":
             words = [node.child_by_field_name("name")]
             words += node.children_by_field_name("argument")
             argv = [_a22_word(w, data) for w in words if w is not None]
-            tails.extend(_script_tails(argv, script, files))
-        stack.extend((child, in_heredoc) for child in node.named_children)
-    return tails
+            commands.append(argv)
+            if function and argv and argv[-1] in {"$@", "$" + "{@}"}:
+                launchers.setdefault(function, []).append(argv[:-1])
+        stack.extend((child, function) for child in node.named_children)
+    for argv in filter(None, list(commands)):
+        heads = launchers.get((argv[0], last.get(argv[0], -1)), [])
+        commands += [head + argv[1:] for head in heads]
+    return [tail for argv in commands for tail in _script_tails(argv, script, files)]
 
 
 def _script_calls(
-    inp: dict, script: str, read_code: bool, files: dict[str, str]
+    inp: dict, script: str, read_code: bool, files: dict[str, str | None]
 ) -> list[list[str]]:
     """The argument lists of the calls of script in a Bash or Code Mode input.
 
@@ -3398,12 +3424,18 @@ def _script_calls(
     return tails
 
 
-def _script_called(uses: list, since: int, script: str, read_code: bool) -> bool:
+def _script_called(
+    uses: list,
+    since: int,
+    script: str,
+    read_code: bool,
+    files: dict[str, str | None],
+) -> bool:
     """Whether a call from event since on runs script, also through a shell file
     that the session wrote before that call with Write (in a Code Mode script:
     a recorded write()). The file is matched by its path as the call spells it. A later
-    Edit of the file is not applied to its text."""
-    files: dict[str, str] = {}
+    Edit of the file is not applied to its text. files, empty at the start, then
+    maps each such file to its text, and to None when the text is not known."""
     # uses is in the order of the results; parallel calls can finish in another.
     for i, name, inp, _result, is_error in sorted(uses, key=lambda use: use[0]):
         inp = inp or {}
@@ -3413,6 +3445,14 @@ def _script_called(uses: list, since: int, script: str, read_code: bool) -> bool
         elif i >= since and _script_calls(inp, script, read_code, files):
             return True
     return False
+
+
+def _shell_wrote(uses: list, path: str) -> bool:
+    """Whether a command of uses redirects its output into path, as a heredoc does."""
+    write = re.compile(rf"(?:>|\btee(?:\s+-a)?)\s*{re.escape(path)}(?=[\s;|&<>)]|$)")
+    texts = (_shell_text(inp or {}) for _i, _n, inp, _r, _e in uses)
+    # The quotes can stand anywhere in the path: '/tmp/x'/run.sh.
+    return any(write.search(re.sub("[\"']", "", text)) for text in texts)
 
 
 def _codex_catalogue(tail: list[str]) -> bool:
@@ -3452,8 +3492,14 @@ def signal_phase_coverage(
     found = []
     for script in A22_REQUIRED[mode]:
         since = 0 if script in A22_SESSION_CACHED else since_event
-        if _script_called(uses, since, script, read_code):
+        files: dict[str, str | None] = {}
+        if _script_called(uses, since, script, read_code, files):
             continue
+        unread = [
+            mask(path)
+            for path, text in files.items()
+            if text is None and _shell_wrote(run, path)
+        ]
         if script == A22_INSTALLED and any(
             _codex_catalogue(tail)
             for _i, _n, inp, _r, _e in run
@@ -3472,6 +3518,12 @@ def signal_phase_coverage(
                     f"{RETRO_SCRIPT_PHASES[script]} of this {mode} has no call of "
                     f"{script}. A deviation line explains a skip; it does not "
                     "replace the call."
+                    + (
+                        " The run also wrote and started shell files whose text "
+                        f"A22 does not read: {', '.join(unread)}. Look there first."
+                        if unread
+                        else ""
+                    )
                 ),
             }
         )
