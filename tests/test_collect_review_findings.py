@@ -2017,6 +2017,47 @@ class TenthRoundTest(unittest.TestCase):
                 _urls, data = self.urls([({"command": cmd}, "{}")])
                 self.assertEqual(bool(data["project_id_writes"]), known)
 
+    def test_another_host_in_the_export_keeps_the_stricter_rule(self):
+        # CodeRabbit on 35b8d7f: the write went to the exported host and was
+        # recorded on the configured one.
+        path = "glab api -X POST projects/g%2Fp/merge_requests/5/notes -f body=x"
+        number = "glab api -X POST projects/5/merge_requests/5/notes -f body=x"
+        github = "gh api -X POST repos/o/r/issues/5/comments -f body=x"
+        for export, write in (
+            ("GITLAB_HOST=other.example", path),
+            ("GL_HOST=other.example", path),
+            ("GITLAB_URI=https://other.example", path),
+            ("GITLAB_HOST=git.example.org GITLAB_HOST=other.example", path),
+            ("GITLAB_HOST=", path),
+            ('GITLAB_HOST=git.example.org".other"', number),
+            ("GH_HOST=ghe.example", github),
+            # A second review: these move the call to another host, too.
+            ("GITLAB_API_HOST=other.example", path),
+            ("GITLAB_REPO=https://other.example/g/p", path),
+            ("GLAB_CONFIG_DIR=/x", path),
+            ("XDG_CONFIG_HOME=/x", path),
+            ("GH_CONFIG_DIR=/x", github),
+            ("GIT_DIR=/x", github),
+        ):
+            with self.subTest(export=export):
+                cmd = f"export {export}; bash -c '{write}'"
+                urls, data = self.urls([({"command": cmd}, "{}")])
+                self.assertEqual(
+                    (urls, len(data["unresolved_forge_commands"])), ({}, 1)
+                )
+                self.assertEqual(data["project_id_writes"], [])
+        for export, write in (
+            ("GITLAB_HOST=https://git.example.org/", path),
+            ('GITLAB_HOST="git.example.org"', path),
+            ("GH_HOST=github.com", github),
+        ):
+            with self.subTest(export=export):
+                cmd = f"export {export}; bash -c '{write}'"
+                self.assertEqual(
+                    self.urls([({"command": cmd}, "{}")]),
+                    self.urls([({"command": write}, "{}")]),
+                )
+
     def test_a_folded_heredoc_in_a_shell_program_keeps_the_rule(self):
         # Review of 9def1d4: the program reads like the same commands given
         # directly, also after a backslash-newline in a quoted heredoc.

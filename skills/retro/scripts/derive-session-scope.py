@@ -2106,7 +2106,7 @@ NESTED_PROGRAM_HEADS = SHELLS | {
 }
 
 
-def _sole_shell_program(command: str) -> str | None:
+def _sole_shell_program(command: str, gitlab_host: str | None = None) -> str | None:
     """The program of a call that is nothing but one shell given a program in
     single quotes (`bash -c 'cd /x && glab mr note 5 …'`), or None.
 
@@ -2123,12 +2123,13 @@ def _sole_shell_program(command: str) -> str | None:
 
     One `export` with fixed values may stand before the shell, in front of a
     `;` or on a line of its own (`_fixed_export`). The program sees these
-    variables, so the `export` stays in front of the returned text."""
+    variables, so the `export` stays in front of the returned text. A caller that
+    attributes a write passes the `gitlab_host` it attributes to."""
     shell = _shell(command)
     if shell.root.has_error:
         return None
     nodes = [n for n in shell.root.named_children if n.type != "comment"]
-    environment = _fixed_export(shell, nodes)
+    environment = _fixed_export(shell, nodes, gitlab_host)
     if environment:
         nodes = nodes[1:]
     if len(nodes) != 1 or nodes[0].type != "command":
@@ -2158,26 +2159,46 @@ FIXED_EXPORT_NODES = frozenset(
     ["export", "variable_assignment", "variable_name", "=", "word", "number"]
     + ["raw_string", "string", "string_content", '"', "concatenation"]
 )
-# Variables that change which shell starts, or what it runs before its program.
-SHELL_START_VARIABLES = frozenset({"PATH", "HOME", "BASH_ENV", "ENV", "ZDOTDIR", "PS4"})
+# Variables that can change which program runs, or the host and the repository
+# that a write of gh, glab or git goes to.
+READ_BY_A_TOOL_RE = re.compile(
+    r"PATH|HOME|ENV|ZDOTDIR|PS4|(?:BASH|LD_|XDG_|GIT_|GH_|GITHUB_|GL_|GLAB_|GITLAB_)\w*"
+)
+GITLAB_HOST_VARIABLES = frozenset({"GITLAB_HOST", "GITLAB_URI", "GL_HOST"})
 
 
-def _fixed_export(shell: _Shell, nodes: list[Any]) -> str:
+def _changes_no_target(shell: _Shell, assignment, gitlab_host: str | None) -> bool:
+    """Whether a write lands in the same place with this assignment in front: a
+    variable that no tool of the write reads, or a host variable whose whole
+    value is the host this run knows."""
+    name = shell._word(assignment.child_by_field_name("name"))
+    known = GITHUB_HOST if name == "GH_HOST" else gitlab_host
+    if name == "GH_HOST" or name in GITLAB_HOST_VARIABLES:
+        value = assignment.child_by_field_name("value")
+        host = _word(shell, value) if value is not None else ""
+        host = host.removeprefix("https://").removeprefix("http://").rstrip("/")
+        return gitlab_host is None or host == known
+    return READ_BY_A_TOOL_RE.fullmatch(name) is None
+
+
+def _fixed_export(shell: _Shell, nodes: list[Any], gitlab_host: str | None) -> str:
     """The `export A='x' B=y` before a second command, with a `;` behind it, or
     "" when the first of `nodes` is anything else. An option (`-n`), a name
-    without a value, a name in `SHELL_START_VARIABLES`, an expansion and an
-    `export` in the background (`&`) are anything else."""
+    without a value, an expansion, an `export` in the background (`&`) and a
+    variable that can change the target (`_changes_no_target`) are anything
+    else. Without a `gitlab_host` every host counts as known."""
     if len(nodes) != 2 or nodes[0].type != "declaration_command":
         return ""
     export, after = nodes
-    if any(c.type != "variable_assignment" for c in export.named_children):
-        return ""
+    for assignment in export.named_children:
+        if assignment.type != "variable_assignment" or not _changes_no_target(
+            shell, assignment, gitlab_host
+        ):
+            return ""
     stack = list(export.children)
     while stack:
         node = stack.pop()
-        if node.type not in FIXED_EXPORT_NODES or (
-            node.type == "variable_name" and shell._word(node) in SHELL_START_VARIABLES
-        ):
+        if node.type not in FIXED_EXPORT_NODES:
             return ""
         stack += node.children
     start, end = (shell._char[i] for i in (export.start_byte, export.end_byte))
@@ -2558,7 +2579,7 @@ def _forge_write_artefacts(
     # with the call around it, so folding it again finds nothing.
     folded = folded or _joined(command) != command
     command = _joined(command)
-    program = _sole_shell_program(command)
+    program = _sole_shell_program(command, gitlab_host)
     if program is not None:
         return _forge_write_artefacts(program, result, gitlab_host, failed, folded)
     call = _Call(command, result, gitlab_host, failed)
