@@ -185,6 +185,9 @@ class TestSchichtA(unittest.TestCase):
             # As Claude Code recorded it for a script that uses .cwd().
             "cd '/home/cybot/projects' && timeout 60 tail -f /dev/null",
             r"cd '/home/o'\''brien' && timeout 60 tail -f /dev/null",
+            # As a Code Mode script recorded it 16 times in one session.
+            "bash -c 'timeout 20 tail -f /dev/null'",
+            "cd '/home/cybot/projects' && bash -c 'timeout 20 tail -f /dev/null'",
         ):
             with self.subTest(command=command):
                 evs = tool_use_pair(
@@ -215,6 +218,13 @@ class TestSchichtA(unittest.TestCase):
             ("cd '/p'$(make)'/q' && timeout 60 tail -f /dev/null", "Exit code 124"),
             ("cd $(make) && timeout 60 tail -f /dev/null", "Exit code 124"),
             ("cd\n'/p' && timeout 60 tail -f /dev/null", "Exit code 124"),
+            ("bash -c 'timeout 60 make check'", "Exit code 124"),
+            ("bash -c 'make; timeout 60 tail -f /dev/null'", "Exit code 124"),
+            ("bash -c 'timeout 60 tail -f /dev/null'; make", "Exit code 124"),
+            ("bash -c 'timeout 60 tail -f /dev/null' && make", "Exit code 124"),
+            ("bash -c 'timeout 60 tail -f /dev/null", "Exit code 124"),
+            ("bash -c 'timeout 60 tail\n-f /dev/null'", "Exit code 124"),
+            ("timeout 60 tail\n-f /dev/null", "Exit code 124"),
             ("timeout 60 tail -f /dev/null", "Exit code 137"),
             ("timeout 60 tail -f /dev/null", "Exit code 124\ntail: error"),
             ("timeout 60 tail -f app.log", INOTIFY_WAIT),
