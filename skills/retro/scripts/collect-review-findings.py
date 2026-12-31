@@ -496,7 +496,7 @@ class _Collected:
         self.findings: list[dict[str, Any]] = []
         self.own: list[dict[str, Any]] = []
 
-    def add_own(self, url, source, author, created, body, link) -> None:
+    def add_own(self, url, source, author, created, body, link, **extra) -> None:
         self.own.append(
             {
                 "artefact": url,
@@ -505,6 +505,7 @@ class _Collected:
                 "created_at": created,
                 "body": _masking.mask(body or ""),
                 "url": link,
+                **extra,
             }
         )
 
@@ -525,7 +526,7 @@ def _thread(url, entries, meta, commits, out: _Collected, sources) -> None:
     ]
     own = [r for r in replies if r[1] == "self"]
     if klass == "self":
-        out.add_own(url, sources[0], login, created, body, link)
+        out.add_own(url, sources[0], login, created, body, link, **meta)
     for r_login, _, r_created, r_body, r_link in own:
         out.add_own(url, sources[1], r_login, r_created, r_body, r_link)
     if klass == "self" and not others:
@@ -610,7 +611,13 @@ def _gh_reviews(pr, url, commits, self_logins, out: _Collected) -> None:
         stamp = review.get("submittedAt")
         if klass == "self":
             out.add_own(
-                url, "review", login, stamp, review.get("body"), review.get("url")
+                url,
+                "review",
+                login,
+                stamp,
+                review.get("body"),
+                review.get("url"),
+                state=state,
             )
             continue
         # A bot approval is never a finding, whatever its text (auto-approve
@@ -1631,8 +1638,9 @@ def _own_lines(result: dict[str, Any]) -> list[str]:
         lines += ["", f"Comments under your own account: {count}"]
         for c in listed:
             body = plain(c["body"])
+            verdict = f" {c['state']}" if c.get("state") else ""
             lines += [
-                f"- [{c['source']} · {oneline(str(c['author']))}] {c['created_at']} {c['url'] or c['artefact']}",
+                f"- [{c['source']} · {oneline(str(c['author']))}{_where(c)}]{verdict} {c['created_at']} {c['url'] or c['artefact']}",
                 "  " + (_clip(body, OWN_LIST_LIMIT, " …[json has all]") or "(empty)"),
             ]
     elif count and listed is None:

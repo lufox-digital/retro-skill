@@ -108,13 +108,16 @@ which time to take and what to add to the file. When the installed skill has no 
 script, read the comments through its other scripts.
 A GitHub or GitLab issue goes in with `--ref <URL>` instead.
 
-**A person can write under the same account as you.** Their objection is then no
-finding. When the text output counts comments under your own account, or
+**A person can write under the same account as you.** The collector does not count their
+objection as a finding. When the text output counts comments under your own account, or
 `own_comment_count` is above 0, run the collector again with `--own-comments` and
 read `own_comments`. The same helps when another session can have reviewed under this
-account. Treat a comment of unclear origin as the person's. Supplied feedback only
-counts such comments (`self_comments`): read them in the tracker, in Jira with
-`jira-feedback.py --own-comments`.
+account. Treat a comment of unclear origin as the person's. Decide each comment of the
+person or of another session like a Phase 1b finding (B18–B20, D4). Supplied feedback only
+counts such comments (`self_comments`): read them in the tracker, and add them to
+`findings` of the feedback file as `references/feedback-contract.md` § Jira says. For Jira,
+`jira-feedback.py --own-comments` lists them; when the installed version does not know the
+option, read the comments of the ticket through the other scripts of that skill.
 
 A reviewer often repairs a defect during the review and lets the ticket pass; no
 PR or MR shows that work. Look in each review for these parts, and decide each

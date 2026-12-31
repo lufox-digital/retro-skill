@@ -161,6 +161,15 @@ class EverySourceTest(unittest.TestCase):
         self.assertEqual(self.sources(parsed), [("issue-comment", OBJECTION[:12])])
 
 
+class VerdictTest(unittest.TestCase):
+    def test_a_review_without_text_shows_its_verdict(self):
+        review = {"state": "CHANGES_REQUESTED", "body": "", "url": "https://r",
+                  "submittedAt": "2026-12-02T12:00:00Z",
+                  "author": {"login": "shared", "__typename": "User"}}  # fmt: skip
+        _, text = run_main(raw_pr(reviews=[review]), "--own-comments")
+        self.assertIn("[review · shared] CHANGES_REQUESTED 2026-12-02T12:00:00Z", text)
+
+
 class SuppliedFeedbackTest(unittest.TestCase):
     def test_supplied_comments_are_named_as_only_counted(self):
         out = io.StringIO()

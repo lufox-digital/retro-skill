@@ -16,8 +16,8 @@ read "no finding".
 
 ## Decision
 
-1. The text output says how many comments of the own account it does not list.
-   `own_comment_count` in the JSON holds that number.
+1. The text output says how many comments of the own account since `--since` it
+   does not list. `own_comment_count` in the JSON holds that number.
 2. `--own-comments` lists them, in the JSON in the field `own_comments`.
 3. They are no findings. `self_comments` keeps its meaning, and so does the
    fast exit of ADR-025.
