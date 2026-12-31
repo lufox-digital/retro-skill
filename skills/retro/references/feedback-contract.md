@@ -131,6 +131,8 @@ Each finding requires `source`, `author`, `author_class` (`self`, `bot`, `human`
 `created_at` (ISO 8601 with a UTC offset), and string `body`. The integration
 classifies account identity; Retro does not guess provider-specific account
 formats. `self` entries are counted, not emitted as somebody else's feedback.
+`--own-comments` does not list them either: it lists the comments that the
+collector reads itself on GitHub and GitLab.
 A review that another session or person wrote under the same account is not
 `self`: classify it as `bot` or `human`, or its findings are lost.
 Optional fields are `url`, boolean `resolved` and `report`, `path` (string or

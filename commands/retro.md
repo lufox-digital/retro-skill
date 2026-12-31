@@ -106,9 +106,16 @@ file: `jira-feedback.py "<JQL>" --since <time> --write-feedback <file>` (its ref
 `${CLAUDE_PLUGIN_ROOT}/skills/retro/references/feedback-contract.md` § Jira: it says
 which time to take and what to add to the file. When the installed skill has no such
 script, read the comments through its other scripts.
-A GitHub or GitLab issue goes in with `--ref <URL>` instead. In both cases a comment
-of the own account is only counted (`self_comments`), so read the ticket yourself when
-another session can have reviewed under this account.
+A GitHub or GitLab issue goes in with `--ref <URL>` instead.
+
+**A person can write under the same account as you.** Their objection is then no
+finding. When the text output counts comments under your own account, or
+`own_comment_count` is above 0, run the collector again with `--own-comments` and
+read `own_comments`. The same helps when another session can have reviewed under this
+account. Treat a comment of unclear origin as the person's. Supplied feedback only
+counts such comments (`self_comments`): read them in the tracker, in Jira with
+`jira-feedback.py --own-comments`.
+
 A reviewer often repairs a defect during the review and lets the ticket pass; no
 PR or MR shows that work. Look in each review for these parts, and decide each
 part separately:
