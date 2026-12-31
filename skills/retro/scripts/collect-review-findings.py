@@ -47,11 +47,14 @@ finding is preferred. Read it together with `resolved` and `last_self_reply`.
 `self` is the account running the native readers (GitHub `viewer`, GitLab
 `user`) plus every `--self-login`. External integrations classify their own
 accounts before supplying feedback; login names do not identify people across
-systems.
+systems. A person can share the account with the agent. Their comments are no
+findings, because the forge names the same author for both: the output says how
+many there are, and `--own-comments` lists them.
 
 Usage:
     collect-review-findings.py --transcript-file <session.jsonl> [--since ISO]
-        [--scan-since ISO] [--include-mentioned] [--output-format text|json]
+        [--scan-since ISO] [--include-mentioned] [--own-comments]
+        [--output-format text|json]
     collect-review-findings.py --ref <artifact URL or unresolved short reference> [--ref …]
     collect-review-findings.py --transcript-file <session.jsonl> --pr-list <opened.jsonl>
 
@@ -486,11 +489,25 @@ def _gh_class(node: dict[str, Any], self_logins: set[str]) -> tuple[str | None, 
 
 
 class _Collected:
-    """Findings of one artefact, plus the count of the agent's own entries."""
+    """Findings of one artefact, and the entries under the own account. A person
+    can share that account with the agent, so they are kept, not only counted."""
 
     def __init__(self) -> None:
         self.findings: list[dict[str, Any]] = []
-        self.self_count = 0
+        self.own: list[dict[str, Any]] = []
+
+    def add_own(self, url, source, author, created, body, link, **extra) -> None:
+        self.own.append(
+            {
+                "artefact": url,
+                "source": source,
+                "author": author,
+                "created_at": created,
+                "body": _masking.mask(body or ""),
+                "url": link,
+                **extra,
+            }
+        )
 
 
 def _thread(url, entries, meta, commits, out: _Collected, sources) -> None:
@@ -508,8 +525,11 @@ def _thread(url, entries, meta, commits, out: _Collected, sources) -> None:
         r for r in replies if r[1] != "self" and not (r[1] == "bot" and r[0] == login)
     ]
     own = [r for r in replies if r[1] == "self"]
+    if klass == "self":
+        out.add_own(url, sources[0], login, created, body, link, **meta)
+    for r_login, _, r_created, r_body, r_link in own:
+        out.add_own(url, sources[1], r_login, r_created, r_body, r_link, **meta)
     if klass == "self" and not others:
-        out.self_count += 1 + len(own)  # the agent talking to itself
         return
     last = max((t for e in entries if (t := parse_time(e[2]))), default=None)
     common = {
@@ -518,9 +538,7 @@ def _thread(url, entries, meta, commits, out: _Collected, sources) -> None:
         "last_self_reply": _masking.mask(own[-1][3]) if own else None,
         "last_activity": last.isoformat() if last else None,
     }
-    if klass == "self":
-        out.self_count += 1
-    else:
+    if klass != "self":
         out.findings.append(
             finding(
                 url,
@@ -534,7 +552,6 @@ def _thread(url, entries, meta, commits, out: _Collected, sources) -> None:
                 commit_after=first_commit_after(commits, parse_time(created)),
             )
         )
-    out.self_count += len(own)
     for r_login, r_class, r_created, r_body, r_link in others:
         out.findings.append(
             finding(
@@ -591,8 +608,17 @@ def _gh_reviews(pr, url, commits, self_logins, out: _Collected) -> None:
         # are listed on their own. A verdict without text still counts.
         if state == "COMMENTED" and not (review.get("body") or "").strip():
             continue
+        stamp = review.get("submittedAt")
         if klass == "self":
-            out.self_count += 1
+            out.add_own(
+                url,
+                "review",
+                login,
+                stamp,
+                review.get("body"),
+                review.get("url"),
+                state=state,
+            )
             continue
         # A bot approval is never a finding, whatever its text (auto-approve
         # workflows write one), nor is one GitHub dismissed on a later push. A
@@ -602,7 +628,6 @@ def _gh_reviews(pr, url, commits, self_logins, out: _Collected) -> None:
         approval = state == "APPROVED" or was.get(review.get("url")) == "APPROVED"
         if klass == "bot" and (approval or (state == "DISMISSED" and empty)):
             continue
-        stamp = review.get("submittedAt")
         out.findings.append(
             finding(
                 url,
@@ -621,10 +646,12 @@ def _gh_reviews(pr, url, commits, self_logins, out: _Collected) -> None:
 def _gh_comments(node, url, source, commits, self_logins, out: _Collected) -> None:
     for comment in _nodes(node, "comments"):
         login, klass = _gh_class(comment, self_logins)
-        if klass == "self":
-            out.self_count += 1
-            continue
         stamp = comment.get("createdAt")
+        if klass == "self":
+            out.add_own(
+                url, source, login, stamp, comment.get("body"), comment.get("url")
+            )
+            continue
         extra = (
             {"commit_after": first_commit_after(commits, parse_time(stamp))}
             if commits is not None
@@ -682,7 +709,8 @@ def parse_github_pr(raw: dict[str, Any], self_logins: set[str]) -> dict[str, Any
         "state": pr.get("state"),
         "commits": len(commits),
         "findings": out.findings,
-        "self_comments": out.self_count,
+        "self_comments": len(out.own),
+        "own": out.own,
         "linked": sorted(set(linked)),
         "tickets": [
             k
@@ -710,7 +738,8 @@ def parse_github_issue(raw: dict[str, Any], self_logins: set[str]) -> dict[str, 
         "title": _mask_opt(issue.get("title")),
         "state": issue.get("state"),
         "findings": out.findings,
-        "self_comments": out.self_count,
+        "self_comments": len(out.own),
+        "own": out.own,
         "linked": [],
         "tickets": tickets_named(issue.get("title", ""), ""),
         "truncated": _gh_truncated(issue, "comments"),
@@ -829,7 +858,8 @@ def parse_gitlab(raw: dict[str, Any], self_logins: set[str]) -> dict[str, Any]:
         "state": item.get("state"),
         "commits": len(commits) if is_mr else None,
         "findings": out.findings,
-        "self_comments": out.self_count,
+        "self_comments": len(out.own),
+        "own": out.own,
         "linked": sorted(set(linked)),
         "tickets": tickets_named(item.get("title", ""), branch),
         "truncated": [],  # --paginate reads every page
@@ -1208,6 +1238,7 @@ def collect(
     seen: set[tuple[str, str]] = set()
     artefacts: list[dict[str, Any]] = []
     findings: list[dict[str, Any]] = []
+    own: list[dict[str, Any]] = []
     earlier = 0
     placeholders: list[str] = []
 
@@ -1228,6 +1259,7 @@ def collect(
             continue
         if not _new_identity(seen, item, parsed):
             continue
+        own += _split_by_since(parsed.pop("own", []), since)[0]
         kept, skipped = _split_by_since(parsed.pop("findings"), since)
         earlier += skipped
         findings += kept
@@ -1249,6 +1281,8 @@ def collect(
         "artefacts": _masked_text(artefacts),
         "findings": _masked_text(findings),
         "findings_before_since": earlier,
+        "own_comment_count": len(own),
+        "own_comments": _masked_text(own),
         "placeholders_skipped": placeholders,
         "complete": all(_read_whole(a) for a in artefacts),
     }
@@ -1588,6 +1622,48 @@ def _clip(text: str, limit: int, marker: str) -> str:
     return text[:limit] + (marker if len(text) > limit else "")
 
 
+OWN_LIST_LIMIT = 200
+
+
+def _count(number: int) -> str:
+    return f"{number} comment" + ("" if number == 1 else "s")
+
+
+def _own_lines(result: dict[str, Any]) -> list[str]:
+    """The comments under the own account, or how many there are and how to list
+    them. Supplied feedback holds a number only, so its part is named apart."""
+    lines = []
+    listed, count = result.get("own_comments"), result.get("own_comment_count", 0)
+    if listed:
+        lines += ["", f"Comments under your own account: {count}"]
+        for c in listed:
+            body = plain(c["body"])
+            verdict = f" {c['state']}" if c.get("state") else ""
+            lines += [
+                oneline(
+                    f"- [{c['source']} · {c['author']}{_where(c)}]{verdict}"
+                    f" {c['created_at']} {c['url'] or c['artefact']}"
+                ),
+                "  " + (_clip(body, OWN_LIST_LIMIT, " …[json has all]") or "(empty)"),
+            ]
+    elif count and listed is None:
+        lines.append(
+            f"{_count(count)} under your own account not listed, --own-comments shows"
+            f" {'it' if count == 1 else 'them'}"
+        )
+    supplied = sum(
+        a.get("self_comments", 0)
+        for a in result["artefacts"]
+        if a.get("evidence") == "provided"
+    )
+    if supplied:
+        lines.append(
+            f"{_count(supplied)} under your own account in the supplied feedback,"
+            " which only counts them: read them in the tracker"
+        )
+    return lines
+
+
 def _render_artefact(a: dict[str, Any], own: list[dict[str, Any]]) -> list[str]:
     lines = [
         "",
@@ -1623,13 +1699,13 @@ FOREIGN_TEXT_NOTE = (
 
 def render_text(result: dict[str, Any], mentioned_skipped: int = 0) -> str:
     lines = _tally(result, mentioned_skipped)
-    if result["findings"]:
+    if result["findings"] or result.get("own_comments"):
         lines.append(FOREIGN_TEXT_NOTE)
     for a in result["artefacts"]:
         own = [f for f in result["findings"] if f["artefact"] == a["url"]]
         if a["fetched"] and own:
             lines += _render_artefact(a, own)
-    return "\n".join(lines)
+    return "\n".join(lines + _own_lines(result))
 
 
 def gitlab_hosts_from(named: list[str], env: str | None) -> tuple[str, ...]:
@@ -1780,6 +1856,12 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--include-mentioned", action="store_true")
     parser.add_argument("--self-login", action="append", default=[])
     parser.add_argument(
+        "--own-comments",
+        action="store_true",
+        help="also list the comments under your own account, for an account that a"
+        " person and an agent share; in JSON as own_comments, never as findings",
+    )
+    parser.add_argument(
         "--feedback-file",
         type=Path,
         action="append",
@@ -1837,6 +1919,8 @@ def main(argv: list[str]) -> int:
         external=external,
         gitlab_hosts=gitlab_hosts,
     )
+    if not args.own_comments:
+        result["own_comments"] = None
     result["unresolved_forge_commands"] = unresolved
     # Review threads named only by node id: the PR each one resolved to, and
     # why a lookup of a thread or of a numeric project id failed. A failed write stays in unresolved_forge_commands.
