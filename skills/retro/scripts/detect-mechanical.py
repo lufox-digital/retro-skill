@@ -1375,9 +1375,9 @@ def shape_histogram(tool_uses) -> dict[str, list[int]]:
 # it in the call, and any other command that runs out of time, stays an error.
 # One prefix is allowed: the directory change Claude Code's Code Mode writes in
 # front of a command that a script runs with .cwd(). It quotes the directory.
-# The prefix stays on one line: after a newline the quoted path is a command.
+# All of it stays on one line: after a newline the rest is another command.
 # The wait may also be the whole program of one `bash -c '…'`.
-_WAIT = r"timeout\s+\d+(?:\.\d+)?[smhd]?\s+tail\s+-f\s+/dev/null"
+_WAIT = r"timeout[ \t]+\d+(?:\.\d+)?[smhd]?[ \t]+tail[ \t]+-f[ \t]+/dev/null"
 PLANNED_WAIT = re.compile(
     r"(?:cd[ \t]+'[^']*'(?:\\''[^']*')*[ \t]+&&[ \t]+)?"
     rf"(?:{_WAIT}|bash[ \t]+-c[ \t]+'{_WAIT}')"

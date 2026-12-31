@@ -223,6 +223,8 @@ class TestSchichtA(unittest.TestCase):
             ("bash -c 'timeout 60 tail -f /dev/null'; make", "Exit code 124"),
             ("bash -c 'timeout 60 tail -f /dev/null' && make", "Exit code 124"),
             ("bash -c 'timeout 60 tail -f /dev/null", "Exit code 124"),
+            ("bash -c 'timeout 60 tail\n-f /dev/null'", "Exit code 124"),
+            ("timeout 60 tail\n-f /dev/null", "Exit code 124"),
             ("timeout 60 tail -f /dev/null", "Exit code 137"),
             ("timeout 60 tail -f /dev/null", "Exit code 124\ntail: error"),
             ("timeout 60 tail -f app.log", INOTIFY_WAIT),
