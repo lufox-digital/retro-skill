@@ -423,13 +423,14 @@ is the last word, and the options before it are `-c` with `-l` or `-x` only
 (`-n` runs nothing; `-e` and `-u` keep the next rule). A program that
 holds a write in text, starts a shell or an interpreter itself, or a shell
 name built with `$(…)` keeps the next rule too. One `export` with fixed values,
-followed by a `;` or a line break, may stand before the shell
-(`export GITLAB_HOST='x'; bash -c '…'`): it is read as the first command of the
-program. An `export` of one of these variables keeps the next rule, because it can
-change what runs or where a write goes: `PATH`, `HOME`, `ENV`, `ZDOTDIR`, `PS4`, and
-every name that starts with `BASH`, `LD_`, `XDG_`, `GIT_`, `GH_`, `GITHUB_`, `GL_`,
-`GLAB_` or `GITLAB_`. The exceptions are `GH_HOST` with the value `github.com`, and
-`GITLAB_HOST`, `GITLAB_URI` or `GL_HOST` with the GitLab host of this run as value. A trailing `&` or `;` counts as something beside the shell. A program in
+followed by a `;` or a line break, may stand before the shell (`export A='x'; bash
+-c '…'`): it changes nothing in how the program is read. An `export` of one of these
+variables keeps the next rule, because it can change what runs or where a write
+goes: `PATH`, `HOME`, `ENV`, `ZDOTDIR`, `PS4`, and every name that starts with
+`BASH`, `LD_`, `XDG_`, `GIT_`, `GH_`, `GITHUB_`, `GL_`, `GLAB_` or `GITLAB_`. The
+exceptions are `GH_HOST` with the value `github.com`, and `GITLAB_HOST`,
+`GITLAB_URI` or `GL_HOST` with the GitLab host of this run as value. A trailing `&`
+or `;` counts as something beside the shell. A program in
 double quotes, or a shell with anything else beside it (a redirect, a pipe, a
 second command, an assignment before it), stays under the next rule. A call that holds
 a write in text (a heredoc, a quoted string, or a list-form call such as

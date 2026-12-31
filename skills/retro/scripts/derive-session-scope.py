@@ -2122,15 +2122,13 @@ def _sole_shell_program(command: str, gitlab_host: str | None = None) -> str | N
     positional arguments after the program stay too.
 
     One `export` with fixed values may stand before the shell, in front of a
-    `;` or on a line of its own (`_fixed_export`). The program sees these
-    variables, so the `export` stays in front of the returned text. A caller that
+    `;` or on a line of its own (`_starts_with_fixed_export`). A caller that
     attributes a write passes the `gitlab_host` it attributes to."""
     shell = _shell(command)
     if shell.root.has_error:
         return None
     nodes = [n for n in shell.root.named_children if n.type != "comment"]
-    environment = _fixed_export(shell, nodes, gitlab_host)
-    if environment:
+    if _starts_with_fixed_export(shell, nodes, gitlab_host):
         nodes = nodes[1:]
     if len(nodes) != 1 or nodes[0].type != "command":
         return None
@@ -2151,7 +2149,7 @@ def _sole_shell_program(command: str, gitlab_host: str | None = None) -> str | N
     text = _single_quoted_value(shell, program)
     if text is None or not _sole_shell_flags(flags):
         return None
-    return None if _program_runs_more(text) else environment + text
+    return None if _program_runs_more(text) else text
 
 
 # What an `export` consists of when bash expands nothing in it.
@@ -2161,7 +2159,7 @@ FIXED_EXPORT_NODES = frozenset(
 )
 # Variables that can change which program runs, or the host and the repository
 # that a write of gh, glab or git goes to.
-READ_BY_A_TOOL_RE = re.compile(
+MOVES_A_WRITE_RE = re.compile(
     r"PATH|HOME|ENV|ZDOTDIR|PS4|(?:BASH|LD_|XDG_|GIT_|GH_|GITHUB_|GL_|GLAB_|GITLAB_)\w*"
 )
 GITLAB_HOST_VARIABLES = frozenset({"GITLAB_HOST", "GITLAB_URI", "GL_HOST"})
@@ -2178,34 +2176,33 @@ def _changes_no_target(shell: _Shell, assignment, gitlab_host: str | None) -> bo
         host = _word(shell, value) if value is not None else ""
         host = host.removeprefix("https://").removeprefix("http://").rstrip("/")
         return gitlab_host is None or host == known
-    return READ_BY_A_TOOL_RE.fullmatch(name) is None
+    return MOVES_A_WRITE_RE.fullmatch(name) is None
 
 
-def _fixed_export(shell: _Shell, nodes: list[Any], gitlab_host: str | None) -> str:
-    """The `export A='x' B=y` before a second command, with a `;` behind it, or
-    "" when the first of `nodes` is anything else. An option (`-n`), a name
-    without a value, an expansion, an `export` in the background (`&`) and a
-    variable that can change the target (`_changes_no_target`) are anything
-    else. Without a `gitlab_host` every host counts as known."""
+def _starts_with_fixed_export(
+    shell: _Shell, nodes: list[Any], gitlab_host: str | None
+) -> bool:
+    """Whether the first of two commands is an `export A='x' B=y` with a `;` or a
+    line break behind it. An option (`-n`), a name without a value, an
+    expansion, an `export` in the background (`&`) and a variable that can
+    change the target (`_changes_no_target`) do not count. Without a
+    `gitlab_host` every host counts as known."""
     if len(nodes) != 2 or nodes[0].type != "declaration_command":
-        return ""
+        return False
     export, after = nodes
     for assignment in export.named_children:
         if assignment.type != "variable_assignment" or not _changes_no_target(
             shell, assignment, gitlab_host
         ):
-            return ""
+            return False
     stack = list(export.children)
     while stack:
         node = stack.pop()
         if node.type not in FIXED_EXPORT_NODES:
-            return ""
+            return False
         stack += node.children
-    start, end = (shell._char[i] for i in (export.start_byte, export.end_byte))
-    between = shell.source[end : shell._char[after.start_byte]]
-    if between.strip(" \t\n") not in ("", ";"):
-        return ""
-    return shell.source[start:end] + "; "
+    between = shell.source[shell._char[export.end_byte] : shell._char[after.start_byte]]
+    return between.strip(" \t\n") in ("", ";")
 
 
 def _single_quoted_value(shell: _Shell, node) -> str | None:
