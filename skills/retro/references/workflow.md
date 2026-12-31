@@ -790,8 +790,12 @@ Code recorded no call made inside a script, and always for the script that
 runs this self-check, whose records are written only when it ends; a command that only names it (`grep`, `cat`, a report
 line, `python3 -m`) is no call. The calls inside a shell file count when the
 session wrote the file with `Write`, or with a REPL `write()` that Claude Code
-recorded as a call, and ran it afterwards under the same path. A file written with a heredoc is not read, and a later
-change with `Edit` is not seen. A22 also reports a run whose report holds neither a
+recorded as a call, and ran it afterwards under the same path. A shell function counts as the command in it when that
+command passes all arguments on as its last word (`run() { uv run --python "$PY" "$@"; }`) and the file calls the function
+directly. A function that uses `shift` first or passes them to a second function is not followed. A file written with a heredoc
+is not read, and a later change with `Edit` is not seen. When the run wrote a file with a shell redirect and started it
+with `bash` or `sh` under the same path, the finding names that file: read it before you report the phase as skipped. No
+name does not prove that no such file ran. A22 also reports a run whose report holds neither a
 `B21: none` line nor a B21 table (`b21_statement_missing`); a report file
 under `~/.claude/retro/reports/` counts. Each A22 finding answers question 2:
 a deviation line explains a skip, it does not replace the call. Outcome,
