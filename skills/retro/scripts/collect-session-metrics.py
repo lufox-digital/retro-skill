@@ -343,6 +343,7 @@ def main() -> None:
         default="unknown",
         help="Does the parent counter already include the supplied children?",
     )
+    parser.add_argument("--execution-state", type=Path)
     args = parser.parse_args()
     reports = []
     try:
@@ -378,6 +379,17 @@ def main() -> None:
     except (OSError, ValueError) as error:
         parser.exit(2, f"collect-session-metrics: {error}\n")
     output = reports[0] if len(reports) == 1 else combine(reports, args.subagent_usage)
+    if args.execution_state:
+        from execution_metrics import summarize
+
+        try:
+            output["execution"] = summarize(
+                json.loads(args.execution_state.read_text(encoding="utf-8"))
+            )
+        except FileNotFoundError:
+            output["execution"] = {"source": "unavailable"}
+        except (ValueError, TypeError, KeyError, IndexError, OSError) as exc:
+            parser.error(f"invalid execution state: {exc}")
     print(json.dumps(output, indent=2))
 
 

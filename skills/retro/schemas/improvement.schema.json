@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "improvement",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "id",
+    "status",
+    "finding",
+    "history"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "blocked",
+        "consolidated",
+        "effective",
+        "inconclusive",
+        "integrated",
+        "observed",
+        "observing",
+        "proposed",
+        "regressed",
+        "rejected",
+        "retired",
+        "triaged",
+        "validated",
+        "validating"
+      ]
+    },
+    "finding": {
+      "type": "object"
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "at",
+          "state",
+          "evidence"
+        ],
+        "properties": {
+          "at": {
+            "type": "number",
+            "minimum": 0
+          },
+          "state": {
+            "enum": [
+              "blocked",
+              "consolidated",
+              "effective",
+              "inconclusive",
+              "integrated",
+              "observed",
+              "observing",
+              "proposed",
+              "regressed",
+              "rejected",
+              "retired",
+              "triaged",
+              "validated",
+              "validating"
+            ]
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "observations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

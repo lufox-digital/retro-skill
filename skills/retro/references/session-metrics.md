@@ -98,3 +98,18 @@ of its causal hypothesis; a stale loaded version instead warrants a delivery
 check. State confirming, refuting and inconclusive outcomes before making a
 material effectiveness claim. Later evidence may confirm, narrow or undo the
 measure without blocking completion of the original task.
+
+## Optional task journal
+
+Add `--execution-state FILE` to collect-session-metrics.py. Transcript usage
+and deduplication are unchanged. Missing state leaves execution unavailable.
+Compare measured intervals with the transcript timeline separately. The
+foreground clock counts concurrent operations once. Open intervals have no
+end. Recovery gaps are unknown. Stage durations include active time only.
+
+Use signal retry, human, delegate, verify or accept at the appropriate event.
+Use a stable opaque key for equivalent actions, including a content digest for
+reads. The collector flags repeated reads, queries, successful checks, failures,
+reloads, delegations, permission requests, rediscovery and outputs above 100000
+bytes. Verify state changes and independent checks before treating any repeat
+as waste. Missing instrumentation cannot establish the absence of an action.

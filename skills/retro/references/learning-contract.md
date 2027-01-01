@@ -103,3 +103,7 @@ Count independent failures relative to suitable opportunities, with successful
 counterexamples and missing coverage. Do not treat three failures in four uses
 like three in a thousand, or duplicate records as new failures. Future benefit
 may remain open after the original task and its authorized changes are complete.
+
+For a recurring observation use the private improvement lifecycle. Keep a
+candidate inactive during validation. An integrated patch needs a later
+eligible opportunity and a measured effect before counting it as effective.
