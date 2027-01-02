@@ -12,9 +12,13 @@ import fcntl
 import json
 import os
 import runpy
+import sys
 import tempfile
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from utf8_stdio import use_utf8_output
 
 NEXT = {
     "new": ["observed"],
@@ -67,7 +71,9 @@ def verify_suite(data, args, history, entry):
     suite = args.suite.resolve(strict=True)
     evaluate = runpy.run_path(str(validator))["suite_result"]
     result = evaluate(
-        json.loads(suite.read_text()), suite.parent, args.repo.resolve(strict=True)
+        json.loads(suite.read_text(encoding="utf-8")),
+        suite.parent,
+        args.repo.resolve(strict=True),
     )
     if targets and targets[0]["baseline_revision"] != result["base"]:
         raise ValueError("baseline changed")
@@ -96,7 +102,7 @@ def verify_suite(data, args, history, entry):
 def assess(data, args, history, entry):
     if not args.outcome:
         raise ValueError("post-integration observation required")
-    outcome = json.loads(args.outcome.read_text())
+    outcome = json.loads(args.outcome.read_text(encoding="utf-8"))
     integrated = next(e for e in reversed(history) if e["state"] == "integrated")
     if (
         outcome["head"] != integrated["validation"]["head"]
@@ -150,7 +156,7 @@ def load_candidate(path, args):
     if path.exists():
         if path.stat().st_mode & 0o077:
             raise ValueError("private storage required")
-        data = json.loads(path.read_text())
+        data = json.loads(path.read_text(encoding="utf-8"))
         if args.id and data["id"] != args.id:
             raise ValueError("wrong id")
     else:
@@ -160,7 +166,9 @@ def load_candidate(path, args):
             "schema_version": 1,
             "id": args.id,
             "history": [],
-            "finding": json.loads(args.finding.read_text()) if args.finding else {},
+            "finding": json.loads(args.finding.read_text(encoding="utf-8"))
+            if args.finding
+            else {},
         }
         if (
             data["finding"].get("targets")
@@ -183,6 +191,7 @@ def private_file(path, root):
 
 
 def main():
+    use_utf8_output()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("file", type=Path)
     parser.add_argument("state")

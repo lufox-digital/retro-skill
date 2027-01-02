@@ -24,6 +24,7 @@ FLOOR = ">=3.11"
 
 # Loaded by path or imported by the other scripts, never run as a command.
 LOADED_BY_PATH = {
+    "execution_metrics.py",
     "feedback-contract.py",
     "mask-secrets.py",
     "personal-stores.py",

@@ -1,10 +1,5 @@
-#!/usr/bin/env -S uv run --script
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: Lufox Digital GmbH
-# /// script
-# requires-python = ">=3.11"
-# dependencies = []
-# ///
 """Summarize measured task events without importing prompts or arguments."""
 
 import itertools
