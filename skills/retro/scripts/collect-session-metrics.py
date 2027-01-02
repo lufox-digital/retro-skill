@@ -388,14 +388,15 @@ def main() -> None:
             os.environ.get("LUFOX_STATE_DIR", Path.home() / ".local/state/lufox")
         ).resolve()
         if (
-            args.execution_state.is_symlink()
+            not args.execution_state.resolve().is_relative_to(root)
+            or args.execution_state.is_symlink()
             or args.execution_state.resolve().parent != root
         ):
             parser.error("execution state outside private directory")
 
         try:
             output["execution"] = summarize(
-                json.loads(args.execution_state.read_text(encoding="utf-8"))
+                json.loads(args.execution_state.resolve().read_text(encoding="utf-8"))
             )
         except FileNotFoundError:
             output["execution"] = {"source": "unavailable"}

@@ -11,8 +11,7 @@ import argparse
 import fcntl
 import json
 import os
-import subprocess
-import sys
+import runpy
 import tempfile
 import time
 from pathlib import Path
@@ -59,23 +58,16 @@ def verify_suite(data, args, history, entry):
         raise ValueError("use linked per-repository candidates for validation")
     if not (args.suite and args.repo and os.environ.get("LUFOX_SKILL_REPO")):
         raise ValueError("supply suite, repository and trusted validator")
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    result = json.loads(
-        subprocess.check_output(
-            [
-                sys.executable,
-                "-I",
-                str(
-                    Path(os.environ["LUFOX_SKILL_REPO"]).resolve(strict=True)
-                    / "skills/skill-repo/scripts/validate-agent-evidence.py"
-                ),
-                "./" + args.suite.name,
-                "--suite-repo",
-                str(args.repo.resolve()),
-            ],
-            cwd=args.suite.resolve().parent,
-            env=env,
-        )
+    validator = (
+        Path(os.environ["LUFOX_SKILL_REPO"]).resolve(strict=True)
+        / "skills/skill-repo/scripts/validate-agent-evidence.py"
+    )
+    if not validator.is_absolute() or validator.is_symlink():
+        raise ValueError("invalid trusted validator")
+    suite = args.suite.resolve(strict=True)
+    evaluate = runpy.run_path(str(validator))["suite_result"]
+    result = evaluate(
+        json.loads(suite.read_text()), suite.parent, args.repo.resolve(strict=True)
     )
     if targets and targets[0]["baseline_revision"] != result["base"]:
         raise ValueError("baseline changed")
@@ -179,6 +171,17 @@ def load_candidate(path, args):
     return data
 
 
+def private_file(path, root):
+    resolved = path.resolve()
+    if (
+        not resolved.is_relative_to(root)
+        or resolved.parent != root
+        or path.is_symlink()
+    ):
+        raise ValueError("use private file under LUFOX_STATE_DIR")
+    return resolved
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("file", type=Path)
@@ -192,12 +195,11 @@ def main():
     root = Path(
         os.environ.get("LUFOX_STATE_DIR", Path.home() / ".local/state/lufox")
     ).resolve(strict=True)
-    for source in (args.file, args.finding, args.outcome):
-        if source is not None and (
-            source.is_symlink() or source.resolve().parent != root
-        ):
-            parser.error("use files directly in the configured private state directory")
-    path = args.file
+    path = private_file(args.file, root)
+    if args.outcome:
+        args.outcome = private_file(args.outcome, root)
+    if args.finding:
+        args.finding = private_file(args.finding, root)
     if path.parent.stat().st_mode & 0o077 or path.parent.stat().st_uid != os.getuid():
         raise ValueError("use a private directory")
     if any(
@@ -228,6 +230,5 @@ if __name__ == "__main__":
         KeyError,
         OSError,
         TypeError,
-        subprocess.CalledProcessError,
     ) as exc:
         raise SystemExit(str(exc))
