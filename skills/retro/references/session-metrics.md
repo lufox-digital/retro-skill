@@ -98,3 +98,29 @@ of its causal hypothesis; a stale loaded version instead warrants a delivery
 check. State confirming, refuting and inconclusive outcomes before making a
 material effectiveness claim. Later evidence may confirm, narrow or undo the
 measure without blocking completion of the original task.
+
+## Optional task journal
+
+Add `--execution-state FILE` to collect-session-metrics.py. Transcript usage
+and deduplication are unchanged. Place the journal directly under LUFOX_STATE_DIR (default ~/.local/state/lufox).
+Missing state leaves execution unavailable.
+Compare measured intervals with the transcript timeline separately. The
+foreground clock counts concurrent operations once. Open intervals have no
+end. Recovery gaps are unknown. Stage durations include active time only.
+
+The journal requires the writer and schemas introduced in
+[lufox-digital/agent-harness-skill#194](https://github.com/lufox-digital/agent-harness-skill/pull/194).
+Supply a version 1 JSON object conforming to the Agent Harness
+[execution state](https://github.com/lufox-digital/agent-harness-skill/blob/50f7d341795e5c00755ce29b97b0181804b97545/skills/agent-harness/schemas/execution-state.schema.json)
+and [event schema](https://github.com/lufox-digital/agent-harness-skill/blob/50f7d341795e5c00755ce29b97b0181804b97545/skills/agent-harness/schemas/execution-event.schema.json).
+The collector uses `snapshot.harness` and the ordered `events` array.
+
+Use `retry` and `human` to count interventions. Use `verify` and `accept` for
+outcomes. For repeat detection use `read`, `query`, `check` (result
+`successful`), `reload`, `delegate`, `authorize` or `discover`. Comparisons
+group by signal, key, head and harness. Failed results count separately.
+Use a stable opaque key for equivalent actions, including a content digest for
+reads. The collector flags repeated reads, queries, successful checks, failures,
+reloads, delegations, permission requests, rediscovery and outputs above 100000
+bytes. Verify state changes and independent checks before treating any repeat
+as waste. Missing instrumentation cannot establish the absence of an action.

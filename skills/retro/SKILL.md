@@ -187,3 +187,11 @@ processes or worktrees.
 | `references/done-mode.md` | Done: eight-gate finish check |
 | `references/project-harness-inspection.md` | Rule purpose, environment and session signals |
 | `references/workflow.md` | All modes + phase selection |
+
+## Follow-up evidence
+
+For recurring friction or a multi-session improvement, follow
+[the lifecycle](references/improvement-lifecycle.md) with improvement.py.
+In outcome and audit, include execution_metrics.py through the session
+collector when an authorized local journal exists. Check later opportunities
+before claiming that a change helped.
