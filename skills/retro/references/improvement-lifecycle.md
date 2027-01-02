@@ -23,7 +23,7 @@ follow_up and targets. Each target has repository and baseline_revision.
 For multiple repositories, use children with the linked candidate IDs, one
 per target. Consolidate the parent at triage using the child references.
 Validate each child against its own source repository. Configure LUFOX_SKILL_REPO on the trusted host to point to a skill-repo checkout that exports `suite_result` from validate-agent-evidence.py.
-Use [revision 5a17309](https://github.com/lufox-digital/skill-repo-skill/commit/5a1730932f37fbface110f01f91ec4ea63b002d7) or a compatible successor.
+Use [revision a379ee0](https://github.com/lufox-digital/skill-repo-skill/commit/a379ee0b0c4b4e10f53558195f3032782e04a943) or a compatible successor.
 Use a private directory (mode 0700) for candidates, findings and outcomes.
 Set LUFOX_STATE_DIR to this directory or use ~/.local/state/lufox. Check the actual merge in the
 forge before advancing to integrated. A checkout alone cannot prove a merge.
