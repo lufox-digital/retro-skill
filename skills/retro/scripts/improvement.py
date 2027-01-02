@@ -69,7 +69,9 @@ def verify_suite(data, args, history, entry):
     if not validator.is_absolute() or validator.is_symlink():
         raise ValueError("invalid trusted validator")
     suite = args.suite.resolve(strict=True)
-    evaluate = runpy.run_path(str(validator))["suite_result"]
+    evaluate = runpy.run_path(str(validator)).get("suite_result")
+    if not callable(evaluate):
+        raise TypeError("validator lacks suite_result, update skill-repo")
     result = evaluate(
         json.loads(suite.read_text(encoding="utf-8")),
         suite.parent,

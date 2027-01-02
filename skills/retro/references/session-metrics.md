@@ -108,9 +108,11 @@ Compare measured intervals with the transcript timeline separately. The
 foreground clock counts concurrent operations once. Open intervals have no
 end. Recovery gaps are unknown. Stage durations include active time only.
 
+The journal requires the writer and schemas introduced in
+[lufox-digital/agent-harness-skill#194](https://github.com/lufox-digital/agent-harness-skill/pull/194).
 Supply a version 1 JSON object conforming to the Agent Harness
-[execution state](https://github.com/lufox-digital/agent-harness-skill/blob/main/skills/agent-harness/schemas/execution-state.schema.json)
-and [event schema](https://github.com/lufox-digital/agent-harness-skill/blob/main/skills/agent-harness/schemas/execution-event.schema.json).
+[execution state](https://github.com/lufox-digital/agent-harness-skill/blob/50f7d341795e5c00755ce29b97b0181804b97545/skills/agent-harness/schemas/execution-state.schema.json)
+and [event schema](https://github.com/lufox-digital/agent-harness-skill/blob/50f7d341795e5c00755ce29b97b0181804b97545/skills/agent-harness/schemas/execution-event.schema.json).
 The collector uses `snapshot.harness` and the ordered `events` array.
 
 Use `retry` and `human` to count interventions. Use `verify` and `accept` for

@@ -32,6 +32,22 @@ class LifecycleTests(unittest.TestCase):
         transition(data, argparse.Namespace(state="proposed", evidence="patch-2"))
         self.assertEqual(data["status"], "proposed")
 
+    def test_old_validator(self):
+        import argparse
+        from unittest.mock import patch
+
+        verify = load("improvement.py")["verify_suite"]
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.dict("os.environ", LUFOX_SKILL_REPO=tmp),
+        ):
+            script = Path(tmp) / "skills/skill-repo/scripts/validate-agent-evidence.py"
+            script.parent.mkdir(parents=True)
+            script.write_text("# Old validator")
+            args = argparse.Namespace(suite=script, repo=Path(tmp))
+            with self.assertRaisesRegex(TypeError, "update skill-repo"):
+                verify({"finding": {}}, args, [], {})
+
     def test_outcome(self):
         import argparse
 
