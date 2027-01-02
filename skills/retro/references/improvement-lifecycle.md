@@ -12,8 +12,8 @@ FILE duplicate SECOND_SESSION
 FILE triaged DECISION
 FILE proposed PATCH_REFERENCE
 FILE validating TEST_PLAN
-FILE validated RUN --suite SUITE --repo CHECKOUT --validator VALIDATOR
-FILE integrated MERGE_REFERENCE --suite SUITE --repo CHECKOUT --validator VALIDATOR
+FILE validated RUN --suite SUITE --repo CHECKOUT
+FILE integrated MERGE_REFERENCE --suite SUITE --repo CHECKOUT
 FILE observing FOLLOW_UP
 FILE inconclusive STUDY --outcome MEASUREMENT.json
 ```
@@ -22,8 +22,9 @@ The optional finding contains the existing observation, hypothesis, acceptance,
 follow_up and targets. Each target has repository and baseline_revision.
 For multiple repositories, use children with the linked candidate IDs, one
 per target. Consolidate the parent at triage using the child references.
-Validate each child against its own source repository. Use a trusted absolute
-path to skill-repo's validate-agent-evidence.py. Check the actual merge in the
+Validate each child against its own source repository. Configure LUFOX_SKILL_REPO on the trusted host to point to the skill-repo checkout.
+Use a private directory (mode 0700) for candidates, findings and outcomes.
+Set LUFOX_STATE_DIR to this directory or use ~/.local/state/lufox. Check the actual merge in the
 forge before advancing to integrated. A checkout alone cannot prove a merge.
 Any new patch returns to proposed. Blocked runs may retry validation.
 Triage can end in rejected or consolidated. Retire effective changes when

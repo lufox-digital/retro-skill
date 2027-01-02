@@ -102,7 +102,8 @@ measure without blocking completion of the original task.
 ## Optional task journal
 
 Add `--execution-state FILE` to collect-session-metrics.py. Transcript usage
-and deduplication are unchanged. Missing state leaves execution unavailable.
+and deduplication are unchanged. Place the journal directly under LUFOX_STATE_DIR (default ~/.local/state/lufox).
+Missing state leaves execution unavailable.
 Compare measured intervals with the transcript timeline separately. The
 foreground clock counts concurrent operations once. Open intervals have no
 end. Recovery gaps are unknown. Stage durations include active time only.

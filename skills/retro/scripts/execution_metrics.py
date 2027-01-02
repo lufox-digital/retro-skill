@@ -12,8 +12,7 @@ import math
 from collections import Counter
 
 
-def summarize(record):
-    events = record["events"]
+def timing(events):
     stages = Counter()
     seconds = Counter()
     for previous, event in itertools.pairwise(events):
@@ -24,6 +23,34 @@ def summarize(record):
         seconds[mode] += duration
         if mode == "active":
             stages[previous["stage"]] += duration
+    return stages, seconds
+
+
+def repetition(event, signal, key, signals, seen, failures):
+    identity = (signal, key, event["head"], event["harness"])
+    if event.get("result") == "failed":
+        failures[identity] += 1
+        if failures[identity] > 1:
+            signals["repeated-failure"] += 1
+    if signal in (
+        "read",
+        "query",
+        "check",
+        "reload",
+        "delegate",
+        "authorize",
+        "discover",
+    ):
+        if signal == "check" and event.get("result") != "successful":
+            return
+        seen[identity] += 1
+        if seen[identity] > 1:
+            signals["repeated-" + signal] += 1
+
+
+def summarize(record):
+    events = record["events"]
+    stages, seconds = timing(events)
     seen = Counter()
     signals = Counter()
     counts = Counter()
@@ -40,25 +67,7 @@ def summarize(record):
                 outcomes[signal] = event.get("result")
         if not key:
             continue
-        identity = (signal, key, event["head"], event["harness"])
-        if event.get("result") == "failed":
-            failures[identity] += 1
-            if failures[identity] > 1:
-                signals["repeated-failure"] += 1
-        if signal in (
-            "read",
-            "query",
-            "check",
-            "reload",
-            "delegate",
-            "authorize",
-            "discover",
-        ):
-            if signal == "check" and event.get("result") != "successful":
-                continue
-            seen[identity] += 1
-            if seen[identity] > 1:
-                signals["repeated-" + signal] += 1
+        repetition(event, signal, key, signals, seen, failures)
     return {
         "source": "measured-events",
         "harness": record["snapshot"]["harness"],

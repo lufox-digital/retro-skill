@@ -380,7 +380,18 @@ def main() -> None:
         parser.exit(2, f"collect-session-metrics: {error}\n")
     output = reports[0] if len(reports) == 1 else combine(reports, args.subagent_usage)
     if args.execution_state:
+        import os
+
         from execution_metrics import summarize
+
+        root = Path(
+            os.environ.get("LUFOX_STATE_DIR", Path.home() / ".local/state/lufox")
+        ).resolve()
+        if (
+            args.execution_state.is_symlink()
+            or args.execution_state.resolve().parent != root
+        ):
+            parser.error("execution state outside private directory")
 
         try:
             output["execution"] = summarize(
