@@ -21,6 +21,17 @@ def load(name):
 
 
 class LifecycleTests(unittest.TestCase):
+    def test_revision_and_duplicate(self):
+        import argparse
+
+        transition = load("improvement.py")["transition"]
+        data = {"history": [{"state": "inconclusive"}], "id": "IMP"}
+        with self.assertRaisesRegex(ValueError, "evidence"):
+            transition(data, argparse.Namespace(state="duplicate", evidence=" "))
+        self.assertNotIn("observations", data)
+        transition(data, argparse.Namespace(state="proposed", evidence="patch-2"))
+        self.assertEqual(data["status"], "proposed")
+
     def test_outcome(self):
         import argparse
 

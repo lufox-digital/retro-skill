@@ -108,7 +108,15 @@ Compare measured intervals with the transcript timeline separately. The
 foreground clock counts concurrent operations once. Open intervals have no
 end. Recovery gaps are unknown. Stage durations include active time only.
 
-Use signal retry, human, delegate, verify or accept at the appropriate event.
+Supply a version 1 JSON object conforming to the Agent Harness
+[execution state](https://github.com/lufox-digital/agent-harness-skill/blob/main/skills/agent-harness/schemas/execution-state.schema.json)
+and [event schema](https://github.com/lufox-digital/agent-harness-skill/blob/main/skills/agent-harness/schemas/execution-event.schema.json).
+The collector uses `snapshot.harness` and the ordered `events` array.
+
+Use `retry` and `human` to count interventions. Use `verify` and `accept` for
+outcomes. For repeat detection use `read`, `query`, `check` (result
+`successful`), `reload`, `delegate`, `authorize` or `discover`. Comparisons
+group by signal, key, head and harness. Failed results count separately.
 Use a stable opaque key for equivalent actions, including a content digest for
 reads. The collector flags repeated reads, queries, successful checks, failures,
 reloads, delegations, permission requests, rediscovery and outputs above 100000

@@ -26,7 +26,7 @@ NEXT = {
     "validated": ["integrated", "proposed"],
     "integrated": ["observing"],
     "observing": ["effective", "inconclusive", "regressed"],
-    "inconclusive": ["observing"],
+    "inconclusive": ["observing", "proposed"],
     "regressed": ["proposed"],
     "effective": ["retired", "regressed"],
 }
@@ -35,13 +35,13 @@ NEXT = {
 def transition(data, args):
     history = data["history"]
     prev = history[-1]["state"] if history else "new"
+    if not args.evidence.strip():
+        raise ValueError("evidence reference required")
     if args.state == "duplicate" and prev != "new":
         data.setdefault("observations", []).append(args.evidence)
         return {"linked": data["id"]}
     if args.state not in NEXT.get(prev, []):
         raise ValueError(f"{prev} cannot become {args.state}")
-    if not args.evidence.strip():
-        raise ValueError("evidence reference required")
     entry = {"state": args.state, "evidence": args.evidence, "at": time.time()}
     if args.state in ("validated", "integrated"):
         verify_suite(data, args, history, entry)
